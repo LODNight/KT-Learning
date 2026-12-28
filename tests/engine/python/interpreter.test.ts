@@ -1,0 +1,313 @@
+import { describe, it, expect } from 'vitest';
+import { runPython, applyWorldAction, cloneWorld } from '@/engine/python';
+import { createEmptyWorldState, type WorldState } from '@/types/trace';
+
+function makePuzzleWorld(): WorldState {
+  const world = createEmptyWorldState(5, 4);
+  // Wall at (3, 0), void at (4, 0)
+  world.tiles[0][3] = 'wall';
+  world.tiles[0][4] = 'void';
+  // Gate at (2, 1) linked to switch at (1, 1)
+  world.tiles[1][1] = 'switch';
+  world.tiles[1][2] = 'gate';
+  world.switches.push({
+    id: 'sw-1',
+    x: 1,
+    y: 1,
+    active: false,
+    targetGateId: 'gate-1',
+  });
+  world.gates.push({
+    id: 'gate-1',
+    x: 2,
+    y: 1,
+    open: false,
+  });
+  // Item at (1, 0)
+  world.items.push({
+    id: 'gem-1',
+    x: 1,
+    y: 0,
+    value: 'ngoc',
+  });
+  // Terminal at (2, 2) and code-locked gate at (3, 2)
+  world.tiles[2][2] = 'terminal';
+  world.tiles[2][3] = 'gate';
+  world.terminals.push({
+    id: 'term-1',
+    x: 2,
+    y: 2,
+    value: 42,
+  });
+  world.gates.push({
+    id: 'gate-code',
+    x: 3,
+    y: 2,
+    open: false,
+    requiredCode: 42,
+  });
+  world.crates = [3, 1, 2];
+  return world;
+}
+
+describe('runPython - core interpreter & trace recorder', () => {
+  it('traces all 5 MVP chapter constructs with immutable snapshots and Vietnamese explanations', () => {
+    const source = [
+      'nums = [2, 4]',
+      'nums.append(6)',
+      'def total(arr):',
+      '    s = 0',
+      '    for n in arr:',
+      '        s += n',
+      '    return s',
+      'res = total(nums)',
+      'print(res)',
+    ].join('\n');
+
+    const result = runPython(source);
+    expect(result.error).toBeUndefined();
+    expect(result.steps.length).toBeGreaterThan(0);
+
+    const lastStep = result.steps[result.steps.length - 1];
+    expect(lastStep.output).toEqual(['12']);
+    expect(lastStep.variables.global.res).toBe(12);
+    expect(lastStep.variables.global.nums).toEqual([2, 4, 6]);
+    expect(lastStep.callStack).toEqual([]);
+
+    // Every step must have a non-empty Vietnamese explanation and sequential stepIndex
+    result.steps.forEach((step, idx) => {
+      expect(step.stepIndex).toBe(idx);
+      expect(step.explanationVi.trim().length).toBeGreaterThan(0);
+    });
+
+    // Immutability check: first assignment step for nums must still hold [2, 4]
+    const initNumsStep = result.steps.find(
+      (s) => s.line === 1 && s.event === 'assign'
+    );
+    expect(initNumsStep).toBeDefined();
+    expect(initNumsStep!.variables.global.nums).toEqual([2, 4]);
+    expect(initNumsStep!.output).toEqual([]);
+
+    // Call frame snapshot inside total() must record callStack and local variables
+    const insideCallStep = result.steps.find(
+      (s) => s.event === 'return' && s.line === 7
+    );
+    expect(insideCallStep).toBeDefined();
+    expect(insideCallStep!.callStack).toHaveLength(1);
+    expect(insideCallStep!.callStack[0].functionName).toBe('total');
+    expect(insideCallStep!.variables.local?.s).toBe(12);
+  });
+
+  it('evaluates if/elif/else with conditionEval, break, continue, while, range, pop, and builtins', () => {
+    const source = [
+      'vals = []',
+      'for i in range(6):',
+      '    if i == 1:',
+      '        continue',
+      '    elif i == 4:',
+      '        break',
+      '    else:',
+      '        vals.append(i)',
+      'last = vals.pop()',
+      'count = len(vals)',
+      'k = 0',
+      'while k < 2:',
+      '    k += 1',
+      'summary = [int("7"), float("2.5"), str(9), abs(-3), min(vals), max([1, 5, 2])]',
+      'print(last, count, k, summary)',
+    ].join('\n');
+
+    const result = runPython(source);
+    expect(result.error).toBeUndefined();
+
+    const lastStep = result.steps[result.steps.length - 1];
+    expect(lastStep.variables.global.vals).toEqual([0, 2]);
+    expect(lastStep.variables.global.last).toBe(3);
+    expect(lastStep.variables.global.count).toBe(2);
+    expect(lastStep.variables.global.k).toBe(2);
+    expect(lastStep.variables.global.summary).toEqual([7, 2.5, '9', 3, 0, 5]);
+    expect(lastStep.output).toEqual(["3 2 2 [7, 2.5, '9', 3, 0, 5]"]);
+
+    const branchSteps = result.steps.filter(
+      (s) => s.event === 'branch' && s.conditionEval !== undefined
+    );
+    expect(branchSteps.length).toBeGreaterThan(0);
+    expect(branchSteps.some((s) => s.conditionEval!.result === true)).toBe(true);
+    expect(branchSteps.some((s) => s.conditionEval!.result === false)).toBe(true);
+    expect(branchSteps.some((s) => s.conditionEval!.expr.includes('i == 1'))).toBe(
+      true
+    );
+  });
+
+  it('supports range(start, stop, step), arithmetic ops, membership, and logical short-circuiting', () => {
+    const source = [
+      'evens = []',
+      'for i in range(10, 2, -2):',
+      '    evens.append(i)',
+      'q = 7 // 2',
+      'r = 7 % 3',
+      'neg = evens[-1]',
+      'found = 6 in evens',
+      'missing = 5 not in evens',
+      'logic = (not False) and (0 or 9)',
+      'print(evens, q, r, neg, found, missing, logic)',
+    ].join('\n');
+
+    const result = runPython(source);
+    expect(result.error).toBeUndefined();
+    const lastStep = result.steps[result.steps.length - 1];
+    expect(lastStep.variables.global.evens).toEqual([10, 8, 6, 4]);
+    expect(lastStep.variables.global.q).toBe(3);
+    expect(lastStep.variables.global.r).toBe(1);
+    expect(lastStep.variables.global.neg).toBe(4);
+    expect(lastStep.variables.global.found).toBe(true);
+    expect(lastStep.variables.global.missing).toBe(true);
+    expect(lastStep.variables.global.logic).toBe(9);
+  });
+
+  it('halts infinite while True loops cleanly at exactly 500 steps with MAX_STEPS_EXCEEDED', () => {
+    const source = ['x = 0', 'while True:', '    x += 1'].join('\n');
+    const result = runPython(source);
+
+    expect(result.steps).toHaveLength(500);
+    expect(result.error).toBeDefined();
+    expect(result.error!.code).toBe('MAX_STEPS_EXCEEDED');
+    expect(result.error!.messageVi.length).toBeGreaterThan(0);
+    expect(result.error!.hintVi).toBeTruthy();
+  });
+
+  it('halts deep recursion cleanly with MAX_CALL_DEPTH', () => {
+    const source = ['def dive(n):', '    return dive(n + 1)', 'dive(0)'].join('\n');
+    const result = runPython(source);
+
+    expect(result.error).toBeDefined();
+    expect(result.error!.code).toBe('MAX_CALL_DEPTH');
+    expect(result.error!.messageVi.length).toBeGreaterThan(0);
+    expect(result.steps.length).toBeGreaterThan(0);
+    expect(result.steps.length).toBeLessThan(500);
+  });
+
+  it('returns friendly Vietnamese errors for syntax and runtime errors without throwing', () => {
+    const badSyntax = runPython('if True\n    x = 1');
+    expect(badSyntax.steps).toEqual([]);
+    expect(badSyntax.error?.code).toBe('MISSING_COLON');
+
+    const divZero = runPython('x = 10 // 0');
+    expect(divZero.error?.code).toBe('ZERO_DIVISION');
+    expect(divZero.error?.line).toBe(1);
+
+    const undef = runPython('print(chua_khai_bao)');
+    expect(undef.error?.code).toBe('NAME_ERROR');
+    expect(undef.error?.messageVi).toMatch(/chua_khai_bao/);
+
+    const oob = runPython('arr = [1, 2]\nx = arr[5]');
+    expect(oob.error?.code).toBe('INDEX_ERROR');
+    expect(oob.error?.line).toBe(2);
+  });
+});
+
+describe('Robot World API & world helpers', () => {
+  it('executes move, turn_left, turn_right, pick, drop, use_switch, is_blocked, has_item, scan_tile, send_code, and get_crates', () => {
+    const initial = makePuzzleWorld();
+    const initialCopy = cloneWorld(initial);
+
+    const source = [
+      'crates = get_crates()',
+      'crates.append(99)',
+      'move(1)',
+      'item_val = scan_tile()',
+      'pick()',
+      'carried = has_item()',
+      'turn_right()',
+      'move(1)',
+      'sw_state = use_switch()',
+      'blocked_before_code = is_blocked()',
+      'move(1)',
+      'turn_left()',
+      'move(1)',
+      'code = scan_tile()',
+      'send_code(code)',
+      'drop()',
+      'turn_left()',
+      'turn_left()',
+      'turn_left()',
+      'print(item_val, carried, sw_state, blocked_before_code, code)',
+    ].join('\n');
+
+    const result = runPython(source, initial);
+    expect(result.error).toBeUndefined();
+
+    // Original initialWorld passed by caller must never be mutated
+    expect(initial).toEqual(initialCopy);
+
+    const lastStep = result.steps[result.steps.length - 1];
+    const finalWorld = lastStep.worldState;
+    expect(finalWorld.crates).toEqual([3, 1, 2]);
+    expect(lastStep.variables.global.crates).toEqual([3, 1, 2, 99]);
+    expect(lastStep.variables.global.item_val).toBe('ngoc');
+    expect(lastStep.variables.global.carried).toBe(true);
+    expect(lastStep.variables.global.sw_state).toBe(true);
+    expect(lastStep.variables.global.blocked_before_code).toBe(false);
+    expect(lastStep.variables.global.code).toBe(42);
+    expect(finalWorld.gates.find((g) => g.id === 'gate-1')?.open).toBe(true);
+    expect(finalWorld.gates.find((g) => g.id === 'gate-code')?.open).toBe(true);
+    expect(finalWorld.terminals.find((t) => t.id === 'term-1')?.receivedCode).toBe(
+      42
+    );
+    expect(finalWorld.robot.inventory).toEqual([]);
+    expect(finalWorld.items.some((i) => !i.picked && i.value === 'ngoc')).toBe(
+      true
+    );
+
+    // Earlier step snapshot must still show robot at (0, 0) with closed gates
+    const firstWorldStep = result.steps.find((s) => s.event === 'world_action');
+    expect(firstWorldStep?.worldState.robot.x).toBe(0);
+    expect(firstWorldStep?.worldState.robot.y).toBe(0);
+    expect(firstWorldStep?.worldState.gates[0].open).toBe(false);
+  });
+
+  it('rejects move(2) into wall with WORLD_BLOCKED while keeping robot at valid tile', () => {
+    const world = createEmptyWorldState(4, 2);
+    world.tiles[0][2] = 'wall';
+    world.robot = { x: 0, y: 0, facing: 'E', inventory: [] };
+
+    const result = runPython('move(1)\nmove(2)', world);
+    expect(result.error?.code).toBe('WORLD_BLOCKED');
+    expect(result.error?.line).toBe(2);
+    const lastStep = result.steps[result.steps.length - 1];
+    expect(lastStep.worldState.robot.x).toBe(1);
+    expect(lastStep.worldState.robot.y).toBe(0);
+  });
+
+  it('rejects invalid world actions with exact error codes and Vietnamese messages', () => {
+    const world = createEmptyWorldState(3, 3);
+
+    expect(runPython('move(-1)', world).error?.code).toBe('WORLD_INVALID_ARG');
+    expect(runPython('move(0)', world).error?.code).toBe('WORLD_INVALID_ARG');
+    expect(runPython('move(1.5)', world).error?.code).toBe('WORLD_INVALID_ARG');
+    expect(runPython('pick()', world).error?.code).toBe('WORLD_NO_ITEM');
+    expect(runPython('drop()', world).error?.code).toBe('WORLD_EMPTY_INVENTORY');
+    expect(runPython('use_switch()', world).error?.code).toBe('WORLD_NO_SWITCH');
+    expect(runPython('send_code(1)', world).error?.code).toBe('WORLD_NO_TERMINAL');
+  });
+
+  it('scan_tile checks terminal directly ahead when robot stands next to it', () => {
+    const world = createEmptyWorldState(3, 1);
+    world.tiles[0][1] = 'terminal';
+    world.terminals.push({ id: 't1', x: 1, y: 0, value: 'MA-01' });
+
+    const res = runPython('code = scan_tile()\nsend_code(code)', world);
+    expect(res.error).toBeUndefined();
+    const last = res.steps[res.steps.length - 1];
+    expect(last.variables.global.code).toBe('MA-01');
+    expect(last.worldState.terminals[0].receivedCode).toBe('MA-01');
+  });
+
+  it('applyWorldAction does not mutate the input world state', () => {
+    const world = createEmptyWorldState(3, 3);
+    const res = applyWorldAction(world, 'move', [1], 1);
+    expect(res.mutated).toBe(true);
+    expect(res.world.robot.x).toBe(1);
+    expect(world.robot.x).toBe(0);
+  });
+});
