@@ -569,39 +569,48 @@ class Parser {
     return this.parseComparison();
   }
 
+  private matchComparisonOp(): { operator: BinaryOp; line: number } | null {
+    const tok = this.peek();
+    if (this.match('EQ_EQ')) return { operator: '==', line: tok.line };
+    if (this.match('NOT_EQ')) return { operator: '!=', line: tok.line };
+    if (this.match('LT')) return { operator: '<', line: tok.line };
+    if (this.match('LTE')) return { operator: '<=', line: tok.line };
+    if (this.match('GT')) return { operator: '>', line: tok.line };
+    if (this.match('GTE')) return { operator: '>=', line: tok.line };
+    if (this.match('IN')) return { operator: 'in', line: tok.line };
+    if (tok.type === 'NOT' && this.peek(1).type === 'IN') {
+      this.advance();
+      this.advance();
+      return { operator: 'not in', line: tok.line };
+    }
+    return null;
+  }
+
   private parseComparison(): ExprNode {
-    let left = this.parseAddSub();
-
-    while (true) {
-      const tok = this.peek();
-      let operator: BinaryOp | null = null;
-
-      if (this.match('EQ_EQ')) operator = '==';
-      else if (this.match('NOT_EQ')) operator = '!=';
-      else if (this.match('LT')) operator = '<';
-      else if (this.match('LTE')) operator = '<=';
-      else if (this.match('GT')) operator = '>';
-      else if (this.match('GTE')) operator = '>=';
-      else if (this.match('IN')) operator = 'in';
-      else if (tok.type === 'NOT' && this.peek(1).type === 'IN') {
-        this.advance();
-        this.advance();
-        operator = 'not in';
-      }
-
-      if (!operator) break;
-
-      const right = this.parseAddSub();
-      left = {
-        type: 'BinaryExpr',
-        operator,
-        left,
-        right,
-        line: tok.line,
-      };
+    const left = this.parseAddSub();
+    const first = this.matchComparisonOp();
+    if (!first) {
+      return left;
     }
 
-    return left;
+    const right = this.parseAddSub();
+    const chained = this.matchComparisonOp();
+    if (chained) {
+      throw createFriendlyError(
+        'CHAINED_COMPARISON',
+        chained.line,
+        `Phép so sánh nối tiếp ở dòng ${chained.line} chưa được hỗ trợ trong trình biên dịch này.`,
+        "Hãy tách thành 2 điều kiện nối bằng 'and', ví dụ: 0 < x and x < 10."
+      );
+    }
+
+    return {
+      type: 'BinaryExpr',
+      operator: first.operator,
+      left,
+      right,
+      line: first.line,
+    };
   }
 
   private parseAddSub(): ExprNode {

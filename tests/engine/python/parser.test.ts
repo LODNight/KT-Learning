@@ -275,4 +275,17 @@ describe('Python Recursive-Descent Parser', () => {
     expect(() => parse('print(1, 2')).toThrowError(PythonFriendlyError);
     expect(() => parse('else:\n    pass')).toThrowError(PythonFriendlyError);
   });
+
+  it('rejects chained comparisons like 0 < x < 10 with CHAINED_COMPARISON and Vietnamese hint', () => {
+    expect(() => parse('ok = 0 < x < 10')).toThrowError(PythonFriendlyError);
+    try {
+      parse('ok = 0 < x < 10');
+    } catch (err) {
+      expect(err).toBeInstanceOf(PythonFriendlyError);
+      const friendlyErr = err as PythonFriendlyError;
+      expect(friendlyErr.friendly.code).toBe('CHAINED_COMPARISON');
+      expect(friendlyErr.friendly.line).toBe(1);
+      expect(friendlyErr.friendly.hintVi).toContain('and');
+    }
+  });
 });
