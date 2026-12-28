@@ -105,9 +105,9 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
   const glowId = `puzzle-glow-${reactId}`;
   const patternId = `puzzle-dots-${reactId}`;
 
-  const [hoveredTip, setHoveredTip] = useState<PuzzleTooltipInfo | null>(null);
-  const [pinnedTip, setPinnedTip] = useState<PuzzleTooltipInfo | null>(null);
-  const activeTip = pinnedTip ?? hoveredTip;
+  const [hoveredTipId, setHoveredTipId] = useState<string | null>(null);
+  const [pinnedTipId, setPinnedTipId] = useState<string | null>(null);
+  const tipRegistry = new Map<string, PuzzleTooltipInfo>();
 
   const { viewBox } = useMemo(
     () => computeStageViewBox(world.width, world.height),
@@ -196,30 +196,33 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
   const interactiveProps = (
     info: PuzzleTooltipInfo,
     extraStyle?: React.CSSProperties
-  ) => ({
-    role: 'button' as const,
-    tabIndex: 0,
-    style: { cursor: 'pointer', ...extraStyle },
-    'aria-label': `${info.title}: ${info.badge}`,
-    onMouseEnter: () => setHoveredTip(info),
-    onMouseLeave: () =>
-      setHoveredTip((curr) => (curr?.id === info.id ? null : curr)),
-    onFocus: () => setHoveredTip(info),
-    onBlur: () =>
-      setHoveredTip((curr) => (curr?.id === info.id ? null : curr)),
-    onClick: (e: React.MouseEvent) => {
-      e.stopPropagation();
-      setPinnedTip((curr) => (curr?.id === info.id ? null : info));
-    },
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        setPinnedTip((curr) => (curr?.id === info.id ? null : info));
-      } else if (e.key === 'Escape') {
-        setPinnedTip(null);
-      }
-    },
-  });
+  ) => {
+    tipRegistry.set(info.id, info);
+    return {
+      role: 'button' as const,
+      tabIndex: 0,
+      style: { cursor: 'pointer', ...extraStyle },
+      'aria-label': `${info.title}: ${info.badge}`,
+      onMouseEnter: () => setHoveredTipId(info.id),
+      onMouseLeave: () =>
+        setHoveredTipId((curr) => (curr === info.id ? null : curr)),
+      onFocus: () => setHoveredTipId(info.id),
+      onBlur: () =>
+        setHoveredTipId((curr) => (curr === info.id ? null : curr)),
+      onClick: (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setPinnedTipId((curr) => (curr === info.id ? null : info.id));
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setPinnedTipId((curr) => (curr === info.id ? null : info.id));
+        } else if (e.key === 'Escape') {
+          setPinnedTipId(null);
+        }
+      },
+    };
+  };
 
   const renderTile = (x: number, y: number, tile: TileType) => {
     const key = `${x}-${y}`;
@@ -806,11 +809,15 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
   };
 
   const robotDir = DIRECTION_INFO[world.robot.facing];
+  const tileNodes = sortedTiles.map(({ x, y, tile }) => renderTile(x, y, tile));
+  const entityNodes = sortedEntities.map((entry, idx) => renderEntity(entry, idx));
+  const activeTipId = pinnedTipId ?? hoveredTipId;
+  const activeTip = activeTipId ? (tipRegistry.get(activeTipId) ?? null) : null;
 
   return (
     <div
       data-testid="iso-puzzle-stage"
-      onClick={() => setPinnedTip(null)}
+      onClick={() => setPinnedTipId(null)}
       className="relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-stage)] shadow-sm select-none"
     >
       {/* Top-left compass matching world.ts axes */}
@@ -855,7 +862,7 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
               50% { transform: translateY(-4px); }
             }
             @media (prefers-reduced-motion: reduce) {
-              * { animation: none !important; transition: none !important; }
+              [data-testid="iso-puzzle-stage"] * { animation: none !important; transition: none !important; }
             }
           `}</style>
           <pattern id={patternId} width="26" height="26" patternUnits="userSpaceOnUse">
@@ -879,10 +886,10 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
         />
 
         {/* Pass 1: ground tiles sorted back-to-front */}
-        <g>{sortedTiles.map(({ x, y, tile }) => renderTile(x, y, tile))}</g>
+        <g>{tileNodes}</g>
 
         {/* Pass 2: walls, gates, terminals, items, and robot sorted back-to-front */}
-        <g>{sortedEntities.map((entry, idx) => renderEntity(entry, idx))}</g>
+        <g>{entityNodes}</g>
       </svg>
 
       {/* Bottom HUD: Crates tray & Last action caption */}

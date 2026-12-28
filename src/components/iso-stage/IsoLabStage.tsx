@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { formatPyValue, pyTypeName } from '@/engine/python/builtins';
 import type { LabSceneType } from '@/types/content';
 import type { PyValue, TraceStep } from '@/types/trace';
@@ -193,11 +193,16 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
   const softGlowId = `lab-soft-${reactId}`;
   const gridId = `lab-grid-${reactId}`;
 
-  const [hoveredTip, setHoveredTip] = useState<IsoTooltipInfo | null>(null);
-  const [pinnedTip, setPinnedTip] = useState<IsoTooltipInfo | null>(null);
+  const [hoveredTipId, setHoveredTipId] = useState<string | null>(null);
+  const [pinnedTipId, setPinnedTipId] = useState<string | null>(null);
   const [selectedListName, setSelectedListName] = useState<string | null>(null);
 
-  const activeTip = pinnedTip ?? hoveredTip;
+  useEffect(() => {
+    setHoveredTipId(null);
+    setPinnedTipId(null);
+  }, [sceneType]);
+
+  const tipRegistry = new Map<string, IsoTooltipInfo>();
   const sceneMeta = SCENE_META[sceneType];
   const { all: vars, changedSet } = useMemo(() => mergeVariables(step), [step]);
 
@@ -219,30 +224,33 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
     return listVars.find((v) => changedSet.has(v.name)) ?? listVars[0];
   }, [listVars, selectedListName, changedSet]);
 
-  const interactiveProps = (info: IsoTooltipInfo) => ({
-    role: 'button' as const,
-    tabIndex: 0,
-    style: { cursor: 'pointer' },
-    'aria-label': `${info.title}: ${info.valueText ?? info.badge}`,
-    onMouseEnter: () => setHoveredTip(info),
-    onMouseLeave: () =>
-      setHoveredTip((curr) => (curr?.id === info.id ? null : curr)),
-    onFocus: () => setHoveredTip(info),
-    onBlur: () =>
-      setHoveredTip((curr) => (curr?.id === info.id ? null : curr)),
-    onClick: (e: React.MouseEvent) => {
-      e.stopPropagation();
-      setPinnedTip((curr) => (curr?.id === info.id ? null : info));
-    },
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        setPinnedTip((curr) => (curr?.id === info.id ? null : info));
-      } else if (e.key === 'Escape') {
-        setPinnedTip(null);
-      }
-    },
-  });
+  const interactiveProps = (info: IsoTooltipInfo) => {
+    tipRegistry.set(info.id, info);
+    return {
+      role: 'button' as const,
+      tabIndex: 0,
+      style: { cursor: 'pointer' },
+      'aria-label': `${info.title}: ${info.valueText ?? info.badge}`,
+      onMouseEnter: () => setHoveredTipId(info.id),
+      onMouseLeave: () =>
+        setHoveredTipId((curr) => (curr === info.id ? null : curr)),
+      onFocus: () => setHoveredTipId(info.id),
+      onBlur: () =>
+        setHoveredTipId((curr) => (curr === info.id ? null : curr)),
+      onClick: (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setPinnedTipId((curr) => (curr === info.id ? null : info.id));
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setPinnedTipId((curr) => (curr === info.id ? null : info.id));
+        } else if (e.key === 'Escape') {
+          setPinnedTipId(null);
+        }
+      },
+    };
+  };
 
   const renderEmptyDiorama = () => {
     const cx = 320;
@@ -1542,11 +1550,15 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
     }
   };
 
+  const sceneContent = renderSceneContent();
+  const activeTipId = pinnedTipId ?? hoveredTipId;
+  const activeTip = activeTipId ? (tipRegistry.get(activeTipId) ?? null) : null;
+
   return (
     <div
       data-testid="iso-lab-stage"
       data-scene-type={sceneType}
-      onClick={() => setPinnedTip(null)}
+      onClick={() => setPinnedTipId(null)}
       className="relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-stage)] shadow-sm select-none"
     >
       {/* Top header overlay */}
@@ -1601,7 +1613,7 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
               50% { transform: translateY(-5px); }
             }
             @media (prefers-reduced-motion: reduce) {
-              * { animation: none !important; transition: none !important; }
+              [data-testid="iso-lab-stage"] * { animation: none !important; transition: none !important; }
             }
           `}</style>
           <pattern
@@ -1629,7 +1641,7 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
         </defs>
 
         <rect x="0" y="0" width="640" height="360" fill={`url(#${gridId})`} />
-        {renderSceneContent()}
+        {sceneContent}
       </svg>
 
       {/* Bottom explanation caption */}

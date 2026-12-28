@@ -148,6 +148,36 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('iso-tooltip')).toHaveTextContent('int');
   });
 
+  it('updates pinned variable tooltip live across steps and clears it when sceneType changes', () => {
+    const step1 = makeStep({
+      stepIndex: 0,
+      variables: { global: { energy: 5 } },
+      changedVars: ['energy'],
+    });
+    const step2 = makeStep({
+      stepIndex: 1,
+      variables: { global: { energy: 12 } },
+      changedVars: ['energy'],
+    });
+
+    const { rerender, container } = render(
+      <IsoLabStage sceneType="variables" step={step1} />
+    );
+
+    const styleEl = container.querySelector('svg style');
+    expect(styleEl?.textContent).toContain('[data-testid="iso-lab-stage"] *');
+    expect(styleEl?.textContent).not.toMatch(/^\s*\*\s*\{/m);
+
+    fireEvent.click(screen.getByTestId('lab-var-energy'));
+    expect(screen.getByTestId('iso-tooltip')).toHaveTextContent('5');
+
+    rerender(<IsoLabStage sceneType="variables" step={step2} />);
+    expect(screen.getByTestId('iso-tooltip')).toHaveTextContent('12');
+
+    rerender(<IsoLabStage sceneType="branching" step={step2} />);
+    expect(screen.queryByTestId('iso-tooltip')).not.toBeInTheDocument();
+  });
+
   it('renders branching logic gate signal for True and False evaluations', () => {
     const trueStep = makeStep({
       event: 'branch',
@@ -275,7 +305,11 @@ describe('IsoPuzzleStage', () => {
     world.crates = [];
     world.robot = { x: 2, y: 0, facing: 'S', inventory: [] };
 
-    render(<IsoPuzzleStage world={world} />);
+    const { container } = render(<IsoPuzzleStage world={world} />);
+
+    const styleEl = container.querySelector('svg style');
+    expect(styleEl?.textContent).toContain('[data-testid="iso-puzzle-stage"] *');
+    expect(styleEl?.textContent).not.toMatch(/^\s*\*\s*\{/m);
 
     const robot = screen.getByTestId('iso-robot');
     expect(robot).toHaveAttribute('data-facing', 'S');
