@@ -1,0 +1,341 @@
+'use client';
+
+import React from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Box,
+  CheckCircle2,
+  Layers,
+  Lightbulb,
+  Play,
+  Repeat,
+  Terminal,
+  XCircle,
+} from 'lucide-react';
+import { formatPyValue } from '@/engine/python';
+import type { FriendlyError, PyValue, TraceStep } from '@/types/trace';
+
+export interface ExecutionVisualizerProps {
+  step: TraceStep | null;
+  error?: FriendlyError;
+}
+
+type PyTypeLabel = 'int' | 'float' | 'str' | 'bool' | 'list' | 'None';
+
+const TYPE_BADGE_STYLES: Record<PyTypeLabel, string> = {
+  int: 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] border-[var(--accent-blue)]/25',
+  float:
+    'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] border-[var(--accent-blue)]/25',
+  str: 'bg-[var(--accent-amber-soft)] text-amber-800 [[data-theme=dark]_&]:text-[var(--accent-amber)] border-[var(--accent-amber)]/30',
+  bool: 'bg-[var(--accent-emerald-soft)] text-emerald-800 [[data-theme=dark]_&]:text-[var(--accent-emerald)] border-[var(--accent-emerald)]/30',
+  list: 'bg-[#8B5CF6]/15 text-[#6D28D9] [[data-theme=dark]_&]:text-[#A78BFA] border-[#8B5CF6]/30',
+  None: 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border-[var(--border-subtle)]',
+};
+
+function getPyTypeLabel(value: PyValue): PyTypeLabel {
+  if (value === null) return 'None';
+  if (typeof value === 'boolean') return 'bool';
+  if (typeof value === 'number') return Number.isInteger(value) ? 'int' : 'float';
+  if (typeof value === 'string') return 'str';
+  return 'list';
+}
+
+interface VariableGroupProps {
+  title: string;
+  scope: 'global' | 'local';
+  entries: Array<[string, PyValue]>;
+  changedSet: Set<string>;
+}
+
+function VariableGroup({ title, scope, entries, changedSet }: VariableGroupProps) {
+  if (entries.length === 0) return null;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-subtle)]">
+        {title}
+      </div>
+      <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {entries.map(([name, value]) => {
+          const isChanged = changedSet.has(name);
+          const typeLabel = getPyTypeLabel(value);
+          const formattedValue = formatPyValue(value);
+
+          return (
+            <li
+              key={`${scope}-${name}`}
+              data-testid={`var-item-${scope}-${name}`}
+              data-changed={String(isChanged)}
+              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition ${
+                isChanged
+                  ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)]/50 ring-2 ring-[var(--accent-emerald)]/40'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]/65'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-mono text-xs font-semibold text-[var(--text-ink)]">
+                  {name}
+                </span>
+                <span
+                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${TYPE_BADGE_STYLES[typeLabel]}`}
+                >
+                  {typeLabel}
+                </span>
+              </div>
+              <span
+                title={formattedValue}
+                className="max-w-[50%] truncate font-mono text-xs font-medium text-[var(--text-ink)]"
+              >
+                {formattedValue}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Displays the beginner-friendly Vietnamese execution diagram for a Python trace step
+ * and/or a friendly Vietnamese runtime/syntax error banner.
+ */
+export function ExecutionVisualizer({ step, error }: ExecutionVisualizerProps) {
+  const changedSet = new Set(step?.changedVars ?? []);
+  const globalEntries = step ? Object.entries(step.variables.global) : [];
+  const localEntries = step?.variables.local
+    ? Object.entries(step.variables.local)
+    : [];
+  const hasVariables = globalEntries.length > 0 || localEntries.length > 0;
+
+  return (
+    <section
+      data-testid="execution-visualizer"
+      aria-label="Sơ đồ thực thi từng bước"
+      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-sm"
+    >
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--accent-rose)]/45 bg-[var(--accent-rose-soft)] p-3.5 text-[var(--text-ink)]"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle
+              className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-rose)]"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-[var(--accent-rose)] px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                  Dòng {error.line}
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-rose)]">
+                  Cần sửa lỗi nhỏ
+                </span>
+              </div>
+              <p className="text-sm font-medium leading-relaxed text-[var(--text-ink)]">
+                {error.messageVi}
+              </p>
+              {error.hintVi && (
+                <div className="flex items-start gap-1.5 rounded-lg border border-[var(--accent-amber)]/35 bg-[var(--bg-elevated)]/85 px-2.5 py-2 text-xs text-[var(--text-muted)]">
+                  <Lightbulb
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]"
+                    aria-hidden="true"
+                  />
+                  <span>{error.hintVi}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!step && !error && (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/60 px-4 py-8 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]">
+            <Play className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <p className="text-sm font-semibold text-[var(--text-ink)]">
+            Sẵn sàng quan sát chương trình chạy
+          </p>
+          <p className="max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
+            Nhấn <strong className="font-semibold text-[var(--text-ink)]">Chạy</strong> hoặc{' '}
+            <strong className="font-semibold text-[var(--text-ink)]">Bước tiếp</strong> để xem
+            từng dòng lệnh giải thích bằng tiếng Việt, giá trị biến và kết quả in ra.
+          </p>
+        </div>
+      )}
+
+      {step && (
+        <>
+          {/* 1. Current Step Explanation Banner */}
+          <div
+            data-testid="step-explanation-banner"
+            className="rounded-xl border border-[var(--accent-blue)]/25 bg-[var(--accent-blue-soft)]/45 p-3.5"
+          >
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-md bg-[var(--accent-blue)] px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                  Dòng {step.line}
+                </span>
+                <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-muted)]">
+                  Bước {step.stepIndex + 1}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {step.conditionEval && (
+                  <span
+                    data-testid="condition-eval-pill"
+                    data-result={String(step.conditionEval.result)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                      step.conditionEval.result
+                        ? 'border-[var(--accent-emerald)]/35 bg-[var(--accent-emerald-soft)] text-emerald-800 [[data-theme=dark]_&]:text-[var(--accent-emerald)]'
+                        : 'border-[var(--accent-rose)]/35 bg-[var(--accent-rose-soft)] text-rose-800 [[data-theme=dark]_&]:text-[var(--accent-rose)]'
+                    }`}
+                  >
+                    {step.conditionEval.result ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <code className="font-mono text-[11px]">
+                      {step.conditionEval.expr}
+                    </code>
+                    <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{step.conditionEval.result ? 'Đúng ✓' : 'Sai ✗'}</span>
+                  </span>
+                )}
+
+                {step.loopInfo && (
+                  <span
+                    data-testid="loop-info-badge"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)] px-2.5 py-0.5 text-xs font-semibold text-amber-900 [[data-theme=dark]_&]:text-[var(--accent-amber)]"
+                  >
+                    <Repeat className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <code className="font-mono text-[11px]">{step.loopInfo.label}</code>
+                    <span>
+                      • Lần {step.loopInfo.iteration}
+                      {step.loopInfo.total !== undefined ? `/${step.loopInfo.total}` : ''}
+                    </span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <p className="text-sm font-medium leading-relaxed text-[var(--text-ink)]">
+              {step.explanationVi}
+            </p>
+          </div>
+
+          {/* 2. Variable Inspector (Biến hiện tại) */}
+          <div
+            data-testid="variable-inspector"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Box className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  Biến hiện tại
+                </h3>
+              </div>
+              {step.changedVars.length > 0 && (
+                <span className="text-[11px] font-medium text-[var(--accent-emerald)]">
+                  Mới cập nhật: {step.changedVars.join(', ')}
+                </span>
+              )}
+            </div>
+
+            {hasVariables ? (
+              <div className="space-y-3">
+                <VariableGroup
+                  title={localEntries.length > 0 ? 'Biến toàn cục' : 'Trong bộ nhớ'}
+                  scope="global"
+                  entries={globalEntries}
+                  changedSet={changedSet}
+                />
+                <VariableGroup
+                  title="Biến cục bộ (trong hàm)"
+                  scope="local"
+                  entries={localEntries}
+                  changedSet={changedSet}
+                />
+              </div>
+            ) : (
+              <p className="text-xs italic text-[var(--text-subtle)]">
+                Chưa có biến nào được tạo ở bước này.
+              </p>
+            )}
+          </div>
+
+          {/* 3. Call Stack (Ngăn xếp hàm) */}
+          {step.callStack.length > 0 && (
+            <div
+              data-testid="call-stack-section"
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3"
+            >
+              <div className="mb-2 flex items-center gap-1.5">
+                <Layers className="h-4 w-4 text-[var(--accent-amber)]" aria-hidden="true" />
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  Ngăn xếp hàm
+                </h3>
+              </div>
+              <ol className="space-y-1.5">
+                {[...step.callStack].reverse().map((frame, idx) => {
+                  const isActiveFrame = idx === 0;
+                  const argPairs = Object.entries(frame.args).map(
+                    ([k, v]) => `${k}=${formatPyValue(v)}`
+                  );
+                  return (
+                    <li
+                      key={`${frame.functionName}-${frame.callLine}-${idx}`}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
+                        isActiveFrame
+                          ? 'border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)]/50'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60'
+                      }`}
+                    >
+                      <span className="font-mono text-xs font-semibold text-[var(--text-ink)]">
+                        {frame.functionName}({argPairs.join(', ')})
+                      </span>
+                      <span className="rounded bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                        Dòng {frame.callLine}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+
+          {/* 4. Console Output (Kết quả in) */}
+          <div
+            data-testid="console-output-section"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3"
+          >
+            <div className="mb-2 flex items-center gap-1.5">
+              <Terminal className="h-4 w-4 text-[var(--accent-emerald)]" aria-hidden="true" />
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Kết quả in
+              </h3>
+            </div>
+
+            {step.output.length > 0 ? (
+              <pre className="max-h-40 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-xs leading-relaxed text-[var(--text-ink)]">
+                {step.output.map((line, idx) => (
+                  <div key={`${idx}-${line}`}>{line}</div>
+                ))}
+              </pre>
+            ) : (
+              <p className="font-mono text-xs italic text-[var(--text-subtle)]">
+                Chưa có kết quả in (dùng print(...) để hiển thị).
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
