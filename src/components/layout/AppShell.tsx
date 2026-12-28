@@ -1,0 +1,60 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import Link from 'next/link';
+import { Navbar } from '@/components/layout/Navbar';
+import { subscribeAuthState } from '@/lib/firebase/auth';
+import { useProgressStore } from '@/store/useProgressStore';
+import { useThemeStore } from '@/store/useThemeStore';
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const hydrateTheme = useThemeStore((state) => state.hydrateTheme);
+  const hydrateFromLocal = useProgressStore((state) => state.hydrateFromLocal);
+  const syncOnLogin = useProgressStore((state) => state.syncOnLogin);
+  const clearUser = useProgressStore((state) => state.clearUser);
+
+  useEffect(() => {
+    hydrateTheme();
+    hydrateFromLocal();
+
+    const unsubscribe = subscribeAuthState((fbUser) => {
+      if (fbUser) {
+        void syncOnLogin(fbUser);
+      } else {
+        clearUser();
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [clearUser, hydrateFromLocal, hydrateTheme, syncOnLogin]);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[var(--bg-surface)] text-[var(--text-ink)]">
+      <Navbar />
+      <div className="flex-1">{children}</div>
+      <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 py-6 text-xs text-[var(--text-muted)]">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6">
+          <p>
+            <strong className="text-[var(--text-ink)]">KT-Learning</strong> — Phòng thí nghiệm Python 2.5D trực quan cho người mới bắt đầu.
+          </p>
+          <div className="flex items-center gap-4 font-medium">
+            <Link href="/learn" className="hover:text-[var(--text-ink)]">
+              Lộ trình học
+            </Link>
+            <Link href="/play" className="hover:text-[var(--text-ink)]">
+              Giải đố Robot
+            </Link>
+            <Link href="/leaderboard" className="hover:text-[var(--text-ink)]">
+              Bảng xếp hạng
+            </Link>
+            <Link href="/profile" className="hover:text-[var(--text-ink)]">
+              Hồ sơ
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
