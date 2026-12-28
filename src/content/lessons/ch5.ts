@@ -1,0 +1,56 @@
+import type { LessonSpec } from '@/types/content';
+
+export const CH5_LESSONS: LessonSpec[] = [
+  {
+    id: 'ch5-l1',
+    chapterId: 'ch5',
+    order: 1,
+    title: 'Viết hàm đầu tiên với def và tham số',
+    subtitleVi: 'Đóng gói một tác vụ quen thuộc để gọi lại nhiều lần',
+    goalVi: 'Phân biệt bước định nghĩa hàm (def) và bước gọi hàm với các đối số khác nhau.',
+    sceneType: 'function',
+    starterCode: [
+      'def chao_ban(ten):',
+      '    loi_chao = "Xin chào " + ten + "!"',
+      '    print(loi_chao)',
+      '',
+      'chao_ban("An")',
+      'chao_ban("Minh")',
+    ].join('\n'),
+    lineExplanationsVi: {
+      1: 'Định nghĩa hàm chao_ban nhận vào 1 tham số là ten (chưa chạy thân hàm).',
+      2: 'Tạo biến cục bộ loi_chao chỉ tồn tại bên trong hàm.',
+      3: 'In lời chào đã ghép ra màn hình.',
+      5: 'Gọi hàm lần 1 với ten = "An" → in "Xin chào An!".',
+      6: 'Gọi lại chính hàm đó với ten = "Minh" mà không cần viết lại logic.',
+    },
+    nextLevelId: 'ch5-lv1',
+  },
+  {
+    id: 'ch5-l2',
+    chapterId: 'ch5',
+    order: 2,
+    title: 'Trả kết quả về bằng return',
+    subtitleVi: 'Biến hàm thành cỗ máy tính toán trả về giá trị tái sử dụng',
+    goalVi: 'Hiểu tại sao return giúp lưu kết quả vào biến để tiếp tục cộng trừ, khác với print().',
+    sceneType: 'function',
+    starterCode: [
+      'def tinh_nang_luong(so_vien, he_so):',
+      '    ket_qua = so_vien * he_so',
+      '    return ket_qua',
+      '',
+      'muc_a = tinh_nang_luong(4, 10)',
+      'muc_b = tinh_nang_luong(3, 5)',
+      'print("Tổng năng lượng:", muc_a + muc_b)',
+    ].join('\n'),
+    lineExplanationsVi: {
+      1: 'Định nghĩa hàm nhận 2 tham số là so_vien và he_so.',
+      2: 'Tính tích số viên pha lê với hệ số năng lượng.',
+      3: 'return gửi kết quả tính được quay về nơi vừa gọi hàm.',
+      5: 'Nhận giá trị 40 trả về từ hàm và lưu vào muc_a.',
+      6: 'Tái sử dụng hàm lần nữa để nhận 15 và lưu vào muc_b.',
+      7: 'Cộng muc_a + muc_b thành 55 và in ra màn hình.',
+    },
+    nextLevelId: 'ch5-lv1',
+  },
+];

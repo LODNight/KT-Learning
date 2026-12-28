@@ -1,0 +1,54 @@
+import type { ChapterMeta } from '@/types/content';
+
+export const CHAPTERS: ChapterMeta[] = [
+  {
+    id: 'ch1',
+    order: 1,
+    title: 'Biến & Kiểu dữ liệu',
+    subtitleVi: 'Đặt tên giá trị và điều khiển bước đầu cho Robot',
+    descriptionVi:
+      'Làm quen với biến như những chiếc hộp có nhãn, phân biệt số, chuỗi, đúng/sai và dùng phép tính đơn giản để dẫn Robot tới đích.',
+    accentColor: '#3b82f6',
+    concepts: ['Biến (=)', 'int / float / str / bool', 'print()', 'Phép tính cơ bản'],
+  },
+  {
+    id: 'ch2',
+    order: 2,
+    title: 'Điều kiện if / elif / else',
+    subtitleVi: 'Giúp Robot tự quan sát và chọn đường đi thông minh',
+    descriptionVi:
+      'Học cách kiểm tra tình huống trước mặt bằng biểu thức so sánh, toán tử logic and / or / not để Robot tự rẽ nhánh linh hoạt.',
+    accentColor: '#8b5cf6',
+    concepts: ['if / elif / else', 'So sánh == != < >', 'and / or / not', 'is_blocked()'],
+  },
+  {
+    id: 'ch3',
+    order: 3,
+    title: 'Vòng lặp for / while',
+    subtitleVi: 'Tự động hóa hành trình dài chỉ với vài dòng mã',
+    descriptionVi:
+      'Thay vì lặp lại hàng chục lệnh giống nhau, hãy dùng vòng lặp for, while cùng break và continue để Robot giải quyết mọi con đường dài.',
+    accentColor: '#f59e0b',
+    concepts: ['for ... in range()', 'while điều kiện', 'Biến tích lũy (+=)', 'break / continue'],
+  },
+  {
+    id: 'ch4',
+    order: 4,
+    title: 'Danh sách list',
+    subtitleVi: 'Quản lý nhiều kiện hàng và giải mã theo thứ tự',
+    descriptionVi:
+      'Gom nhiều giá trị vào một danh sách gọn gàng, truy cập bằng chỉ số bắt đầu từ 0, thêm/bớt phần tử với append() / pop() và duyệt bằng vòng lặp.',
+    accentColor: '#10b981',
+    concepts: ['Chỉ số [0], [-1]', 'append() & pop()', 'len() / max()', 'Duyệt list'],
+  },
+  {
+    id: 'ch5',
+    order: 5,
+    title: 'Hàm def & return',
+    subtitleVi: 'Đóng gói logic tái sử dụng như một kỹ sư thực thụ',
+    descriptionVi:
+      'Chia bài toán lớn thành các hàm nhỏ rõ ràng, truyền tham số đầu vào và trả kết quả về bằng return để giải những thử thách tổng hợp.',
+    accentColor: '#ec4899',
+    concepts: ['def & tham số', 'return giá trị', 'Phạm vi biến cục bộ', 'Phân biệt print và return'],
+  },
+];

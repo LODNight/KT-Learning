@@ -1,0 +1,58 @@
+import type { LessonSpec } from '@/types/content';
+
+export const CH4_LESSONS: LessonSpec[] = [
+  {
+    id: 'ch4-l1',
+    chapterId: 'ch4',
+    order: 1,
+    title: 'Tạo danh sách, chỉ số và thêm phần tử',
+    subtitleVi: 'Gom nhiều dữ liệu vào một biến list duy nhất',
+    goalVi: 'Nhớ rằng chỉ số trong Python bắt đầu từ 0, chỉ số -1 là phần tử cuối và append() thêm vào cuối.',
+    sceneType: 'list',
+    starterCode: [
+      'pha_le = ["xanh", "đỏ", "vàng"]',
+      'print("Viên đầu:", pha_le[0])',
+      'print("Viên cuối:", pha_le[-1])',
+      'pha_le.append("tím")',
+      'print("Số lượng:", len(pha_le))',
+    ].join('\n'),
+    lineExplanationsVi: {
+      1: 'Khởi tạo danh sách gồm 3 chuỗi màu sắc đặt trong ngoặc vuông [...].',
+      2: 'Chỉ số 0 lấy phần tử đầu tiên là "xanh".',
+      3: 'Chỉ số -1 lấy phần tử cuối cùng là "vàng" rất tiện lợi.',
+      4: 'Phương thức .append("tím") nối thêm một phần tử mới vào cuối danh sách.',
+      5: 'Hàm len(pha_le) trả về độ dài mới của danh sách là 4.',
+    },
+    nextLevelId: 'ch4-lv1',
+  },
+  {
+    id: 'ch4-l2',
+    chapterId: 'ch4',
+    order: 2,
+    title: 'Duyệt danh sách và lấy phần tử bằng pop()',
+    subtitleVi: 'Tính toán trên toàn bộ phần tử rồi bóc phần tử cuối ra dùng',
+    goalVi: 'Biết cách duyệt trực tiếp từng phần tử với for và xóa/lấy phần tử cuối bằng .pop().',
+    sceneType: 'list',
+    starterCode: [
+      'kien_hang = [10, 25, 15]',
+      'tong = 0',
+      'for khoi_luong in kien_hang:',
+      '    tong += khoi_luong',
+      'cuoi = kien_hang.pop()',
+      'print("Tổng ban đầu:", tong)',
+      'print("Đã lấy ra:", cuoi)',
+      'print("Còn lại:", kien_hang)',
+    ].join('\n'),
+    lineExplanationsVi: {
+      1: 'Tạo danh sách khối lượng của 3 kiện hàng.',
+      2: 'Chuẩn bị biến tong = 0 để cộng dồn.',
+      3: 'Vòng lặp for lần lượt lấy từng giá trị 10, 25, 15 gán vào khoi_luong.',
+      4: 'Cộng khối lượng từng kiện hàng vào tổng.',
+      5: 'pop() lấy giá trị cuối cùng (15) và xóa nó khỏi kien_hang.',
+      6: 'In tổng ban đầu là 50.',
+      7: 'In kiện hàng vừa được lấy ra là 15.',
+      8: 'Danh sách kien_hang hiện chỉ còn lại [10, 25].',
+    },
+    nextLevelId: 'ch4-lv1',
+  },
+];

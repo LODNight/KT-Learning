@@ -1,0 +1,56 @@
+import type { LessonSpec } from '@/types/content';
+
+export const CH1_LESSONS: LessonSpec[] = [
+  {
+    id: 'ch1-l1',
+    chapterId: 'ch1',
+    order: 1,
+    title: 'Biến là những chiếc hộp có nhãn',
+    subtitleVi: 'Lưu trữ và cập nhật thông tin cho Robot',
+    goalVi: 'Hiểu cách tạo biến bằng dấu =, thay đổi giá trị cũ và in kết quả ra màn hình.',
+    sceneType: 'variables',
+    starterCode: [
+      'ten_robot = "Tí Hon"',
+      'nang_luong = 100',
+      'nang_luong = nang_luong - 20',
+      'print(ten_robot)',
+      'print(nang_luong)',
+    ].join('\n'),
+    lineExplanationsVi: {
+      1: 'Tạo hộp nhãn ten_robot để cất chuỗi tên "Tí Hon".',
+      2: 'Tạo biến số nguyên nang_luong với giá trị ban đầu là 100.',
+      3: 'Lấy giá trị cũ (100), trừ đi 20 rồi cất lại 80 vào nang_luong.',
+      4: 'Hiển thị tên của Robot đang lưu trong biến ten_robot.',
+      5: 'Hiển thị mức năng lượng mới (80) sau khi đã tiêu hao.',
+    },
+    nextLevelId: 'ch1-lv1',
+  },
+  {
+    id: 'ch1-l2',
+    chapterId: 'ch1',
+    order: 2,
+    title: 'Kiểu dữ liệu và phép tính cơ bản',
+    subtitleVi: 'Phân biệt int, float, bool và str',
+    goalVi: 'Nắm vững cách nhân số nguyên với số thực và chuyển số sang chuỗi bằng str() để ghép câu.',
+    sceneType: 'variables',
+    starterCode: [
+      'so_pha_le = 3',
+      'diem_moi_vien = 1.5',
+      'tong_diem = so_pha_le * diem_moi_vien',
+      'da_san_sang = True',
+      'thong_bao = "Điểm: " + str(tong_diem)',
+      'print(thong_bao)',
+      'print(da_san_sang)',
+    ].join('\n'),
+    lineExplanationsVi: {
+      1: 'Lưu số nguyên (int) là 3 viên pha lê vào biến so_pha_le.',
+      2: 'Lưu số thực (float) 1.5 điểm cho mỗi viên pha lê.',
+      3: 'Nhân 3 * 1.5 ra 4.5 và lưu kết quả vào biến tong_diem.',
+      4: 'Kiểu đúng/sai (bool) chỉ có hai giá trị: True hoặc False.',
+      5: 'Dùng str(tong_diem) để đổi số 4.5 thành chuỗi rồi ghép với "Điểm: ".',
+      6: 'In thông báo hoàn chỉnh "Điểm: 4.5" ra màn hình.',
+      7: 'In trạng thái sẵn sàng của Robot (True).',
+    },
+    nextLevelId: 'ch1-lv1',
+  },
+];
