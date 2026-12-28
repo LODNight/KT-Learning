@@ -29,6 +29,7 @@ import { applyWorldAction, cloneWorld, isWorldAction } from './world';
 
 export const DEFAULT_MAX_STEPS = 500;
 export const DEFAULT_MAX_CALL_DEPTH = 64;
+const MAX_REPEAT_LENGTH = 10_000;
 
 export interface RunPythonOptions {
   maxSteps?: number;
@@ -482,7 +483,7 @@ class Interpreter {
           ? this.applyBinaryOp('+', targetObj[resolvedIdx], rhsValue, stmt.line)
           : this.applyBinaryOp('-', targetObj[resolvedIdx], rhsValue, stmt.line);
 
-    targetObj[resolvedIdx] = nextValue;
+    targetObj[resolvedIdx] = clonePyValue(nextValue);
     const targetLabel = exprToSource(stmt.target.object);
     const changedVars =
       stmt.target.object.type === 'IdentifierExpr'
@@ -494,6 +495,38 @@ class Interpreter {
       `Cập nhật ${targetLabel}[${formatPyValue(rawIdx)}] = ${formatPyValue(nextValue)}.`,
       { changedVars }
     );
+  }
+
+  private repeatString(str: string, count: number, line: number): string {
+    if (count <= 0 || str.length === 0) return '';
+    const totalLength = str.length * count;
+    if (totalLength > MAX_REPEAT_LENGTH) {
+      throw createFriendlyError(
+        'VALUE_ERROR',
+        line,
+        `Chuỗi lặp quá dài (${totalLength} ký tự, tối đa ${MAX_REPEAT_LENGTH}) ở dòng ${line}.`,
+        'Hãy giảm số lần lặp để tránh làm treo trình duyệt.'
+      );
+    }
+    return str.repeat(count);
+  }
+
+  private repeatList(list: PyValue[], count: number, line: number): PyValue[] {
+    if (count <= 0 || list.length === 0) return [];
+    const totalLength = list.length * count;
+    if (totalLength > MAX_REPEAT_LENGTH) {
+      throw createFriendlyError(
+        'VALUE_ERROR',
+        line,
+        `Danh sách lặp quá lớn (${totalLength} phần tử, tối đa ${MAX_REPEAT_LENGTH}) ở dòng ${line}.`,
+        'Hãy giảm số lần lặp để tránh làm treo trình duyệt.'
+      );
+    }
+    const repeated: PyValue[] = [];
+    for (let i = 0; i < count; i += 1) {
+      repeated.push(...list.map((item) => clonePyValue(item)));
+    }
+    return repeated;
   }
 
   private resolveIndex(length: number, rawIndex: PyValue, line: number): number {
@@ -606,17 +639,16 @@ class Interpreter {
           return left * right;
         }
         if (typeof left === 'string' && typeof right === 'number' && Number.isInteger(right)) {
-          return right > 0 ? left.repeat(right) : '';
+          return this.repeatString(left, right, line);
         }
         if (typeof left === 'number' && Number.isInteger(left) && typeof right === 'string') {
-          return left > 0 ? right.repeat(left) : '';
+          return this.repeatString(right, left, line);
         }
         if (Array.isArray(left) && typeof right === 'number' && Number.isInteger(right)) {
-          const repeated: PyValue[] = [];
-          for (let i = 0; i < right; i += 1) {
-            repeated.push(...left.map((item) => clonePyValue(item)));
-          }
-          return repeated;
+          return this.repeatList(left, right, line);
+        }
+        if (typeof left === 'number' && Number.isInteger(left) && Array.isArray(right)) {
+          return this.repeatList(right, left, line);
         }
         throw createFriendlyError(
           'TYPE_ERROR',

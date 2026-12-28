@@ -159,7 +159,7 @@ export function applyWorldAction(
           throw createFriendlyError(
             'WORLD_BLOCKED',
             line,
-            `Robot bị chặn bởi ${blockedReason} tại ô (${nx}, ${ny}) ở dòng ${line} nên dừng lại tại (${robot.x}, ${robot.y}).`,
+            `Robot bị chặn bởi ${blockedReason} tại ô (${nx}, ${ny}) ở dòng ${line} nên không thể hoàn thành move(${rawSteps}) và giữ nguyên tại (${world.robot.x}, ${world.robot.y}).`,
             'Hãy dùng is_blocked() để kiểm tra hoặc xoay hướng bằng turn_left() / turn_right() trước khi đi.'
           );
         }

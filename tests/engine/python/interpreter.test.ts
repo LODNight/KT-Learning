@@ -204,6 +204,36 @@ describe('runPython - core interpreter & trace recorder', () => {
     expect(oob.error?.code).toBe('INDEX_ERROR');
     expect(oob.error?.line).toBe(2);
   });
+
+  it('caps string and list repetition at 10,000 elements and supports symmetric n * list', () => {
+    const bigStr = runPython("x = 'a' * 100000");
+    expect(bigStr.error?.code).toBe('VALUE_ERROR');
+    expect(bigStr.error?.messageVi.length).toBeGreaterThan(0);
+
+    const bigStrSym = runPython("x = 100000 * 'a'");
+    expect(bigStrSym.error?.code).toBe('VALUE_ERROR');
+
+    const bigList = runPython('x = [0] * 100000');
+    expect(bigList.error?.code).toBe('VALUE_ERROR');
+    expect(bigList.error?.messageVi.length).toBeGreaterThan(0);
+
+    const bigListSym = runPython('x = 100000 * [0]');
+    expect(bigListSym.error?.code).toBe('VALUE_ERROR');
+
+    const okSym = runPython('x = 3 * [1, 2]\ny = 2 * "ab"');
+    expect(okSym.error).toBeUndefined();
+    const last = okSym.steps[okSym.steps.length - 1];
+    expect(last.variables.global.x).toEqual([1, 2, 1, 2, 1, 2]);
+    expect(last.variables.global.y).toBe('abab');
+  });
+
+  it('clones index assignments to prevent circular list references', () => {
+    const res = runPython('a = [0]\na[0] = a\nprint(a)');
+    expect(res.error).toBeUndefined();
+    const last = res.steps[res.steps.length - 1];
+    expect(last.variables.global.a).toEqual([[0]]);
+    expect(last.output).toEqual(['[[0]]']);
+  });
 });
 
 describe('Robot World API & world helpers', () => {
@@ -277,6 +307,23 @@ describe('Robot World API & world helpers', () => {
     const lastStep = result.steps[result.steps.length - 1];
     expect(lastStep.worldState.robot.x).toBe(1);
     expect(lastStep.worldState.robot.y).toBe(0);
+  });
+
+  it('rejects multi-step move(3) hitting a wall mid-way with retained position (0, 0) in error and state', () => {
+    const world = createEmptyWorldState(5, 2);
+    world.tiles[0][2] = 'wall';
+    world.robot = { x: 0, y: 0, facing: 'E', inventory: [] };
+
+    const result = runPython('x = 1\nmove(3)', world);
+    expect(result.error?.code).toBe('WORLD_BLOCKED');
+    expect(result.error?.line).toBe(2);
+    expect(result.error?.messageVi).toContain('(0, 0)');
+    expect(result.error?.messageVi).not.toContain('(1, 0)');
+    const lastStep = result.steps[result.steps.length - 1];
+    expect(lastStep.worldState.robot.x).toBe(0);
+    expect(lastStep.worldState.robot.y).toBe(0);
+    expect(world.robot.x).toBe(0);
+    expect(world.robot.y).toBe(0);
   });
 
   it('rejects invalid world actions with exact error codes and Vietnamese messages', () => {
