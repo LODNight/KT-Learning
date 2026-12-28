@@ -1,0 +1,181 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — KT-Learning
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Access: Owner-only read/create/update; no delete.
+// Fields:
+//   - displayName: string (required, 1..80 chars) - Learner display name
+//   - photoURL: string | null (optional, <= 500 chars, http(s) URL or empty) - Avatar URL
+//   - theme: string (optional, 'light' | 'dark') - Preferred UI theme
+//   - createdAt: int | timestamp (required, immutable after create) - Profile creation time
+//   - updatedAt: int | timestamp (required) - Last profile update time
+//
+// Collection: users/{uid}/progress
+// Document ID: {itemId} (Lesson or Level ID, 1..64 chars)
+// Access: Owner-only read/create/update; no delete.
+// Fields:
+//   - itemId: string (required, immutable, must match {itemId} path param, 1..64 chars)
+//   - type: string (required, immutable, 'lesson' | 'level') - Content type
+//   - completed: bool (required) - Whether item is completed
+//   - stars: int (required, 0..3; must be 0 if type == 'lesson' or completed == false)
+//   - bestCode: string | null (optional, <= 10000 chars) - Saved Python solution
+//   - updatedAt: int | timestamp (required) - Last progress update time
+//
+// Collection: leaderboard
+// Document ID: {uid} (Firebase Auth UID)
+// Access: Public read (explicitly requested; strictly NO PII); owner-only create/update; no delete.
+// Fields:
+//   - displayName: string (required, 1..80 chars) - Public display name
+//   - photoURL: string | null (optional, <= 500 chars, http(s) URL or empty) - Public avatar URL
+//   - totalStars: int (required, 0..51, and <= completedLevels * 3) - Total stars earned
+//   - completedLevels: int (required, 0..17) - Total levels completed
+//   - updatedAt: int | timestamp (required) - Last leaderboard update time
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document at {userId}
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify the document contains all required fields
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Verify the document contains only allowed fields (prevents schema pollution & PII leaks)
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Verify immutable fields are not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length bounds
+    function validStringLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    // Validate optional photoURL (omitted, null, empty string, or valid http(s) URL <= 500 chars)
+    function isValidPhotoURL(data) {
+      return !('photoURL' in data) ||
+        data.photoURL == null ||
+        (data.photoURL is string &&
+         data.photoURL.size() <= 500 &&
+         (data.photoURL.size() == 0 || isValidUrl(data.photoURL)));
+    }
+
+    // Validate timestamp field (Firestore timestamp or positive epoch milliseconds int)
+    function isValidTimestampOrMillis(val) {
+      return (val is timestamp) || (val is int && val > 0);
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields(['displayName', 'photoURL', 'theme', 'createdAt', 'updatedAt']) &&
+        hasRequiredFields(['displayName', 'createdAt', 'updatedAt']) &&
+        validStringLength(data.displayName, 1, 80) &&
+        isValidPhotoURL(data) &&
+        (!('theme' in data) || data.theme in ['light', 'dark']) &&
+        isValidTimestampOrMillis(data.createdAt) &&
+        isValidTimestampOrMillis(data.updatedAt);
+    }
+
+    function isValidProgress(data, itemId) {
+      return hasOnlyAllowedFields(['itemId', 'type', 'completed', 'stars', 'bestCode', 'updatedAt']) &&
+        hasRequiredFields(['itemId', 'type', 'completed', 'stars', 'updatedAt']) &&
+        validStringLength(data.itemId, 1, 64) &&
+        data.itemId == itemId &&
+        data.type in ['lesson', 'level'] &&
+        data.completed is bool &&
+        data.stars is int &&
+        data.stars >= 0 &&
+        data.stars <= 3 &&
+        (data.type == 'level' || data.stars == 0) &&
+        (data.completed || data.stars == 0) &&
+        (!('bestCode' in data) ||
+         data.bestCode == null ||
+         (data.bestCode is string && data.bestCode.size() <= 10000)) &&
+        isValidTimestampOrMillis(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return hasOnlyAllowedFields(['displayName', 'photoURL', 'totalStars', 'completedLevels', 'updatedAt']) &&
+        hasRequiredFields(['displayName', 'totalStars', 'completedLevels', 'updatedAt']) &&
+        validStringLength(data.displayName, 1, 80) &&
+        isValidPhotoURL(data) &&
+        data.totalStars is int &&
+        data.totalStars >= 0 &&
+        data.totalStars <= 51 &&
+        data.completedLevels is int &&
+        data.completedLevels >= 0 &&
+        data.completedLevels <= 17 &&
+        data.totalStars <= data.completedLevels * 3 &&
+        isValidTimestampOrMillis(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile documents (owner-only; no delete)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(uid) &&
+        isValidUserProfile(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if false;
+
+      // User lesson & level progress subcollection (owner-only; no delete)
+      match /progress/{itemId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidProgress(request.resource.data, itemId);
+        allow update: if isOwner(uid) &&
+          isValidProgress(request.resource.data, itemId) &&
+          areImmutableFieldsUnchanged(['itemId', 'type']);
+        allow delete: if false;
+      }
+    }
+
+    // Public leaderboard documents (public read, strictly NO PII; owner-only write; no delete)
+    match /leaderboard/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) && isValidLeaderboardEntry(request.resource.data);
+      allow update: if isOwner(uid) && isValidLeaderboardEntry(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
