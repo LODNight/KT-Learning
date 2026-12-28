@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# testing
+/coverage/
+
+# local & superpowers artifacts
+.superpowers/
+.env
+.env*.local
+*.tsbuildinfo
+
+# misc
+.DS_Store
+Thumbs.db

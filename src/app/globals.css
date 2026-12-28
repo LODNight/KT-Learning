@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Light Theme — Cozy Monument Valley Pastel Lab */
+  --bg-surface: #FAF7F2;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #F2ECE1;
+  --bg-stage: #F4EFE6;
+  --border-subtle: #E5DEC9;
+  --border-strong: #D0C6AD;
+
+  --text-ink: #1E2430;
+  --text-muted: #5B6475;
+  --text-subtle: #7C8596;
+
+  /* Energy Accents */
+  --accent-blue: #3B82F6;
+  --accent-blue-soft: #DBEAFE;
+  --accent-amber: #F59E0B;
+  --accent-amber-soft: #FEF3C7;
+  --accent-emerald: #10B981;
+  --accent-emerald-soft: #D1FAE5;
+  --accent-rose: #EF4444;
+  --accent-rose-soft: #FEE2E2;
+
+  /* Isometric Tile Palette */
+  --iso-top: #FBF8F3;
+  --iso-left: #E4DCCA;
+  --iso-right: #D2C8B2;
+  --iso-wall-top: #9CA3AF;
+  --iso-goal: #10B981;
+}
+
+[data-theme="dark"] {
+  --bg-surface: #11151E;
+  --bg-elevated: #1A202C;
+  --bg-subtle: #151A24;
+  --bg-stage: #0E121A;
+  --border-subtle: #2A3241;
+  --border-strong: #3B4659;
+
+  --text-ink: #F1F5F9;
+  --text-muted: #94A3B8;
+  --text-subtle: #64748B;
+
+  /* Energy Accents (Dark-tuned contrast) */
+  --accent-blue: #60A5FA;
+  --accent-blue-soft: rgba(59, 130, 246, 0.18);
+  --accent-amber: #FBBF24;
+  --accent-amber-soft: rgba(245, 158, 11, 0.18);
+  --accent-emerald: #34D399;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.18);
+  --accent-rose: #F87171;
+  --accent-rose-soft: rgba(239, 68, 68, 0.18);
+
+  /* Isometric Tile Palette (Dark) */
+  --iso-top: #262E3D;
+  --iso-left: #1E2533;
+  --iso-right: #161C28;
+  --iso-wall-top: #475569;
+  --iso-goal: #34D399;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-ink: var(--text-ink);
+  --color-accent-blue: var(--accent-blue);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-emerald: var(--accent-emerald);
+}
+
+html,
+body {
+  background-color: var(--bg-surface);
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono);
+}
