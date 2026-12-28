@@ -252,6 +252,42 @@ describe('IsoLabStage', () => {
     expect(stage).toHaveTextContent('6');
     expect(screen.getByTestId('lab-return-pad')).toHaveAttribute('data-active', 'true');
   });
+
+  it('defaults variables scene to spacious 2.5D grid and toggles cleanly to single-row layout without duplicate bottom caption', () => {
+    const step = makeStep({
+      line: 5,
+      explanationVi: 'Gán thong_bao = "Điểm: 4.5".',
+      variables: {
+        global: {
+          so_pha_le: 3,
+          diem_moi_vien: 1.5,
+          tong_diem: 4.5,
+          da_san_sang: true,
+          thong_bao: 'Điểm: 4.5',
+        },
+      },
+      changedVars: ['thong_bao'],
+    });
+
+    const { container } = render(<IsoLabStage sceneType="variables" step={step} />);
+    const stage = screen.getByTestId('iso-lab-stage');
+    expect(stage).toHaveAttribute('data-layout-mode', 'grid');
+    expect(screen.getByTestId('layout-mode-grid')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('layout-mode-row')).toHaveAttribute('aria-pressed', 'false');
+    // Duplicate bottom caption removed from stage
+    expect(stage).not.toHaveTextContent('Gán thong_bao = "Điểm: 4.5".');
+
+    const gridViewBox = container.querySelector('svg')?.getAttribute('viewBox');
+    expect(gridViewBox).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('layout-mode-row'));
+    expect(stage).toHaveAttribute('data-layout-mode', 'row');
+    expect(screen.getByTestId('layout-mode-row')).toHaveAttribute('aria-pressed', 'true');
+
+    const rowViewBox = container.querySelector('svg')?.getAttribute('viewBox');
+    expect(rowViewBox).toBeTruthy();
+    expect(rowViewBox).not.toBe(gridViewBox);
+  });
 });
 
 describe('IsoPuzzleStage', () => {

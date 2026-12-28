@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
 import {
   createEmptyWorldState,
@@ -205,5 +205,37 @@ describe('ExecutionVisualizer', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Gán a = 1.')).toBeInTheDocument();
     expect(screen.getByTestId('var-item-global-a')).toBeInTheDocument();
+  });
+
+  it('renders interactive stepper, jumps to clicked step, and displays unified lessonNote inside explanation banner', () => {
+    const onJump = vi.fn();
+    const step = makeStep({
+      stepIndex: 1,
+      line: 2,
+      explanationVi: 'Gán diem_moi_vien = 1.5.',
+      variables: { global: { diem_moi_vien: 1.5 } },
+    });
+
+    render(
+      <ExecutionVisualizer
+        step={step}
+        totalSteps={4}
+        currentStepIndex={1}
+        onJumpToStep={onJump}
+        lessonNote="Số thực (float) dùng dấu chấm thập phân."
+      />
+    );
+
+    const stepper = screen.getByTestId('execution-stepper');
+    expect(stepper).toBeInTheDocument();
+    expect(screen.getByTestId('stepper-step-2')).toHaveAttribute('aria-current', 'step');
+
+    fireEvent.click(screen.getByTestId('stepper-step-4'));
+    expect(onJump).toHaveBeenCalledWith(3);
+
+    const banner = screen.getByTestId('step-explanation-banner');
+    expect(within(banner).getByTestId('lesson-line-explanation')).toHaveTextContent(
+      'Số thực (float) dùng dấu chấm thập phân.'
+    );
   });
 });

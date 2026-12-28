@@ -176,6 +176,12 @@ export function PlayWorkspace({ level }: PlayWorkspaceProps) {
     setCurrentStepIndex((prev) => Math.min(Math.max(0, totalSteps - 1), prev + 1));
   };
 
+  const handleJumpToStep = (index: number) => {
+    setIsPlaying(false);
+    if (totalSteps === 0) return;
+    setCurrentStepIndex(Math.min(Math.max(0, index), totalSteps - 1));
+  };
+
   const handleTogglePlay = () => {
     if (!execution) {
       handleRun();
@@ -333,7 +339,13 @@ export function PlayWorkspace({ level }: PlayWorkspaceProps) {
             />
           </section>
 
-          <ExecutionVisualizer step={currentStep} error={execution?.error} />
+          <ExecutionVisualizer
+            step={currentStep}
+            error={execution?.error}
+            totalSteps={totalSteps}
+            currentStepIndex={clampedStepIndex}
+            onJumpToStep={handleJumpToStep}
+          />
         </div>
 
         {/* Right column: IsoPuzzleStage + HintDrawer + evaluation feedback */}

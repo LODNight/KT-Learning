@@ -8,7 +8,6 @@ import {
   BookOpen,
   CheckCircle2,
   Gamepad2,
-  Lightbulb,
   RotateCcw,
 } from 'lucide-react';
 import { CodeEditor } from '@/components/editor/CodeEditor';
@@ -131,6 +130,12 @@ export function LearnWorkspace({ lesson }: LearnWorkspaceProps) {
   const handleStepForward = () => {
     setIsPlaying(false);
     setCurrentStepIndex((prev) => Math.min(Math.max(0, totalSteps - 1), prev + 1));
+  };
+
+  const handleJumpToStep = (index: number) => {
+    setIsPlaying(false);
+    if (totalSteps === 0) return;
+    setCurrentStepIndex(Math.min(Math.max(0, index), totalSteps - 1));
   };
 
   const handleTogglePlay = () => {
@@ -269,25 +274,14 @@ export function LearnWorkspace({ lesson }: LearnWorkspaceProps) {
             />
           </section>
 
-          {lessonLineNote && currentStep && (
-            <div
-              data-testid="lesson-line-explanation"
-              className="flex items-start gap-2 rounded-xl border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/55 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-ink)]"
-            >
-              <Lightbulb
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-amber)]"
-                aria-hidden="true"
-              />
-              <div>
-                <span className="mr-1.5 font-semibold text-amber-800 [[data-theme=dark]_&]:text-[var(--accent-amber)]">
-                  Ghi chú bài học (dòng {currentStep.line}):
-                </span>
-                <span>{lessonLineNote}</span>
-              </div>
-            </div>
-          )}
-
-          <ExecutionVisualizer step={currentStep} error={execution?.error} />
+          <ExecutionVisualizer
+            step={currentStep}
+            error={execution?.error}
+            totalSteps={totalSteps}
+            currentStepIndex={clampedStepIndex}
+            onJumpToStep={handleJumpToStep}
+            lessonNote={lessonLineNote}
+          />
         </div>
 
         {/* Right column: Isometric lab stage + next CTA */}

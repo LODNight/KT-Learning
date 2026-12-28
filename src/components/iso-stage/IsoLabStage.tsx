@@ -196,6 +196,7 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
   const [hoveredTipId, setHoveredTipId] = useState<string | null>(null);
   const [pinnedTipId, setPinnedTipId] = useState<string | null>(null);
   const [selectedListName, setSelectedListName] = useState<string | null>(null);
+  const [layoutMode, setLayoutMode] = useState<'grid' | 'row'>('grid');
 
   useEffect(() => {
     setHoveredTipId(null);
@@ -305,239 +306,310 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
     );
   };
 
-  const renderVariablesScene = () => {
+  const renderVariablesScene = (): {
+    content: React.ReactNode;
+    viewBox: { minX: number; minY: number; width: number; height: number };
+  } => {
+    const defaultViewBox = { minX: 0, minY: 0, width: 640, height: 360 };
     if (vars.length === 0) {
       const cx = 320;
       const cy = 182;
       const slab = isoCubeFaces(cx, cy, 106, 53, 14);
-      return (
-        <g>
-          <ellipse cx={cx} cy={cy + 26} rx={68} ry={18} fill="rgba(15,23,42,0.08)" />
-          <polygon points={slab.top} fill="var(--iso-top)" stroke="var(--border-subtle)" />
-          <polygon points={slab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
-          <polygon points={slab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
-          <polygon
-            points={isoDiamondPoints(cx, cy, 72, 36)}
-            fill="none"
-            stroke="var(--border-strong)"
-            strokeDasharray="4 4"
-          />
-          <text
-            x={cx}
-            y={cy + 64}
-            textAnchor="middle"
-            fill="var(--text-muted)"
-            fontSize="12"
-            fontWeight="500"
-          >
-            Chưa có biến nào được khởi tạo
-          </text>
-        </g>
-      );
+      return {
+        viewBox: defaultViewBox,
+        content: (
+          <g>
+            <ellipse cx={cx} cy={cy + 26} rx={68} ry={18} fill="rgba(15,23,42,0.08)" />
+            <polygon points={slab.top} fill="var(--iso-top)" stroke="var(--border-subtle)" />
+            <polygon points={slab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
+            <polygon points={slab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
+            <polygon
+              points={isoDiamondPoints(cx, cy, 72, 36)}
+              fill="none"
+              stroke="var(--border-strong)"
+              strokeDasharray="4 4"
+            />
+            <text
+              x={cx}
+              y={cy + 64}
+              textAnchor="middle"
+              fill="var(--text-muted)"
+              fontSize="12"
+              fontWeight="500"
+            >
+              Chưa có biến nào được khởi tạo
+            </text>
+          </g>
+        ),
+      };
     }
 
     const visible = vars.slice(0, 8);
     const overflow = vars.length - visible.length;
-    const cols =
-      visible.length <= 2 ? visible.length : visible.length <= 4 ? 2 : visible.length <= 6 ? 3 : 4;
-    const spacing = visible.length <= 2 ? 1.65 : visible.length <= 4 ? 1.48 : 1.32;
 
-    const nodes = visible.map((item, idx) => ({
-      ...item,
-      x: (idx % cols) * spacing,
-      y: Math.floor(idx / cols) * spacing,
-      z: changedSet.has(item.name) ? 0.35 : 0,
-    }));
+    let positioned: Array<{
+      item: (typeof visible)[number];
+      cx: number;
+      cy: number;
+      orderIndex: number;
+    }>;
 
-    const projected = nodes.map((n) => projectIso(n.x, n.y, 0));
-    const avgSx = projected.reduce((acc, p) => acc + p.sx, 0) / projected.length;
-    const avgSy = projected.reduce((acc, p) => acc + p.sy, 0) / projected.length;
-    const offsetX = 320 - avgSx;
-    const offsetY = 186 - avgSy;
+    if (layoutMode === 'row') {
+      const stepX = 148;
+      positioned = visible.map((item, idx) => ({
+        item,
+        cx: idx * stepX,
+        cy: 0,
+        orderIndex: idx,
+      }));
+    } else {
+      const cols =
+        visible.length <= 2 ? visible.length : visible.length <= 4 ? 2 : visible.length <= 6 ? 3 : 4;
+      const spacing = 3.25;
+      const gridNodes = visible.map((item, idx) => ({
+        item,
+        x: (idx % cols) * spacing,
+        y: Math.floor(idx / cols) * spacing,
+        z: changedSet.has(item.name) ? 0.35 : 0,
+        orderIndex: idx,
+      }));
+      const ordered = sortPainterOrder(gridNodes);
+      positioned = ordered.map((node) => {
+        const basePos = projectIso(node.x, node.y, 0);
+        return {
+          item: node.item,
+          cx: basePos.sx,
+          cy: basePos.sy,
+          orderIndex: node.orderIndex,
+        };
+      });
+    }
 
-    const ordered = sortPainterOrder(nodes);
+    const minCx = Math.min(...positioned.map((p) => p.cx));
+    const maxCx = Math.max(...positioned.map((p) => p.cx));
+    const minCy = Math.min(...positioned.map((p) => p.cy));
+    const maxCy = Math.max(...positioned.map((p) => p.cy));
 
-    return (
-      <g>
-        {ordered.map((node) => {
-          const basePos = projectIso(node.x, node.y, 0);
-          const cx = offsetX + basePos.sx;
-          const cy = offsetY + basePos.sy;
-          const isChanged = changedSet.has(node.name);
-          const lift = isChanged ? 12 : 0;
-          const style = getTypeStyle(node.value);
-          const formatted = formatPyValue(node.value);
-          const displayVal = truncateText(formatted, 10);
-          const displayName = truncateText(node.name, 12);
-          const pedestal = isoCubeFaces(cx, cy, 80, 40, 12);
+    const padX = 86;
+    const padTop = 104;
+    const padBottom = 64;
 
-          const tip: IsoTooltipInfo = {
-            id: `var-${node.name}`,
-            title: `Biến ${node.name}`,
-            badge: style.typeName,
-            badgeTone: style.badgeTone,
-            valueText: formatted,
-            detail: `${style.labelVi} • Phạm vi: ${
-              node.scope === 'local' ? 'cục bộ (trong hàm)' : 'toàn cục'
-            }${isChanged ? ' • Vừa cập nhật ở bước này!' : ''}`,
-          };
+    const rawW = maxCx - minCx + padX * 2;
+    const rawH = maxCy - minCy + padTop + padBottom;
+    const targetAspect = 640 / 360;
 
-          return (
-            <g
-              key={node.name}
-              data-testid={`lab-var-${node.name}`}
-              data-changed={String(isChanged)}
-              {...interactiveProps(tip)}
-            >
-              {/* Soft base shadow */}
-              <ellipse
-                cx={cx}
-                cy={cy + 20}
-                rx={48}
-                ry={14}
-                fill="rgba(15,23,42,0.09)"
-              />
-              {/* Pedestal tile */}
-              <polygon
-                points={pedestal.top}
-                fill="var(--iso-top)"
-                stroke={isChanged ? style.fill : 'var(--border-subtle)'}
-                strokeWidth={isChanged ? 1.5 : 1}
-              />
-              <polygon
-                points={pedestal.left}
-                fill="var(--iso-left)"
-                stroke="var(--border-subtle)"
-              />
-              <polygon
-                points={pedestal.right}
-                fill="var(--iso-right)"
-                stroke="var(--border-subtle)"
-              />
+    let viewW = Math.max(500, rawW);
+    let viewH = Math.max(280, rawH);
+    if (viewW / viewH < targetAspect) {
+      viewW = Math.round(viewH * targetAspect);
+    } else if (viewW / viewH > targetAspect * 1.45) {
+      viewH = Math.round(viewW / (targetAspect * 1.45));
+    }
 
-              {/* Socket ring */}
-              <polygon
-                points={isoDiamondPoints(cx, cy, 60, 30)}
-                fill={isChanged ? 'var(--accent-emerald-soft)' : 'var(--bg-subtle)'}
-                stroke={isChanged ? 'var(--accent-emerald)' : 'var(--border-strong)'}
-                strokeOpacity={isChanged ? 0.9 : 0.55}
-              />
+    const centerX = (minCx + maxCx) / 2;
+    const centerY = (minCy + maxCy) / 2 - (padTop - padBottom) / 2;
+    const viewBox = {
+      minX: Math.round(centerX - viewW / 2),
+      minY: Math.round(centerY - viewH / 2),
+      width: Math.round(viewW),
+      height: Math.round(viewH),
+    };
 
-              {/* Active glow halo */}
-              {isChanged && (
+    return {
+      viewBox,
+      content: (
+        <g>
+          {/* Subtle connecting rail in single-row mode */}
+          {layoutMode === 'row' && positioned.length > 1 && (
+            <line
+              x1={positioned[0].cx}
+              y1={6}
+              x2={positioned[positioned.length - 1].cx}
+              y2={6}
+              stroke="var(--border-strong)"
+              strokeWidth={2}
+              strokeDasharray="6 6"
+              opacity={0.55}
+            />
+          )}
+
+          {positioned.map(({ item: node, cx, cy }) => {
+            const isChanged = changedSet.has(node.name);
+            const lift = isChanged ? 12 : 0;
+            const style = getTypeStyle(node.value);
+            const formatted = formatPyValue(node.value);
+            const displayVal = truncateText(formatted, 11);
+            const displayName = truncateText(node.name, 13);
+            const pedestal = isoCubeFaces(cx, cy, 80, 40, 12);
+
+            const tip: IsoTooltipInfo = {
+              id: `var-${node.name}`,
+              title: `Biến ${node.name}`,
+              badge: style.typeName,
+              badgeTone: style.badgeTone,
+              valueText: formatted,
+              detail: `${style.labelVi} • Phạm vi: ${
+                node.scope === 'local' ? 'cục bộ (trong hàm)' : 'toàn cục'
+              }${isChanged ? ' • Vừa cập nhật ở bước này!' : ''}`,
+            };
+
+            return (
+              <g
+                key={node.name}
+                data-testid={`lab-var-${node.name}`}
+                data-changed={String(isChanged)}
+                {...interactiveProps(tip)}
+              >
+                {/* Soft base shadow */}
                 <ellipse
                   cx={cx}
-                  cy={cy - 2}
-                  rx={32}
-                  ry={15}
-                  fill="none"
-                  stroke={style.fill}
-                  strokeWidth={2}
-                  opacity={0.75}
-                  filter={`url(#${softGlowId})`}
+                  cy={cy + 20}
+                  rx={48}
+                  ry={14}
+                  fill="rgba(15,23,42,0.09)"
                 />
-              )}
-
-              {/* Energy cube */}
-              <g
-                style={{
-                  transform: `translateY(${-lift}px)`,
-                  transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              >
-                <ShadedCube
-                  cx={cx}
-                  cy={cy - 26}
-                  w={50}
-                  h={25}
-                  depth={28}
-                  fill={style.fill}
-                  stroke="rgba(255,255,255,0.45)"
-                  strokeWidth={1}
-                  glowFilter={isChanged ? `url(#${glowId})` : undefined}
+                {/* Pedestal tile */}
+                <polygon
+                  points={pedestal.top}
+                  fill="var(--iso-top)"
+                  stroke={isChanged ? style.fill : 'var(--border-subtle)'}
+                  strokeWidth={isChanged ? 1.5 : 1}
+                />
+                <polygon
+                  points={pedestal.left}
+                  fill="var(--iso-left)"
+                  stroke="var(--border-subtle)"
+                />
+                <polygon
+                  points={pedestal.right}
+                  fill="var(--iso-right)"
+                  stroke="var(--border-subtle)"
                 />
 
-                {/* Value badge floating sharply over cube top */}
-                <g transform={`translate(${cx}, ${cy - 27})`}>
-                  <rect
-                    x={-Math.max(22, displayVal.length * 4.4 + 10)}
-                    y={-11}
-                    width={Math.max(44, displayVal.length * 8.8 + 20)}
-                    height={20}
-                    rx={10}
-                    fill="var(--bg-elevated)"
-                    fillOpacity={0.94}
-                    stroke={isChanged ? style.fill : 'var(--border-subtle)'}
-                    strokeWidth={isChanged ? 1.5 : 1}
-                  />
-                  <text
-                    x={0}
-                    y={3}
-                    textAnchor="middle"
-                    fill="var(--text-ink)"
-                    fontSize="11.5"
-                    fontWeight="700"
-                    className="font-mono"
-                  >
-                    {displayVal}
-                  </text>
-                </g>
+                {/* Socket ring */}
+                <polygon
+                  points={isoDiamondPoints(cx, cy, 60, 30)}
+                  fill={isChanged ? 'var(--accent-emerald-soft)' : 'var(--bg-subtle)'}
+                  stroke={isChanged ? 'var(--accent-emerald)' : 'var(--border-strong)'}
+                  strokeOpacity={isChanged ? 0.9 : 0.55}
+                />
 
+                {/* Active glow halo */}
                 {isChanged && (
-                  <circle
-                    cx={cx + 24}
-                    cy={cy - 38}
-                    r={4.5}
-                    fill="var(--accent-emerald)"
-                    stroke="var(--bg-elevated)"
-                    strokeWidth={1.5}
+                  <ellipse
+                    cx={cx}
+                    cy={cy - 2}
+                    rx={32}
+                    ry={15}
+                    fill="none"
+                    stroke={style.fill}
+                    strokeWidth={2}
+                    opacity={0.75}
+                    filter={`url(#${softGlowId})`}
                   />
                 )}
-              </g>
 
-              {/* Variable name plaque */}
-              <g transform={`translate(${cx}, ${cy + 30})`}>
-                <rect
-                  x={-Math.max(30, displayName.length * 4 + 14)}
-                  y={-9}
-                  width={Math.max(60, displayName.length * 8 + 28)}
-                  height={18}
-                  rx={6}
-                  fill="var(--bg-elevated)"
-                  stroke={isChanged ? style.fill : 'var(--border-subtle)'}
-                  strokeWidth={isChanged ? 1.4 : 1}
-                />
-                <circle cx={-Math.max(22, displayName.length * 4 + 6)} cy={0} r={3} fill={style.fill} />
-                <text
-                  x={4}
-                  y={3.5}
-                  textAnchor="middle"
-                  fill="var(--text-ink)"
-                  fontSize="10.5"
-                  fontWeight="600"
-                  className="font-mono"
+                {/* Energy cube */}
+                <g
+                  style={{
+                    transform: `translateY(${-lift}px)`,
+                    transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
                 >
-                  {displayName}
-                </text>
-              </g>
-            </g>
-          );
-        })}
+                  <ShadedCube
+                    cx={cx}
+                    cy={cy - 26}
+                    w={50}
+                    h={25}
+                    depth={28}
+                    fill={style.fill}
+                    stroke="rgba(255,255,255,0.45)"
+                    strokeWidth={1}
+                    glowFilter={isChanged ? `url(#${glowId})` : undefined}
+                  />
 
-        {overflow > 0 && (
-          <text
-            x={590}
-            y={324}
-            textAnchor="end"
-            fill="var(--text-muted)"
-            fontSize="11"
-            fontWeight="600"
-          >
-            +{overflow} biến khác đang ẩn
-          </text>
-        )}
-      </g>
-    );
+                  {/* Value badge floating sharply over cube top */}
+                  <g transform={`translate(${cx}, ${cy - 30})`}>
+                    <rect
+                      x={-Math.max(24, displayVal.length * 4.4 + 10)}
+                      y={-11}
+                      width={Math.max(48, displayVal.length * 8.8 + 20)}
+                      height={20}
+                      rx={10}
+                      fill="var(--bg-elevated)"
+                      fillOpacity={0.96}
+                      stroke={isChanged ? style.fill : 'var(--border-subtle)'}
+                      strokeWidth={isChanged ? 1.5 : 1}
+                    />
+                    <text
+                      x={0}
+                      y={3}
+                      textAnchor="middle"
+                      fill="var(--text-ink)"
+                      fontSize="11.5"
+                      fontWeight="700"
+                      className="font-mono"
+                    >
+                      {displayVal}
+                    </text>
+                  </g>
+
+                  {isChanged && (
+                    <circle
+                      cx={cx + 24}
+                      cy={cy - 40}
+                      r={4.5}
+                      fill="var(--accent-emerald)"
+                      stroke="var(--bg-elevated)"
+                      strokeWidth={1.5}
+                    />
+                  )}
+                </g>
+
+                {/* Variable name plaque clearly below pedestal */}
+                <g transform={`translate(${cx}, ${cy + 36})`}>
+                  <rect
+                    x={-Math.max(32, displayName.length * 4 + 14)}
+                    y={-10}
+                    width={Math.max(64, displayName.length * 8 + 28)}
+                    height={20}
+                    rx={7}
+                    fill="var(--bg-elevated)"
+                    stroke={isChanged ? style.fill : 'var(--border-subtle)'}
+                    strokeWidth={isChanged ? 1.4 : 1}
+                  />
+                  <circle cx={-Math.max(24, displayName.length * 4 + 6)} cy={0} r={3} fill={style.fill} />
+                  <text
+                    x={4}
+                    y={3.5}
+                    textAnchor="middle"
+                    fill="var(--text-ink)"
+                    fontSize="10.5"
+                    fontWeight="600"
+                    className="font-mono"
+                  >
+                    {displayName}
+                  </text>
+                </g>
+              </g>
+            );
+          })}
+
+          {overflow > 0 && (
+            <text
+              x={viewBox.minX + viewBox.width - 16}
+              y={viewBox.minY + viewBox.height - 14}
+              textAnchor="end"
+              fill="var(--text-muted)"
+              fontSize="11"
+              fontWeight="600"
+            >
+              +{overflow} biến khác đang ẩn
+            </text>
+          )}
+        </g>
+      ),
+    };
   };
 
   const renderBranchingScene = () => {
@@ -1534,30 +1606,37 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
     );
   };
 
-  const renderSceneContent = () => {
-    if (!step) return renderEmptyDiorama();
+  const renderSceneContent = (): {
+    content: React.ReactNode;
+    viewBox: { minX: number; minY: number; width: number; height: number };
+  } => {
+    const defaultViewBox = { minX: 0, minY: 0, width: 640, height: 360 };
+    if (!step) return { content: renderEmptyDiorama(), viewBox: defaultViewBox };
     switch (sceneType) {
       case 'variables':
         return renderVariablesScene();
       case 'branching':
-        return renderBranchingScene();
+        return { content: renderBranchingScene(), viewBox: defaultViewBox };
       case 'loop':
-        return renderLoopScene();
+        return { content: renderLoopScene(), viewBox: defaultViewBox };
       case 'list':
-        return renderListScene();
+        return { content: renderListScene(), viewBox: defaultViewBox };
       case 'function':
-        return renderFunctionScene();
+        return { content: renderFunctionScene(), viewBox: defaultViewBox };
     }
   };
 
-  const sceneContent = renderSceneContent();
+  const { content: sceneContent, viewBox } = renderSceneContent();
   const activeTipId = pinnedTipId ?? hoveredTipId;
   const activeTip = activeTipId ? (tipRegistry.get(activeTipId) ?? null) : null;
+  const hasTopRightControls =
+    sceneType === 'variables' || (sceneType === 'list' && listVars.length > 1);
 
   return (
     <div
       data-testid="iso-lab-stage"
       data-scene-type={sceneType}
+      data-layout-mode={sceneType === 'variables' ? layoutMode : undefined}
       onClick={() => setPinnedTipId(null)}
       className="relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-stage)] shadow-sm select-none"
     >
@@ -1572,6 +1651,44 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
           </div>
         </div>
       </div>
+
+      {/* Layout mode switcher for variables scene */}
+      {sceneType === 'variables' && (
+        <div
+          data-testid="layout-mode-toggle"
+          role="group"
+          aria-label="Chế độ sắp xếp mô hình"
+          className="absolute top-3 right-3 z-10 inline-flex items-center gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/92 p-1 shadow-2xs backdrop-blur-sm"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            data-testid="layout-mode-grid"
+            aria-pressed={layoutMode === 'grid'}
+            onClick={() => setLayoutMode('grid')}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+              layoutMode === 'grid'
+                ? 'bg-[var(--accent-blue)] text-white shadow-2xs'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            Lưới 2.5D
+          </button>
+          <button
+            type="button"
+            data-testid="layout-mode-row"
+            aria-pressed={layoutMode === 'row'}
+            onClick={() => setLayoutMode('row')}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+              layoutMode === 'row'
+                ? 'bg-[var(--accent-blue)] text-white shadow-2xs'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            Hàng ngang
+          </button>
+        </div>
+      )}
 
       {/* Multiple list selector pills */}
       {sceneType === 'list' && listVars.length > 1 && (
@@ -1601,7 +1718,7 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
 
       {/* Main 2.5D Isometric SVG */}
       <svg
-        viewBox="0 0 640 360"
+        viewBox={`${viewBox.minX} ${viewBox.minY} ${viewBox.width} ${viewBox.height}`}
         className="block h-auto w-full"
         role="img"
         aria-label={`Mô hình 2.5D: ${sceneMeta.titleVi}`}
@@ -1640,21 +1757,15 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
           </filter>
         </defs>
 
-        <rect x="0" y="0" width="640" height="360" fill={`url(#${gridId})`} />
+        <rect
+          x={viewBox.minX}
+          y={viewBox.minY}
+          width={viewBox.width}
+          height={viewBox.height}
+          fill={`url(#${gridId})`}
+        />
         {sceneContent}
       </svg>
-
-      {/* Bottom explanation caption */}
-      {step && (
-        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex items-end justify-between gap-2">
-          <div className="max-w-[85%] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/92 px-3 py-1.5 text-xs font-medium text-[var(--text-ink)] shadow-sm backdrop-blur-sm">
-            <span className="mr-1.5 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--text-muted)]">
-              Dòng {step.line}
-            </span>
-            {step.explanationVi}
-          </div>
-        </div>
-      )}
 
       {/* Interactive Tooltip */}
       {activeTip && (
@@ -1662,7 +1773,7 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
           data-testid="iso-tooltip"
           onClick={(e) => e.stopPropagation()}
           className={`absolute right-3 z-20 w-64 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 shadow-lg ${
-            sceneType === 'list' && listVars.length > 1 ? 'top-12' : 'top-3'
+            hasTopRightControls ? 'top-14' : 'top-3'
           }`}
         >
           <div className="flex items-start justify-between gap-2">
