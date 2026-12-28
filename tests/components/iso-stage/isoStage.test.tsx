@@ -1,0 +1,292 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  ISO_TILE_HEIGHT,
+  ISO_TILE_WIDTH,
+  ISO_Z_HEIGHT,
+  isoCubeFaces,
+  isoDiamondPoints,
+  projectIso,
+  sortPainterOrder,
+} from '@/components/iso-stage/isoMath';
+import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
+import { IsoPuzzleStage } from '@/components/iso-stage/IsoPuzzleStage';
+import { createEmptyWorldState, type TraceStep, type WorldState } from '@/types/trace';
+import type { LabSceneType } from '@/types/content';
+
+afterEach(() => {
+  cleanup();
+});
+
+function makeStep(overrides: Partial<TraceStep> = {}): TraceStep {
+  return {
+    stepIndex: 0,
+    line: 1,
+    event: 'assign',
+    explanationVi: 'Bước mô phỏng mẫu.',
+    variables: { global: {} },
+    changedVars: [],
+    callStack: [],
+    output: [],
+    worldState: createEmptyWorldState(3, 3),
+    ...overrides,
+  };
+}
+
+function makeRichWorld(): WorldState {
+  const world = createEmptyWorldState(4, 3);
+  world.tiles = [
+    ['floor', 'conveyor', 'goal', 'wall'],
+    ['switch', 'gate', 'terminal', 'void'],
+    ['floor', 'floor', 'floor', 'floor'],
+  ];
+  world.robot = {
+    x: 0,
+    y: 0,
+    facing: 'E',
+    inventory: [7],
+  };
+  world.items = [
+    { id: 'gem-1', x: 0, y: 2, value: 42, picked: false },
+    { id: 'gem-2', x: 1, y: 2, value: 99, picked: true },
+  ];
+  world.switches = [{ id: 'sw-1', x: 0, y: 1, active: false, targetGateId: 'gate-1' }];
+  world.gates = [{ id: 'gate-1', x: 1, y: 1, open: false, requiredCode: 123 }];
+  world.terminals = [{ id: 'term-1', x: 2, y: 1, value: 123 }];
+  world.crates = [10, 'pin', true];
+  return world;
+}
+
+describe('isoMath', () => {
+  it('exposes canonical isometric tile dimensions', () => {
+    expect(ISO_TILE_WIDTH).toBe(72);
+    expect(ISO_TILE_HEIGHT).toBe(36);
+    expect(ISO_Z_HEIGHT).toBe(24);
+  });
+
+  it('projects coordinates with 2:1 isometric symmetry and upward z-axis', () => {
+    const east = projectIso(1, 0);
+    const south = projectIso(0, 1);
+    const lifted = projectIso(0, 0, 1);
+    const ground = projectIso(0, 0, 0);
+
+    expect(east.sx).toBeGreaterThan(0);
+    expect(south.sx).toBeLessThan(0);
+    expect(east.sx).toBe(-south.sx);
+    expect(east.sy).toBe(south.sy);
+    expect(lifted.sy).toBeLessThan(ground.sy);
+    expect(ground.sy - lifted.sy).toBe(ISO_Z_HEIGHT);
+  });
+
+  it('sorts items in back-to-front painter order without mutating input', () => {
+    const items = [
+      { id: 'front', x: 2, y: 2, z: 0 },
+      { id: 'back', x: 0, y: 0, z: 0 },
+      { id: 'mid-top', x: 1, y: 1, z: 2 },
+      { id: 'mid-low', x: 1, y: 1, z: 0 },
+    ];
+    const snapshot = [...items];
+
+    const sorted = sortPainterOrder(items);
+
+    expect(items).toEqual(snapshot);
+    expect(sorted.map((item) => item.id)).toEqual([
+      'back',
+      'mid-low',
+      'mid-top',
+      'front',
+    ]);
+  });
+
+  it('builds diamond and cube face SVG point strings centered on top face', () => {
+    const diamond = isoDiamondPoints(100, 50, 72, 36);
+    expect(diamond).toBe('100,32 136,50 100,68 64,50');
+
+    const cube = isoCubeFaces(100, 50, 72, 36, 20);
+    expect(cube.top).toBe(diamond);
+    expect(cube.left).toBe('64,50 100,68 100,88 64,70');
+    expect(cube.right).toBe('100,68 136,50 136,70 100,88');
+  });
+});
+
+describe('IsoLabStage', () => {
+  const allScenes: LabSceneType[] = [
+    'variables',
+    'branching',
+    'loop',
+    'list',
+    'function',
+  ];
+
+  it.each(allScenes)('renders empty state gracefully for %s when step is null', (scene) => {
+    render(<IsoLabStage sceneType={scene} step={null} />);
+    const stage = screen.getByTestId('iso-lab-stage');
+    expect(stage).toBeInTheDocument();
+    expect(stage).toHaveAttribute('data-scene-type', scene);
+  });
+
+  it('renders variable energy cubes with name, value, changed highlight, and tooltip', () => {
+    const step = makeStep({
+      event: 'assign',
+      explanationVi: 'Gán energy bằng 5.',
+      variables: { global: { energy: 5, label: 'Lõi' } },
+      changedVars: ['energy'],
+    });
+
+    render(<IsoLabStage sceneType="variables" step={step} />);
+    const stage = screen.getByTestId('iso-lab-stage');
+    expect(stage).toHaveTextContent('energy');
+    expect(stage).toHaveTextContent('5');
+    expect(stage).toHaveTextContent('label');
+    expect(stage).toHaveTextContent('Lõi');
+
+    const energyCube = screen.getByTestId('lab-var-energy');
+    expect(energyCube).toHaveAttribute('data-changed', 'true');
+
+    fireEvent.click(energyCube);
+    expect(screen.getByTestId('iso-tooltip')).toHaveTextContent('energy');
+    expect(screen.getByTestId('iso-tooltip')).toHaveTextContent('int');
+  });
+
+  it('renders branching logic gate signal for True and False evaluations', () => {
+    const trueStep = makeStep({
+      event: 'branch',
+      conditionEval: { expr: 'energy > 3', result: true },
+      variables: { global: { energy: 5 } },
+    });
+    const { rerender } = render(<IsoLabStage sceneType="branching" step={trueStep} />);
+    const gate = screen.getByTestId('lab-logic-gate');
+    expect(gate).toHaveAttribute('data-result', 'true');
+    expect(screen.getByTestId('iso-lab-stage')).toHaveTextContent('energy > 3');
+    expect(screen.getByTestId('iso-lab-stage')).toHaveTextContent('True');
+
+    const falseStep = makeStep({
+      event: 'branch',
+      conditionEval: { expr: 'energy > 10', result: false },
+      variables: { global: { energy: 5 } },
+    });
+    rerender(<IsoLabStage sceneType="branching" step={falseStep} />);
+    expect(screen.getByTestId('lab-logic-gate')).toHaveAttribute('data-result', 'false');
+    expect(screen.getByTestId('iso-lab-stage')).toHaveTextContent('energy > 10');
+    expect(screen.getByTestId('iso-lab-stage')).toHaveTextContent('False');
+  });
+
+  it('renders loop conveyor track with iteration counter badge', () => {
+    const step = makeStep({
+      event: 'loop',
+      loopInfo: { label: 'for i in range(4)', iteration: 2, total: 4 },
+      variables: { global: { i: 1 } },
+      changedVars: ['i'],
+    });
+    render(<IsoLabStage sceneType="loop" step={step} />);
+    const stage = screen.getByTestId('iso-lab-stage');
+    expect(stage).toHaveTextContent('2/4');
+    expect(stage).toHaveTextContent('for i in range(4)');
+  });
+
+  it('renders indexed list trays for primary list variable', () => {
+    const step = makeStep({
+      event: 'assign',
+      variables: { global: { scores: [10, 25, 40] } },
+      changedVars: ['scores'],
+    });
+    render(<IsoLabStage sceneType="list" step={step} />);
+    const stage = screen.getByTestId('iso-lab-stage');
+    expect(stage).toHaveTextContent('scores');
+    expect(stage).toHaveTextContent('10');
+    expect(stage).toHaveTextContent('25');
+    expect(stage).toHaveTextContent('40');
+    expect(screen.getByTestId('lab-list-tray-0')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-list-tray-1')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-list-tray-2')).toBeInTheDocument();
+  });
+
+  it('renders function station with call stack name, args, and return pad', () => {
+    const step = makeStep({
+      event: 'return',
+      explanationVi: 'Hàm double trả về 12.',
+      variables: { global: {}, local: { x: 6 } },
+      callStack: [
+        {
+          functionName: 'double',
+          args: { x: 6 },
+          locals: { x: 6 },
+          callLine: 5,
+        },
+      ],
+    });
+    render(<IsoLabStage sceneType="function" step={step} />);
+    const stage = screen.getByTestId('iso-lab-stage');
+    expect(stage).toHaveTextContent('double');
+    expect(stage).toHaveTextContent('x');
+    expect(stage).toHaveTextContent('6');
+    expect(screen.getByTestId('lab-return-pad')).toHaveAttribute('data-active', 'true');
+  });
+});
+
+describe('IsoPuzzleStage', () => {
+  it('renders robot, all tile types with data attributes, unpicked items, crates, and action caption', () => {
+    const world = makeRichWorld();
+    render(
+      <IsoPuzzleStage
+        world={world}
+        lastActionVi="Robot di chuyển 1 bước về hướng Đông."
+      />
+    );
+
+    expect(screen.getByTestId('iso-puzzle-stage')).toBeInTheDocument();
+    const robot = screen.getByTestId('iso-robot');
+    expect(robot).toBeInTheDocument();
+    expect(robot).toHaveAttribute('data-facing', 'E');
+
+    const goalTile = screen.getByTestId('iso-tile-2-0');
+    expect(goalTile).toHaveAttribute('data-tile-type', 'goal');
+    expect(screen.getByTestId('iso-tile-3-0')).toHaveAttribute('data-tile-type', 'wall');
+    expect(screen.getByTestId('iso-tile-3-1')).toHaveAttribute('data-tile-type', 'void');
+    expect(screen.getByTestId('iso-tile-0-1')).toHaveAttribute('data-tile-type', 'switch');
+    expect(screen.getByTestId('iso-tile-1-1')).toHaveAttribute('data-tile-type', 'gate');
+    expect(screen.getByTestId('iso-tile-2-1')).toHaveAttribute('data-tile-type', 'terminal');
+    expect(screen.getByTestId('iso-tile-1-0')).toHaveAttribute('data-tile-type', 'conveyor');
+
+    // Unpicked item visible, picked item hidden
+    expect(screen.getByTestId('iso-item-gem-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('iso-item-gem-2')).not.toBeInTheDocument();
+
+    // Gate initially closed
+    expect(screen.getByTestId('iso-gate-gate-1')).toHaveAttribute('data-open', 'false');
+
+    // Crates tray rendered when crates exist
+    const cratesTray = screen.getByTestId('iso-crates-tray');
+    expect(cratesTray).toHaveTextContent('10');
+    expect(cratesTray).toHaveTextContent('pin');
+    expect(cratesTray).toHaveTextContent('True');
+
+    // Last action caption displayed
+    expect(screen.getByTestId('iso-puzzle-stage')).toHaveTextContent(
+      'Robot di chuyển 1 bước về hướng Đông.'
+    );
+  });
+
+  it('shows open gate state, hides crates tray when empty, and opens Vietnamese tooltip on click', () => {
+    const world = makeRichWorld();
+    world.gates[0].open = true;
+    world.switches[0].active = true;
+    world.terminals[0].receivedCode = 123;
+    world.crates = [];
+    world.robot = { x: 2, y: 0, facing: 'S', inventory: [] };
+
+    render(<IsoPuzzleStage world={world} />);
+
+    const robot = screen.getByTestId('iso-robot');
+    expect(robot).toHaveAttribute('data-facing', 'S');
+    expect(robot).toHaveStyle({ transform: 'translate(72px, 36px)' });
+
+    expect(screen.getByTestId('iso-gate-gate-1')).toHaveAttribute('data-open', 'true');
+    expect(screen.queryByTestId('iso-crates-tray')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('iso-terminal-term-1'));
+    const tooltip = screen.getByTestId('iso-tooltip');
+    expect(tooltip).toHaveTextContent('term-1');
+    expect(tooltip).toHaveTextContent('123');
+  });
+});
