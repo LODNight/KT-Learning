@@ -195,13 +195,17 @@ export function computeTotals(progress: UserProgressMap): {
   };
 }
 
-export function loadLocalProgress(): UserProgressMap {
+export function getUserProgressStorageKey(uid: string): string {
+  return `${LOCAL_PROGRESS_STORAGE_KEY}:user:${uid}`;
+}
+
+function readProgressKey(key: string): UserProgressMap {
   if (typeof window === 'undefined') {
     return {};
   }
 
   try {
-    const raw = window.localStorage.getItem(LOCAL_PROGRESS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) {
       return {};
     }
@@ -212,17 +216,62 @@ export function loadLocalProgress(): UserProgressMap {
   }
 }
 
-export function saveLocalProgress(progress: UserProgressMap): void {
+function writeProgressKey(key: string, progress: UserProgressMap): void {
   if (typeof window === 'undefined') {
     return;
   }
 
   try {
     const sanitized = sanitizeProgressMap(progress);
-    window.localStorage.setItem(LOCAL_PROGRESS_STORAGE_KEY, JSON.stringify(sanitized));
+    window.localStorage.setItem(key, JSON.stringify(sanitized));
   } catch {
     // Ignore storage quota or private-browsing errors cleanly
   }
+}
+
+function removeProgressKey(key: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors cleanly
+  }
+}
+
+export function loadLocalProgress(): UserProgressMap {
+  return readProgressKey(LOCAL_PROGRESS_STORAGE_KEY);
+}
+
+export function saveLocalProgress(progress: UserProgressMap): void {
+  writeProgressKey(LOCAL_PROGRESS_STORAGE_KEY, progress);
+}
+
+export function clearLocalProgress(): void {
+  removeProgressKey(LOCAL_PROGRESS_STORAGE_KEY);
+}
+
+export function loadUserLocalProgress(uid: string): UserProgressMap {
+  if (!uid) {
+    return {};
+  }
+  return readProgressKey(getUserProgressStorageKey(uid));
+}
+
+export function saveUserLocalProgress(uid: string, progress: UserProgressMap): void {
+  if (!uid) {
+    return;
+  }
+  writeProgressKey(getUserProgressStorageKey(uid), progress);
+}
+
+export function clearUserLocalProgress(uid: string): void {
+  if (!uid) {
+    return;
+  }
+  removeProgressKey(getUserProgressStorageKey(uid));
 }
 
 export async function fetchRemoteProgress(uid: string): Promise<UserProgressMap> {

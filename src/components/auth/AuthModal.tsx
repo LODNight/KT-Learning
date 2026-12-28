@@ -8,7 +8,6 @@ import {
   signUpWithEmail,
 } from '@/lib/firebase/auth';
 import { isFirebaseConfigured } from '@/lib/firebase/config';
-import { useProgressStore } from '@/store/useProgressStore';
 
 export interface AuthModalProps {
   isOpen: boolean;
@@ -42,8 +41,6 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
   const nameInputId = useId();
   const emailInputId = useId();
   const passwordInputId = useId();
-
-  const syncOnLogin = useProgressStore((state) => state.syncOnLogin);
 
   const [tab, setTab] = useState<AuthTab>('signin');
   const [displayName, setDisplayName] = useState('');
@@ -80,8 +77,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setErrorMessage(null);
     setSubmitting(true);
     try {
-      const profile = await signInWithGoogle();
-      await syncOnLogin(profile);
+      await signInWithGoogle();
       onClose();
     } catch (err) {
       setErrorMessage(mapAuthErrorVi(err));
@@ -97,11 +93,11 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setErrorMessage(null);
     setSubmitting(true);
     try {
-      const profile =
-        tab === 'signup'
-          ? await signUpWithEmail(email.trim(), password, displayName.trim())
-          : await signInWithEmail(email.trim(), password);
-      await syncOnLogin(profile);
+      if (tab === 'signup') {
+        await signUpWithEmail(email.trim(), password, displayName.trim());
+      } else {
+        await signInWithEmail(email.trim(), password);
+      }
       onClose();
     } catch (err) {
       setErrorMessage(mapAuthErrorVi(err));

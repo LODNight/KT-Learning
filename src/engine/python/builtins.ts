@@ -2,6 +2,8 @@ import type { PyValue } from '@/types/trace';
 import { createFriendlyError } from './errors';
 
 const MAX_RANGE_LENGTH = 10_000;
+export const MAX_CLONE_NODES = 10_000;
+export const MAX_CLONE_DEPTH = 32;
 
 export const BUILTIN_NAMES = new Set<string>([
   'len',
@@ -20,12 +22,38 @@ export function isBuiltinFunction(name: string): boolean {
 
 /**
  * Recursively deep-clones a PyValue so snapshots and copies never share mutable arrays.
+ * Enforces element-node and nesting-depth caps to prevent exponential memory growth.
  */
-export function clonePyValue(value: PyValue): PyValue {
-  if (Array.isArray(value)) {
-    return value.map((item) => clonePyValue(item));
-  }
-  return value;
+export function clonePyValue(value: PyValue, line = 1): PyValue {
+  let nodes = 0;
+  const cloneInner = (current: PyValue, depth: number): PyValue => {
+    if (!Array.isArray(current)) {
+      return current;
+    }
+    if (depth >= MAX_CLONE_DEPTH) {
+      throw createFriendlyError(
+        'VALUE_ERROR',
+        line,
+        `Danh sách lồng nhau quá sâu (tối đa ${MAX_CLONE_DEPTH} cấp) ở dòng ${line}.`,
+        'Hãy giảm độ sâu lồng nhau của danh sách để tránh làm treo trình duyệt.'
+      );
+    }
+    const copy: PyValue[] = [];
+    for (let i = 0; i < current.length; i += 1) {
+      nodes += 1;
+      if (nodes > MAX_CLONE_NODES) {
+        throw createFriendlyError(
+          'VALUE_ERROR',
+          line,
+          `Dữ liệu danh sách quá lớn (vượt quá ${MAX_CLONE_NODES} phần tử/nút) ở dòng ${line}.`,
+          'Hãy giảm kích thước danh sách hoặc số lần lồng nhau để tránh làm treo trình duyệt.'
+        );
+      }
+      copy.push(cloneInner(current[i], depth + 1));
+    }
+    return copy;
+  };
+  return cloneInner(value, 0);
 }
 
 /**
@@ -376,7 +404,7 @@ export function callListMethod(
 ): PyValue {
   if (method === 'append') {
     requireArity('append', args, 1, line);
-    list.push(clonePyValue(args[0]));
+    list.push(clonePyValue(args[0], line));
     return null;
   }
 

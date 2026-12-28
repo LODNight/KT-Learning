@@ -108,6 +108,49 @@ describe('CodeEditor', () => {
     );
   });
 
+  it('rejects newline insertion and multiline paste on unlocked lines in fill-blank mode', () => {
+    const onChange = vi.fn();
+    const initialCode = 'energy = 5\nbonus = ___\ntotal = energy + bonus';
+    const { container } = render(
+      <CodeEditor
+        value={initialCode}
+        onChange={onChange}
+        mode="fill-blank"
+        lockedLines={[1, 3]}
+      />
+    );
+
+    const view = EditorView.findFromDOM(
+      container.querySelector('.cm-editor') as HTMLElement
+    )!;
+    const line2 = view.state.doc.line(2);
+
+    // Pressing Enter / inserting '\n' on unlocked line 2 must be rejected
+    view.dispatch({
+      changes: { from: line2.to, to: line2.to, insert: '\n' },
+    });
+    expect(view.state.doc.toString()).toBe(initialCode);
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Multiline paste on unlocked line 2 must also be rejected
+    view.dispatch({
+      changes: { from: line2.from + 8, to: line2.to, insert: '10\nextra = 1' },
+    });
+    expect(view.state.doc.toString()).toBe(initialCode);
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Single-line edit on the same unlocked line still succeeds
+    view.dispatch({
+      changes: { from: line2.from + 8, to: line2.to, insert: '10' },
+    });
+    expect(view.state.doc.toString()).toBe(
+      'energy = 5\nbonus = 10\ntotal = energy + bonus'
+    );
+    expect(onChange).toHaveBeenCalledWith(
+      'energy = 5\nbonus = 10\ntotal = energy + bonus'
+    );
+  });
+
   it('highlights activeLine and errorLine via CodeMirror line decorations', () => {
     const { container, rerender } = render(
       <CodeEditor

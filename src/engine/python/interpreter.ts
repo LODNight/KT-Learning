@@ -60,10 +60,10 @@ function hasOwn(obj: Record<string, PyValue>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }
 
-function cloneRecord(record: Record<string, PyValue>): Record<string, PyValue> {
+function cloneRecord(record: Record<string, PyValue>, line: number): Record<string, PyValue> {
   const copy: Record<string, PyValue> = {};
   for (const key of Object.keys(record)) {
-    copy[key] = clonePyValue(record[key]);
+    copy[key] = clonePyValue(record[key], line);
   }
   return copy;
 }
@@ -122,23 +122,23 @@ class Interpreter {
     this.execBlock(program.body);
   }
 
-  private snapshotVariables(): VariableSnapshot {
-    const global = cloneRecord(this.globals);
+  private snapshotVariables(line: number): VariableSnapshot {
+    const global = cloneRecord(this.globals, line);
     const top = this.callStack[this.callStack.length - 1];
     if (!top) {
       return { global };
     }
     return {
       global,
-      local: cloneRecord(top.locals),
+      local: cloneRecord(top.locals, line),
     };
   }
 
-  private snapshotCallStack(): CallFrameSnapshot[] {
+  private snapshotCallStack(line: number): CallFrameSnapshot[] {
     return this.callStack.map((frame) => ({
       functionName: frame.functionName,
-      args: cloneRecord(frame.args),
-      locals: cloneRecord(frame.locals),
+      args: cloneRecord(frame.args, line),
+      locals: cloneRecord(frame.locals, line),
       callLine: frame.callLine,
     }));
   }
@@ -167,9 +167,9 @@ class Interpreter {
       line,
       event,
       explanationVi,
-      variables: this.snapshotVariables(),
+      variables: this.snapshotVariables(line),
       changedVars: extra?.changedVars ? [...extra.changedVars] : [],
-      callStack: this.snapshotCallStack(),
+      callStack: this.snapshotCallStack(line),
       output: [...this.output],
       worldState: cloneWorld(this.world),
     };
@@ -283,7 +283,7 @@ class Interpreter {
         const iterableValue = this.evalExpr(stmt.iterable);
         let items: PyValue[];
         if (Array.isArray(iterableValue)) {
-          items = iterableValue.map((item) => clonePyValue(item));
+          items = iterableValue.map((item) => clonePyValue(item, stmt.line));
         } else if (typeof iterableValue === 'string') {
           items = Array.from(iterableValue);
         } else {
@@ -308,7 +308,7 @@ class Interpreter {
         this.loopDepth += 1;
         try {
           for (let i = 0; i < items.length; i += 1) {
-            const currentItem = clonePyValue(items[i]);
+            const currentItem = clonePyValue(items[i], stmt.line);
             this.writeVariable(stmt.variable, currentItem);
             this.recordStep(
               'loop',
@@ -483,7 +483,7 @@ class Interpreter {
           ? this.applyBinaryOp('+', targetObj[resolvedIdx], rhsValue, stmt.line)
           : this.applyBinaryOp('-', targetObj[resolvedIdx], rhsValue, stmt.line);
 
-    targetObj[resolvedIdx] = clonePyValue(nextValue);
+    targetObj[resolvedIdx] = clonePyValue(nextValue, stmt.line);
     const targetLabel = exprToSource(stmt.target.object);
     const changedVars =
       stmt.target.object.type === 'IdentifierExpr'
@@ -524,7 +524,7 @@ class Interpreter {
     }
     const repeated: PyValue[] = [];
     for (let i = 0; i < count; i += 1) {
-      repeated.push(...list.map((item) => clonePyValue(item)));
+      repeated.push(...list.map((item) => clonePyValue(item, line)));
     }
     return repeated;
   }
@@ -609,12 +609,30 @@ class Interpreter {
           return left + right;
         }
         if (typeof left === 'string' && typeof right === 'string') {
+          const totalLength = left.length + right.length;
+          if (totalLength > MAX_REPEAT_LENGTH) {
+            throw createFriendlyError(
+              'VALUE_ERROR',
+              line,
+              `Chuỗi sau khi ghép quá dài (${totalLength} ký tự, tối đa ${MAX_REPEAT_LENGTH}) ở dòng ${line}.`,
+              'Hãy giảm số lần ghép chuỗi để tránh làm treo trình duyệt.'
+            );
+          }
           return left + right;
         }
         if (Array.isArray(left) && Array.isArray(right)) {
+          const totalLength = left.length + right.length;
+          if (totalLength > MAX_REPEAT_LENGTH) {
+            throw createFriendlyError(
+              'VALUE_ERROR',
+              line,
+              `Danh sách sau khi nối quá lớn (${totalLength} phần tử, tối đa ${MAX_REPEAT_LENGTH}) ở dòng ${line}.`,
+              'Hãy giảm số lần nối danh sách để tránh làm treo trình duyệt.'
+            );
+          }
           return [
-            ...left.map((item) => clonePyValue(item)),
-            ...right.map((item) => clonePyValue(item)),
+            ...left.map((item) => clonePyValue(item, line)),
+            ...right.map((item) => clonePyValue(item, line)),
           ];
         }
         throw createFriendlyError(
@@ -850,7 +868,7 @@ class Interpreter {
     const frameArgs: Record<string, PyValue> = {};
     const locals: Record<string, PyValue> = {};
     fn.params.forEach((param, idx) => {
-      frameArgs[param] = clonePyValue(args[idx]);
+      frameArgs[param] = clonePyValue(args[idx], callLine);
       locals[param] = args[idx];
     });
 

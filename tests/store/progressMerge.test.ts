@@ -1,6 +1,41 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const mockDbRef = vi.hoisted(() => ({ current: null as unknown }));
+const mockAuthRef = vi.hoisted(() => ({ current: null as { currentUser: unknown } | null }));
+const mockAuthStateCallback = vi.hoisted(() => ({
+  cb: null as ((user: unknown) => void) | null,
+}));
+const mockCreateUserWithEmailAndPassword = vi.hoisted(() =>
+  vi.fn(async (auth: { currentUser: unknown }, _email: string, _password: string) => {
+    const fbUser = {
+      uid: 'new-uid',
+      displayName: null as string | null,
+      photoURL: null,
+      email: 'secret.prefix@example.com',
+    };
+    auth.currentUser = fbUser;
+    // Firebase Auth fires onAuthStateChanged immediately before updateProfile completes
+    mockAuthStateCallback.cb?.(fbUser);
+    return { user: fbUser };
+  })
+);
+const mockUpdateProfile = vi.hoisted(() =>
+  vi.fn(async (user: { displayName: string | null }, data: { displayName?: string }) => {
+    if (data.displayName !== undefined) {
+      user.displayName = data.displayName;
+    }
+  })
+);
+const mockOnAuthStateChanged = vi.hoisted(() =>
+  vi.fn((_auth: unknown, cb: (user: unknown) => void) => {
+    mockAuthStateCallback.cb = cb;
+    return () => {
+      if (mockAuthStateCallback.cb === cb) {
+        mockAuthStateCallback.cb = null;
+      }
+    };
+  })
+);
 const mockDoc = vi.hoisted(() =>
   vi.fn((_db: unknown, ...segments: string[]) => ({ path: segments.join('/') }))
 );
@@ -36,6 +71,17 @@ vi.mock('@/lib/firebase/config', async (importOriginal) => {
   return {
     ...actual,
     getFirebaseDb: () => mockDbRef.current ?? actual.getFirebaseDb(),
+    getFirebaseAuth: () => mockAuthRef.current ?? actual.getFirebaseAuth(),
+  };
+});
+
+vi.mock('firebase/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('firebase/auth')>();
+  return {
+    ...actual,
+    createUserWithEmailAndPassword: mockCreateUserWithEmailAndPassword,
+    updateProfile: mockUpdateProfile,
+    onAuthStateChanged: mockOnAuthStateChanged,
   };
 });
 
@@ -55,12 +101,19 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 import {
   mergeProgressMaps,
   computeTotals,
+  getUserProgressStorageKey,
   loadLocalProgress,
+  loadUserLocalProgress,
   saveLocalProgress,
   syncProgressToCloud,
 } from '@/lib/firebase/progressSync';
 import { isFirebaseConfigured, getFirebaseAuth, getFirebaseDb } from '@/lib/firebase/config';
-import { signOutUser, subscribeAuthState } from '@/lib/firebase/auth';
+import {
+  signOutUser,
+  signUpWithEmail,
+  subscribeAuthState,
+  toUserProfile,
+} from '@/lib/firebase/auth';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
 import { MAX_MVP_LEVELS, MAX_MVP_STARS, type UserProgressMap } from '@/types/progress';
@@ -317,6 +370,11 @@ describe('cloud sync, leaderboard PII guard, and auth fallback', () => {
   beforeEach(() => {
     localStorage.clear();
     mockDbRef.current = null;
+    mockAuthRef.current = null;
+    mockAuthStateCallback.cb = null;
+    mockCreateUserWithEmailAndPassword.mockClear();
+    mockUpdateProfile.mockClear();
+    mockOnAuthStateChanged.mockClear();
     mockDoc.mockClear();
     mockCollection.mockClear();
     mockSetDoc.mockClear();
@@ -407,7 +465,49 @@ describe('cloud sync, leaderboard PII guard, and auth fallback', () => {
     await expect(signOutUser()).resolves.toBeUndefined();
   });
 
-  it('merges local and remote progress on syncOnLogin and keeps local progress on clearUser', async () => {
+  it('toUserProfile falls back to Học viên and never leaks an email prefix', () => {
+    const profile = toUserProfile({
+      uid: 'u-pii',
+      displayName: null,
+      photoURL: null,
+      email: 'nguyen.van.a@example.com',
+    } as Parameters<typeof toUserProfile>[0]);
+
+    expect(profile.displayName).toBe('Học viên');
+    expect(profile.displayName).not.toContain('nguyen');
+
+    const blankName = toUserProfile({
+      uid: 'u-pii-2',
+      displayName: '   ',
+      photoURL: null,
+      email: 'secret@example.com',
+    } as Parameters<typeof toUserProfile>[0]);
+    expect(blankName.displayName).toBe('Học viên');
+  });
+
+  it('suppresses intermediate onAuthStateChanged during signUpWithEmail and emits finalized displayName once', async () => {
+    mockAuthRef.current = { currentUser: null };
+    const listener = vi.fn();
+    const unsub = subscribeAuthState(listener);
+
+    const profile = await signUpWithEmail(
+      'secret.prefix@example.com',
+      'password123',
+      'Minh Khôi'
+    );
+
+    expect(profile.displayName).toBe('Minh Khôi');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uid: 'new-uid',
+        displayName: 'Minh Khôi',
+      })
+    );
+    unsub();
+  });
+
+  it('merges guest local progress on login, clears guest bucket, and resets progress on clearUser', async () => {
     mockDbRef.current = { fakeDb: true };
     mockGetDocs.mockResolvedValueOnce({
       docs: [
@@ -438,9 +538,97 @@ describe('cloud sync, leaderboard PII guard, and auth fallback', () => {
     expect(state.progress['ch1-lvl1']?.stars).toBe(2);
     expect(state.progress['ch1-lvl2']?.stars).toBe(3);
     expect(state.isSyncing).toBe(false);
+    expect(loadLocalProgress()).toEqual({});
+    expect(loadUserLocalProgress('u1')['ch1-lvl2']?.stars).toBe(3);
 
     state.clearUser();
     expect(useProgressStore.getState().user).toBeNull();
-    expect(useProgressStore.getState().progress['ch1-lvl2']?.stars).toBe(3);
+    expect(useProgressStore.getState().progress).toEqual({});
+    expect(localStorage.getItem(getUserProgressStorageKey('u1'))).toBeNull();
+    expect(loadLocalProgress()).toEqual({});
+  });
+
+  it('isolates progress across User A sign-out and User B sign-in on shared browsers', async () => {
+    mockDbRef.current = { fakeDb: true };
+    mockGetDocs
+      .mockResolvedValueOnce({ docs: [] }) // User A remote progress
+      .mockResolvedValueOnce({
+        docs: [
+          {
+            id: 'ch2-lvl1',
+            data: () => ({
+              itemId: 'ch2-lvl1',
+              type: 'level',
+              completed: true,
+              stars: 1,
+              bestCode: 'user_b_code()',
+              updatedAt: 900,
+            }),
+          },
+        ],
+      }); // User B remote progress
+
+    await useProgressStore.getState().syncOnLogin({
+      uid: 'user-a',
+      displayName: 'Học viên A',
+      photoURL: null,
+      email: 'a@example.com',
+    });
+    useProgressStore.getState().recordLevelResult('ch1-lvl1', 3, 'user_a_secret_code()');
+    expect(loadLocalProgress()).toEqual({});
+    expect(loadUserLocalProgress('user-a')['ch1-lvl1']?.stars).toBe(3);
+
+    useProgressStore.getState().clearUser();
+    expect(useProgressStore.getState().progress).toEqual({});
+    expect(loadUserLocalProgress('user-a')).toEqual({});
+
+    await useProgressStore.getState().syncOnLogin({
+      uid: 'user-b',
+      displayName: 'Học viên B',
+      photoURL: null,
+      email: 'b@example.com',
+    });
+
+    const userBState = useProgressStore.getState();
+    expect(userBState.user?.uid).toBe('user-b');
+    expect(userBState.progress['ch1-lvl1']).toBeUndefined();
+    expect(userBState.progress['ch2-lvl1']).toMatchObject({
+      stars: 1,
+      bestCode: 'user_b_code()',
+    });
+
+    // Ensure User A's progress was NOT uploaded to User B's Firestore path
+    const leakedWrite = mockSetDoc.mock.calls.find(
+      (call) => call[0].path === 'users/user-b/progress/ch1-lvl1'
+    );
+    expect(leakedWrite).toBeUndefined();
+  });
+
+  it('preserves guest local progress when clearUser is called while already signed out', () => {
+    useProgressStore.getState().recordLevelResult('ch1-lvl1', 2, 'guest_code()');
+    useProgressStore.getState().clearUser();
+
+    expect(useProgressStore.getState().user).toBeNull();
+    expect(useProgressStore.getState().progress['ch1-lvl1']?.stars).toBe(2);
+    expect(loadLocalProgress()['ch1-lvl1']?.stars).toBe(2);
+  });
+
+  it('deduplicates concurrent syncOnLogin calls for the same uid', async () => {
+    mockDbRef.current = { fakeDb: true };
+    mockGetDocs.mockResolvedValue({ docs: [] });
+
+    const user = {
+      uid: 'same-uid',
+      displayName: 'Khôi',
+      photoURL: null,
+      email: 'khoi@example.com',
+    };
+
+    await Promise.all([
+      useProgressStore.getState().syncOnLogin(user),
+      useProgressStore.getState().syncOnLogin(user),
+    ]);
+
+    expect(mockGetDocs).toHaveBeenCalledTimes(1);
   });
 });

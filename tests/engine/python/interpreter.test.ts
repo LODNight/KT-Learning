@@ -225,6 +225,28 @@ describe('runPython - core interpreter & trace recorder', () => {
     const last = okSym.steps[okSym.steps.length - 1];
     expect(last.variables.global.x).toEqual([1, 2, 1, 2, 1, 2]);
     expect(last.variables.global.y).toBe('abab');
+
+    const exactList = runPython('x = [1] * 10000');
+    expect(exactList.error).toBeUndefined();
+    expect((exactList.steps[exactList.steps.length - 1].variables.global.x as number[]).length).toBe(10000);
+  });
+
+  it('caps exponential growth on binary + for strings/lists and nested list cloning', () => {
+    const expStr = runPython('s = "a"\nfor i in range(20):\n    s = s + s');
+    expect(expStr.error?.code).toBe('VALUE_ERROR');
+    expect(expStr.error?.messageVi.length).toBeGreaterThan(0);
+
+    const expList = runPython('a = [1]\nfor i in range(20):\n    a = a + a');
+    expect(expList.error?.code).toBe('VALUE_ERROR');
+    expect(expList.error?.messageVi.length).toBeGreaterThan(0);
+
+    const expNested = runPython('a = [1]\nfor i in range(18):\n    a = [a, a]');
+    expect(expNested.error?.code).toBe('VALUE_ERROR');
+    expect(expNested.error?.messageVi.length).toBeGreaterThan(0);
+
+    const deepNested = runPython('a = [1]\nfor i in range(40):\n    a = [a]');
+    expect(deepNested.error?.code).toBe('VALUE_ERROR');
+    expect(deepNested.error?.messageVi.length).toBeGreaterThan(0);
   });
 
   it('clones index assignments to prevent circular list references', () => {

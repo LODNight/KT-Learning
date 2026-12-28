@@ -44,8 +44,11 @@ export function Navbar() {
   const { totalStars } = computeTotals(progress);
 
   const handleSignOut = async () => {
-    await signOutUser();
-    clearUser();
+    try {
+      await signOutUser();
+    } finally {
+      clearUser();
+    }
   };
 
   return (

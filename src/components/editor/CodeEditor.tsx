@@ -238,8 +238,12 @@ function buildLockExtension(mode: EditorMode, lockedLines: number[]): Extension 
     }
 
     let allowed = true;
-    tr.changes.iterChangedRanges((fromA, toA) => {
+    tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
       if (!allowed) {
+        return;
+      }
+      if (inserted.lines > 1) {
+        allowed = false;
         return;
       }
       const startLine = tr.startState.doc.lineAt(fromA).number;

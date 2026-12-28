@@ -1,11 +1,15 @@
 import { create } from 'zustand';
 import { isFirebaseConfigured } from '@/lib/firebase/config';
 import {
+  clearLocalProgress,
+  clearUserLocalProgress,
   fetchRemoteProgress,
   loadLocalProgress,
+  loadUserLocalProgress,
   mergeProgressMaps,
   sanitizeProgressMap,
   saveLocalProgress,
+  saveUserLocalProgress,
   syncProgressToCloud,
 } from '@/lib/firebase/progressSync';
 import type { ItemProgress, UserProfile, UserProgressMap } from '@/types/progress';
@@ -61,6 +65,17 @@ async function syncProgressIfSignedIn(
   }
 }
 
+let syncSeq = 0;
+let activeSync: { uid: string; seq: number; promise: Promise<void> } | null = null;
+
+function persistActiveProgress(user: UserProfile | null, progress: UserProgressMap): void {
+  if (user) {
+    saveUserLocalProgress(user.uid, progress);
+  } else {
+    saveLocalProgress(progress);
+  }
+}
+
 export const useProgressStore = create<ProgressStoreState>((set, get) => ({
   progress: {},
   user: null,
@@ -68,7 +83,10 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
   isSyncing: false,
 
   hydrateFromLocal: () => {
-    const local = loadLocalProgress();
+    const user = get().user;
+    const local = user
+      ? mergeProgressMaps(loadLocalProgress(), loadUserLocalProgress(user.uid))
+      : loadLocalProgress();
     const merged = mergeProgressMaps(local, get().progress);
     set({ progress: merged });
   },
@@ -95,7 +113,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       [lessonId]: updatedItem,
     };
 
-    saveLocalProgress(nextProgress);
+    persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
 
     void syncProgressIfSignedIn(get().user, nextProgress, (isSyncing) =>
@@ -133,7 +151,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       [levelId]: updatedItem,
     };
 
-    saveLocalProgress(nextProgress);
+    persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
 
     void syncProgressIfSignedIn(get().user, nextProgress, (isSyncing) =>
@@ -142,30 +160,77 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
   },
 
   syncOnLogin: async (user: UserProfile) => {
-    set({ user, isAuthLoading: false, isSyncing: true });
-    try {
-      const local = mergeProgressMaps(loadLocalProgress(), get().progress);
-      const remote = await fetchRemoteProgress(user.uid);
-      const merged = mergeProgressMaps(local, remote);
-
-      saveLocalProgress(merged);
-      set({ progress: merged, user, isAuthLoading: false });
-
-      await syncProgressToCloud(
-        user.uid,
-        { displayName: user.displayName, photoURL: user.photoURL ?? null },
-        merged
-      );
-    } catch {
-      const fallbackLocal = mergeProgressMaps(loadLocalProgress(), get().progress);
-      set({ progress: fallbackLocal, user, isAuthLoading: false });
-    } finally {
-      set({ isSyncing: false });
+    const prevUser = get().user;
+    if (prevUser && prevUser.uid !== user.uid) {
+      clearUserLocalProgress(prevUser.uid);
     }
+
+    if (activeSync && activeSync.uid === user.uid) {
+      return activeSync.promise;
+    }
+
+    const seq = ++syncSeq;
+    const baseInMemory = !prevUser || prevUser.uid === user.uid ? get().progress : {};
+    const localSnapshot = mergeProgressMaps(
+      mergeProgressMaps(loadLocalProgress(), loadUserLocalProgress(user.uid)),
+      baseInMemory
+    );
+
+    set({ user, isAuthLoading: false, isSyncing: true });
+
+    const promise = (async () => {
+      try {
+        const remote = await fetchRemoteProgress(user.uid);
+        if (seq !== syncSeq || get().user?.uid !== user.uid) {
+          return;
+        }
+        const merged = mergeProgressMaps(
+          mergeProgressMaps(localSnapshot, get().progress),
+          remote
+        );
+
+        saveUserLocalProgress(user.uid, merged);
+        clearLocalProgress();
+        set({ progress: merged, user, isAuthLoading: false });
+
+        await syncProgressToCloud(
+          user.uid,
+          { displayName: user.displayName, photoURL: user.photoURL ?? null },
+          merged
+        );
+      } catch {
+        if (seq !== syncSeq || get().user?.uid !== user.uid) {
+          return;
+        }
+        const fallbackLocal = mergeProgressMaps(localSnapshot, get().progress);
+        saveUserLocalProgress(user.uid, fallbackLocal);
+        clearLocalProgress();
+        set({ progress: fallbackLocal, user, isAuthLoading: false });
+      } finally {
+        if (activeSync && activeSync.seq === seq) {
+          activeSync = null;
+        }
+        if (seq === syncSeq) {
+          set({ isSyncing: false });
+        }
+      }
+    })();
+
+    activeSync = { uid: user.uid, seq, promise };
+    return promise;
   },
 
   clearUser: () => {
-    set({ user: null, isAuthLoading: false, isSyncing: false });
+    const prevUser = get().user;
+    if (!prevUser) {
+      set({ isAuthLoading: false, isSyncing: false });
+      return;
+    }
+    syncSeq += 1;
+    activeSync = null;
+    clearUserLocalProgress(prevUser.uid);
+    clearLocalProgress();
+    set({ progress: {}, user: null, isAuthLoading: false, isSyncing: false });
   },
 
   exportProgressJson: () => {
@@ -211,7 +276,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
     }
 
     const merged = mergeProgressMaps(get().progress, imported);
-    saveLocalProgress(merged);
+    persistActiveProgress(get().user, merged);
     set({ progress: merged });
 
     void syncProgressIfSignedIn(get().user, merged, (isSyncing) =>

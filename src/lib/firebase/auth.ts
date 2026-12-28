@@ -11,11 +11,19 @@ import {
 import { getFirebaseAuth } from './config';
 import type { UserProfile } from '@/types/progress';
 
-function toUserProfile(user: User, overrideDisplayName?: string): UserProfile {
-  const fallbackName = user.email?.split('@')[0] || 'Học viên';
+let isSigningUp = false;
+const authListeners = new Set<(user: UserProfile | null) => void>();
+
+function emitAuthState(user: UserProfile | null): void {
+  authListeners.forEach((listener) => {
+    listener(user);
+  });
+}
+
+export function toUserProfile(user: User, overrideDisplayName?: string): UserProfile {
   return {
     uid: user.uid,
-    displayName: overrideDisplayName?.trim() || user.displayName || fallbackName,
+    displayName: overrideDisplayName?.trim() || user.displayName?.trim() || 'Học viên',
     photoURL: user.photoURL ?? null,
     email: user.email ?? null,
   };
@@ -53,11 +61,25 @@ export async function signUpWithEmail(
   }
 
   const trimmedName = displayName.trim();
-  const credential = await createUserWithEmailAndPassword(auth, email, password);
-  if (trimmedName) {
-    await updateProfile(credential.user, { displayName: trimmedName });
+  isSigningUp = true;
+  try {
+    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    if (trimmedName) {
+      await updateProfile(credential.user, { displayName: trimmedName });
+    }
+    const profile = toUserProfile(credential.user, trimmedName);
+    isSigningUp = false;
+    emitAuthState(profile);
+    return profile;
+  } catch (err) {
+    isSigningUp = false;
+    if (auth.currentUser) {
+      emitAuthState(toUserProfile(auth.currentUser));
+    }
+    throw err;
+  } finally {
+    isSigningUp = false;
   }
-  return toUserProfile(credential.user, trimmedName);
 }
 
 export async function signOutUser(): Promise<void> {
@@ -75,7 +97,16 @@ export function subscribeAuthState(cb: (user: UserProfile | null) => void): () =
     return () => {};
   }
 
-  return onAuthStateChanged(auth, (fbUser) => {
+  authListeners.add(cb);
+  const unsubscribeFirebase = onAuthStateChanged(auth, (fbUser) => {
+    if (isSigningUp) {
+      return;
+    }
     cb(fbUser ? toUserProfile(fbUser) : null);
   });
+
+  return () => {
+    authListeners.delete(cb);
+    unsubscribeFirebase();
+  };
 }
