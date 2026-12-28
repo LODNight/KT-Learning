@@ -1,0 +1,334 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { EditorView } from '@codemirror/view';
+import { LESSONS, LEVELS } from '@/content';
+import { useProgressStore } from '@/store/useProgressStore';
+import { useThemeStore } from '@/store/useThemeStore';
+
+const mockNotFound = vi.fn(() => {
+  throw new Error('NEXT_NOT_FOUND');
+});
+
+vi.mock('next/navigation', () => ({
+  notFound: () => mockNotFound(),
+  usePathname: () => '/',
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
+
+import { LearnWorkspace } from '@/components/workspaces/LearnWorkspace';
+import { PlayWorkspace } from '@/components/workspaces/PlayWorkspace';
+import { HintDrawer } from '@/components/play/HintDrawer';
+import { VictoryModal } from '@/components/play/VictoryModal';
+import LearnLessonPage from '@/app/learn/[chapter]/[lessonId]/page';
+import PlayLevelPage from '@/app/play/[chapter]/[levelId]/page';
+
+function getEditorView(container: HTMLElement): EditorView {
+  const editorDom = container.querySelector('.cm-editor');
+  expect(editorDom).not.toBeNull();
+  const view = EditorView.findFromDOM(editorDom as HTMLElement);
+  expect(view).not.toBeNull();
+  return view!;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  mockNotFound.mockClear();
+  window.localStorage.clear();
+  document.documentElement.setAttribute('data-theme', 'light');
+  useThemeStore.setState({ theme: 'light' });
+  useProgressStore.setState({
+    progress: {},
+    user: null,
+    isAuthLoading: false,
+    isSyncing: false,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('LearnWorkspace', () => {
+  it('runs LESSONS[0] on clicking Chạy, renders iso-lab-stage, shows step & lesson explanation, and marks lesson completed', () => {
+    const lesson = LESSONS[0];
+    render(<LearnWorkspace lesson={lesson} />);
+
+    expect(screen.getByRole('heading', { name: lesson.title })).toBeInTheDocument();
+    expect(screen.getByText(lesson.goalVi)).toBeInTheDocument();
+    expect(screen.getByTestId('iso-lab-stage')).toHaveAttribute(
+      'data-scene-type',
+      lesson.sceneType
+    );
+
+    const runBtn = screen.getByRole('button', { name: /^Chạy$/i });
+    fireEvent.click(runBtn);
+
+    expect(screen.getByTestId('playback-step-indicator')).toHaveTextContent(
+      /Bước\s+1\s*\/\s*[1-9]/i
+    );
+    expect(screen.getByTestId('step-explanation-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('lesson-line-explanation')).toHaveTextContent(
+      lesson.lineExplanationsVi[1]
+    );
+    expect(useProgressStore.getState().progress[lesson.id]?.completed).toBe(true);
+  });
+
+  it('auto-plays steps at Math.round(800 / speed) ms and stops cleanly at the last step', () => {
+    const lesson = LESSONS[0];
+    render(<LearnWorkspace lesson={lesson} />);
+
+    // Select 2x speed (400ms per step)
+    fireEvent.click(screen.getByRole('button', { name: '2x' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
+
+    expect(screen.getByTestId('playback-step-indicator')).toHaveTextContent(
+      /Bước\s+1\s*\//i
+    );
+
+    // Advance one step interval at 2x speed
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(screen.getByTestId('playback-step-indicator')).toHaveTextContent(
+      /Bước\s+2\s*\//i
+    );
+
+    // Advance far enough to finish playback cleanly
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+
+    // Toggle button should revert from Tạm dừng to Tiếp tục once finished
+    expect(screen.getByRole('button', { name: /Tiếp tục/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Bước tiếp/i })).toBeDisabled();
+  });
+
+  it('restores starter code on clicking Khôi phục code mẫu and toggles mobile tabs', () => {
+    const lesson = LESSONS[0];
+    const { container } = render(<LearnWorkspace lesson={lesson} />);
+
+    const view = getEditorView(container);
+    act(() => {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: 'x = 999' },
+      });
+    });
+    expect(view.state.doc.toString()).toBe('x = 999');
+
+    fireEvent.click(screen.getByRole('button', { name: /Khôi phục code mẫu/i }));
+    expect(view.state.doc.toString()).toBe(lesson.starterCode);
+
+    // Mobile tab switcher
+    const stageTab = screen.getByRole('tab', { name: /Mô hình 2\.5D/i });
+    const codeTab = screen.getByRole('tab', { name: /Code & Sơ đồ/i });
+    expect(codeTab).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(stageTab);
+    expect(stageTab).toHaveAttribute('aria-selected', 'true');
+    expect(codeTab).toHaveAttribute('aria-selected', 'false');
+  });
+});
+
+describe('PlayWorkspace', () => {
+  it('reveals tiered hints progressively when clicking Gợi ý', () => {
+    const level = LEVELS[0];
+    render(<PlayWorkspace level={level} />);
+
+    expect(screen.getByRole('heading', { name: level.title })).toBeInTheDocument();
+    expect(screen.getByText('Điền khuyết')).toBeInTheDocument();
+    expect(screen.getByTestId('iso-puzzle-stage')).toBeInTheDocument();
+
+    const hintBtn = screen.getByRole('button', { name: /Gợi ý/i });
+    expect(screen.queryByText(level.hintsVi[0])).not.toBeInTheDocument();
+
+    fireEvent.click(hintBtn);
+    expect(screen.getByText(level.hintsVi[0])).toBeInTheDocument();
+    expect(screen.queryByText(level.hintsVi[1])).not.toBeInTheDocument();
+
+    fireEvent.click(hintBtn);
+    expect(screen.getByText(level.hintsVi[1])).toBeInTheDocument();
+    expect(hintBtn).toBeDisabled();
+  });
+
+  it('passes LEVELS[0] when edited to match referenceSolution, records 3 stars, and opens VictoryModal', () => {
+    const level = LEVELS[0];
+    const { container } = render(<PlayWorkspace level={level} />);
+
+    // Edit unlocked lines 2 and 6 to match LEVELS[0].referenceSolution
+    const view = getEditorView(container);
+    const line2 = view.state.doc.line(2);
+    const line6 = view.state.doc.line(6);
+    act(() => {
+      view.dispatch({
+        changes: [
+          { from: line2.from, to: line2.to, insert: 'so_buoc_nhat = 2' },
+          { from: line6.from, to: line6.to, insert: 'so_buoc_dich = 2' },
+        ],
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
+
+    // VictoryModal waits until playback finishes on the final step
+    expect(screen.queryByTestId('victory-modal')).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(15000);
+    });
+
+    const modal = screen.getByTestId('victory-modal');
+    expect(modal).toBeInTheDocument();
+    expect(screen.getByTestId('victory-stars')).toHaveAttribute('data-stars', '3');
+    expect(screen.getByRole('link', { name: /Màn tiếp theo/i })).toHaveAttribute(
+      'href',
+      `/play/${LEVELS[1].chapterId}/${LEVELS[1].id}`
+    );
+    expect(screen.getByRole('button', { name: /Chơi lại/i })).toBeInTheDocument();
+
+    expect(useProgressStore.getState().progress[level.id]?.stars).toBe(3);
+    expect(useProgressStore.getState().progress[level.id]?.completed).toBe(true);
+  });
+
+  it('deducts 1 star when hints were used and shows failure feedback without passing', () => {
+    const level = LEVELS[0];
+    const { container } = render(<PlayWorkspace level={level} />);
+
+    // First run starterCode (fails)
+    fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
+    act(() => {
+      vi.advanceTimersByTime(15000);
+    });
+
+    expect(screen.queryByTestId('victory-modal')).not.toBeInTheDocument();
+    expect(screen.getByTestId('evaluation-feedback')).toBeInTheDocument();
+
+    // Reveal a hint, then fix unlocked lines and re-run
+    fireEvent.click(screen.getByRole('button', { name: /Gợi ý/i }));
+
+    const view = getEditorView(container);
+    const line2 = view.state.doc.line(2);
+    const line6 = view.state.doc.line(6);
+    act(() => {
+      view.dispatch({
+        changes: [
+          { from: line2.from, to: line2.to, insert: 'so_buoc_nhat = 2' },
+          { from: line6.from, to: line6.to, insert: 'so_buoc_dich = 2' },
+        ],
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
+    act(() => {
+      vi.advanceTimersByTime(15000);
+    });
+
+    expect(screen.getByTestId('victory-stars')).toHaveAttribute('data-stars', '2');
+    expect(useProgressStore.getState().progress[level.id]?.stars).toBe(2);
+  });
+
+  it('solves free-mode level with referenceSolution and resets code on Đặt lại code', () => {
+    const freeLevel = LEVELS.find((lvl) => lvl.editorMode === 'free')!;
+    const { container } = render(<PlayWorkspace level={freeLevel} />);
+
+    const view = getEditorView(container);
+    act(() => {
+      view.dispatch({
+        changes: {
+          from: 0,
+          to: view.state.doc.length,
+          insert: freeLevel.referenceSolution,
+        },
+      });
+    });
+    expect(view.state.doc.toString()).toBe(freeLevel.referenceSolution);
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lại code/i }));
+    expect(view.state.doc.toString()).toBe(freeLevel.starterCode);
+  });
+});
+
+describe('HintDrawer & VictoryModal standalone contracts', () => {
+  it('supports HintDrawer reveal callback', () => {
+    const onRevealNext = vi.fn();
+    render(
+      <HintDrawer
+        hintsVi={['Gợi ý một', 'Gợi ý hai']}
+        revealedCount={1}
+        onRevealNext={onRevealNext}
+      />
+    );
+
+    expect(screen.getByText('Gợi ý một')).toBeInTheDocument();
+    expect(screen.queryByText('Gợi ý hai')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Gợi ý/i }));
+    expect(onRevealNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports VictoryModal replay and Escape close', () => {
+    const onReplay = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <VictoryModal
+        isOpen={true}
+        evaluation={{
+          passed: true,
+          stars: 3,
+          reasonsVi: [],
+          effectiveLines: 5,
+          stepCount: 7,
+        }}
+        level={LEVELS[0]}
+        nextLevelHref={null}
+        onReplay={onReplay}
+        onClose={onClose}
+      />
+    );
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('link', { name: /Về bản đồ màn chơi/i })).toHaveAttribute(
+      'href',
+      '/play'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Chơi lại/i }));
+    expect(onReplay).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Dynamic route pages', () => {
+  it('renders LearnLessonPage for valid lesson and calls notFound() for invalid IDs', async () => {
+    const valid = await LearnLessonPage({
+      params: Promise.resolve({ chapter: LESSONS[0].chapterId, lessonId: LESSONS[0].id }),
+    });
+    render(valid);
+    expect(screen.getByRole('heading', { name: LESSONS[0].title })).toBeInTheDocument();
+
+    await expect(
+      LearnLessonPage({
+        params: Promise.resolve({ chapter: 'ch99', lessonId: 'missing' }),
+      })
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockNotFound).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders PlayLevelPage for valid level and calls notFound() for invalid IDs', async () => {
+    const valid = await PlayLevelPage({
+      params: Promise.resolve({ chapter: LEVELS[0].chapterId, levelId: LEVELS[0].id }),
+    });
+    render(valid);
+    expect(screen.getByRole('heading', { name: LEVELS[0].title })).toBeInTheDocument();
+
+    await expect(
+      PlayLevelPage({
+        params: Promise.resolve({ chapter: 'ch99', levelId: 'missing' }),
+      })
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mockNotFound).toHaveBeenCalledTimes(1);
+  });
+});
