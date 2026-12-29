@@ -103,8 +103,8 @@ describe('LearnWorkspace', () => {
       vi.advanceTimersByTime(10000);
     });
 
-    // Toggle button should revert from Tạm dừng to Tiếp tục once finished
-    expect(screen.getByRole('button', { name: /Tiếp tục/i })).toBeInTheDocument();
+    // Toggle button should switch to Phát lại once finished at the last step
+    expect(screen.getByRole('button', { name: /Phát lại/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Bước tiếp/i })).toBeDisabled();
   });
 

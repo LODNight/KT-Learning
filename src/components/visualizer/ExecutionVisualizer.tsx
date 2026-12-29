@@ -71,10 +71,10 @@ function VariableGroup({ title, scope, entries, changedSet }: VariableGroupProps
               key={`${scope}-${name}`}
               data-testid={`var-item-${scope}-${name}`}
               data-changed={String(isChanged)}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition ${
+              className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition ${
                 isChanged
-                  ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)]/50 ring-2 ring-[var(--accent-emerald)]/40'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-subtle)]/65'
+                  ? 'bg-[var(--accent-emerald-soft)]/55 ring-1 ring-[var(--accent-emerald)]/60'
+                  : 'bg-[var(--bg-subtle)]/75'
               }`}
             >
               <div className="flex min-w-0 items-center gap-1.5">
@@ -126,12 +126,12 @@ export function ExecutionVisualizer({
     <section
       data-testid="execution-visualizer"
       aria-label="Sơ đồ thực thi từng bước"
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-sm"
+      className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-sm divide-y divide-[var(--border-subtle)]"
     >
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[var(--accent-rose)]/45 bg-[var(--accent-rose-soft)] p-3.5 text-[var(--text-ink)]"
+          className="bg-[var(--accent-rose-soft)] p-3.5 text-[var(--text-ink)]"
         >
           <div className="flex items-start gap-2.5">
             <AlertTriangle
@@ -165,7 +165,7 @@ export function ExecutionVisualizer({
       )}
 
       {!step && !error && (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/60 px-4 py-8 text-center">
+        <div className="flex flex-col items-center justify-center gap-2 bg-[var(--bg-subtle)]/40 px-4 py-8 text-center">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]">
             <Play className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -187,7 +187,7 @@ export function ExecutionVisualizer({
             <nav
               data-testid="execution-stepper"
               aria-label="Tiến trình các bước thực thi"
-              className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 px-3 py-2"
+              className="flex items-center gap-2.5 bg-[var(--bg-surface)]/65 px-4 py-2.5"
             >
               <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Tiến trình
@@ -232,7 +232,7 @@ export function ExecutionVisualizer({
           {/* 1. Unified Step Explanation Card */}
           <div
             data-testid="step-explanation-banner"
-            className="rounded-xl border border-[var(--accent-blue)]/25 bg-[var(--accent-blue-soft)]/45 p-3.5"
+            className="bg-[var(--accent-blue-soft)]/35 px-4 py-3"
           >
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -303,12 +303,12 @@ export function ExecutionVisualizer({
             )}
           </div>
 
-          {/* 2. Side-by-side Variables & Console Output (visible above the fold) */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.35fr_1fr]">
+          {/* 2. Side-by-side Variables & Console Output (clean divider, no nested boxes) */}
+          <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] sm:grid-cols-[1.35fr_1fr] sm:divide-x sm:divide-y-0">
             {/* Variable Inspector */}
             <div
               data-testid="variable-inspector"
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3"
+              className="p-3.5"
             >
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
@@ -349,7 +349,7 @@ export function ExecutionVisualizer({
             {/* Console Output */}
             <div
               data-testid="console-output-section"
-              className="flex flex-col rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3"
+              className="flex flex-col bg-[var(--bg-surface)]/35 p-3.5"
             >
               <div className="mb-2 flex items-center gap-1.5">
                 <Terminal className="h-4 w-4 text-[var(--accent-emerald)]" aria-hidden="true" />
@@ -359,7 +359,7 @@ export function ExecutionVisualizer({
               </div>
 
               {step.output.length > 0 ? (
-                <pre className="max-h-40 flex-1 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-xs leading-relaxed text-[var(--text-ink)]">
+                <pre className="max-h-40 flex-1 overflow-y-auto rounded-lg bg-[var(--bg-subtle)]/90 px-3 py-2 font-mono text-xs leading-relaxed text-[var(--text-ink)]">
                   {step.output.map((line, idx) => (
                     <div key={`${idx}-${line}`}>{line || '\u00A0'}</div>
                   ))}
@@ -376,7 +376,7 @@ export function ExecutionVisualizer({
           {step.callStack.length > 0 && (
             <div
               data-testid="call-stack-section"
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-3"
+              className="bg-[var(--bg-surface)]/45 p-3.5"
             >
               <div className="mb-2 flex items-center gap-1.5">
                 <Layers className="h-4 w-4 text-[var(--accent-amber)]" aria-hidden="true" />

@@ -131,11 +131,11 @@ function buildThemeExtension(theme: 'light' | 'dark'): Extension {
         fontSize: '14px',
         lineHeight: '1.6',
         height: '100%',
-        minHeight: '220px',
+        minHeight: '168px',
       },
       '.cm-scroller': {
         overflow: 'auto',
-        minHeight: '220px',
+        minHeight: '168px',
         fontFamily: 'var(--font-mono, ui-monospace, monospace)',
       },
       '.cm-content': {
@@ -452,7 +452,7 @@ export function CodeEditor({
       data-readonly={readOnly ? 'true' : 'false'}
       className="relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-sm transition-colors"
     >
-      <div ref={hostRef} className="min-h-[220px] w-full" />
+      <div ref={hostRef} className="min-h-[168px] w-full" />
     </div>
   );
 }

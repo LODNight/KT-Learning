@@ -288,6 +288,24 @@ describe('IsoLabStage', () => {
     expect(rowViewBox).toBeTruthy();
     expect(rowViewBox).not.toBe(gridViewBox);
   });
+
+  it('renders 2.5D Console Monitor Station and energy beam when a print() step runs', () => {
+    const printStep = makeStep({
+      line: 5,
+      event: 'print',
+      explanationVi: 'In ra màn hình: 80',
+      variables: { global: { ten_robot: 'Tí Hon', nang_luong: 80 } },
+      changedVars: [],
+      output: ['Tí Hon', '80'],
+    });
+
+    render(<IsoLabStage sceneType="variables" step={printStep} />);
+    const consoleStation = screen.getByTestId('lab-console-station');
+    expect(consoleStation).toBeInTheDocument();
+    expect(consoleStation).toHaveAttribute('data-active', 'true');
+    expect(consoleStation).toHaveTextContent('80');
+    expect(screen.getByTestId('lab-print-beam')).toBeInTheDocument();
+  });
 });
 
 describe('IsoPuzzleStage', () => {

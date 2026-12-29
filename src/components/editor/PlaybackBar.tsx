@@ -88,13 +88,20 @@ export function PlaybackBar({
         <button
           type="button"
           onClick={onTogglePlay}
-          aria-label={isPlaying ? 'Tạm dừng' : 'Tiếp tục'}
+          aria-label={
+            isPlaying ? 'Tạm dừng' : isAtEnd && totalSteps > 0 ? 'Phát lại' : 'Tiếp tục'
+          }
           className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--accent-emerald-soft)] px-2.5 py-1.5 text-xs font-semibold text-emerald-700 [[data-theme=dark]_&]:text-[var(--accent-emerald)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-emerald)] cursor-pointer"
         >
           {isPlaying ? (
             <>
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Tạm dừng</span>
+            </>
+          ) : isAtEnd && totalSteps > 0 ? (
+            <>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Phát lại</span>
             </>
           ) : (
             <>
