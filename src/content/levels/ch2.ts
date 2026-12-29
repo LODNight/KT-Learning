@@ -169,8 +169,8 @@ export const CH2_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 12, maxSteps: 16 },
     hintsVi: [
-      'Trạm dữ liệu trả về số 2, nên nhánh elif muc == 2: sẽ gán ma = 200.',
-      'Sau khi send_code(ma), hãy move(3) đến ô ngôi sao (3, 1), gọi pick() rồi move(2) để tới đích (5, 1).',
+      'Đọc muc = scan_tile(), sau đó dùng cấu trúc if muc == 1: ... elif muc == 2: ... else: ... để chọn đúng biến ma trước khi gọi send_code(ma).',
+      'Sau khi send_code(ma) mở cổng, dùng move(3) để tới ô ngôi sao, gọi pick() rồi move(2) tiến thẳng về ô đích!',
     ],
   },
   {
@@ -216,8 +216,8 @@ export const CH2_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 8, maxSteps: 12 },
     hintsVi: [
-      'Đi 1 ô tới (1, 1) gọi pick() để nhặt thẻ từ, sau đó move() tới ô công tắc (2, 1).',
-      'Kiểm tra if has_item() and is_blocked(): rồi gọi use_switch(), cuối cùng move(3) để đi qua cổng tới đích!',
+      'Nhớ thu thập thẻ từ trước khi đứng lên ô công tắc, rồi dùng toán tử and để ghép hai hàm cảm biến has_item() và is_blocked().',
+      'Cụ thể: move(), pick(), move(), sau đó if has_item() and is_blocked(): use_switch(), cuối cùng move(3) qua cổng về đích!',
     ],
   },
 ];

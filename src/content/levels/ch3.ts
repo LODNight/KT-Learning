@@ -59,10 +59,10 @@ export const CH3_LEVELS: LevelSpec[] = [
     order: 2,
     title: 'Thoát khỏi vòng lặp vô hạn',
     descriptionVi:
-      'Vòng lặp while hiện tại không giảm biến so_buoc nên Robot sẽ chạy mãi tới khi chạm giới hạn bước! Hãy sửa đúng dòng cập nhật biến để nhặt tinh thể và về đích.',
+      'Hãy chạy thử đoạn code bên dưới — Robot đang bị kẹt trong vòng lặp while! Quan sát giá trị biến so_buoc và sửa đúng 1 dòng để Robot nhặt tinh thể và về đích.',
     editorMode: 'debug',
     starterCode: [
-      '# Lỗi: so_buoc không giảm nên vòng lặp while chạy vô hạn!',
+      '# Tiến 4 bước tới tinh thể, nhặt rồi bước về ô đích',
       'so_buoc = 4',
       'while so_buoc > 0:',
       '    move()',
@@ -150,8 +150,8 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 8, maxSteps: 52 },
     hintsVi: [
-      'Bên trong for canh in range(3): đặt vòng lặp while not is_blocked(): move().',
-      'Sau vòng lặp while, gọi pick() và turn_right(). Khi xong cả 3 cạnh, Robot hướng Bắc ngay dưới ô đích — chỉ cần thêm move() ở ngoài vòng lặp!',
+      'Tư duy theo mẫu lặp: hòn đảo có 3 cạnh giống nhau — mỗi cạnh gồm "đi tới khi gặp tường" (while not is_blocked():), nhặt pha lê rồi rẽ phải.',
+      'Đặt while not is_blocked(): move() kèm pick() và turn_right() bên trong for canh in range(3):. Hết 3 cạnh, Robot hướng thẳng lên ô đích nên chỉ cần thêm 1 lệnh move() bên ngoài!',
     ],
   },
   {
@@ -205,8 +205,8 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 10, maxSteps: 34 },
     hintsVi: [
-      'Trong vòng lặp for i in range(4):, mỗi lượt hãy move() và gia_tri = pick().',
-      'Thêm if gia_tri == 0: continue trước dòng tong += gia_tri. Kết thúc vòng lặp thì print(tong) và move() về đích!',
+      'Dùng for i in range(4): để đi qua 4 ô liên tiếp, lưu giá trị từng viên vào gia_tri = pick() và đặt điều kiện lọc gia_tri == 0 trước dòng cộng tổng.',
+      'Trong vòng lặp: move(), gia_tri = pick(), if gia_tri == 0: continue, rồi tong += gia_tri. Ngoài vòng lặp: print(tong) và move() về đích!',
     ],
   },
 ];

@@ -44,6 +44,32 @@ const MODE_BADGE: Record<EditorMode, { label: string; toneClass: string }> = {
   },
 };
 
+interface RobotCommandDoc {
+  syntax: string;
+  descVi: string;
+}
+
+const ALL_ROBOT_COMMANDS: Record<string, RobotCommandDoc> = {
+  move: { syntax: 'move(n=1)', descVi: 'Tiến thẳng n ô theo hướng Robot đang quay mặt (mặc định 1 ô).' },
+  turn_left: { syntax: 'turn_left()', descVi: 'Xoay Robot 90° sang bên trái tại chỗ.' },
+  turn_right: { syntax: 'turn_right()', descVi: 'Xoay Robot 90° sang bên phải tại chỗ.' },
+  pick: { syntax: 'pick()', descVi: 'Nhặt tinh thể tại ô hiện tại và trả về giá trị của nó (ví dụ: a = pick()).' },
+  use_switch: { syntax: 'use_switch()', descVi: 'Gạt công tắc tại ô hiện tại để mở cổng năng lượng liên kết.' },
+  is_blocked: { syntax: 'is_blocked()', descVi: 'Trả về True nếu ô ngay trước mặt là tường, vực hoặc cổng đóng.' },
+  has_item: { syntax: 'has_item()', descVi: 'Trả về True nếu Robot đang giữ ít nhất 1 vật phẩm trong túi.' },
+  scan_tile: { syntax: 'scan_tile()', descVi: 'Đọc và trả về dữ liệu từ trạm mã ngay tại ô hoặc trước mặt Robot.' },
+  send_code: { syntax: 'send_code(ma)', descVi: 'Gửi mật mã tới trạm dữ liệu để mở cổng có mã tương ứng.' },
+  get_crates: { syntax: 'get_crates()', descVi: 'Trả về danh sách (list) các giá trị kiện hàng trong kho của màn chơi.' },
+};
+
+const CHAPTER_COMMANDS: Record<string, string[]> = {
+  ch1: ['move', 'turn_left', 'turn_right', 'pick', 'scan_tile', 'send_code'],
+  ch2: ['move', 'turn_left', 'turn_right', 'pick', 'use_switch', 'is_blocked', 'has_item', 'scan_tile', 'send_code'],
+  ch3: ['move', 'turn_left', 'turn_right', 'pick', 'is_blocked'],
+  ch4: ['move', 'turn_left', 'turn_right', 'pick', 'get_crates', 'send_code'],
+  ch5: ['move', 'turn_left', 'turn_right', 'pick', 'scan_tile', 'send_code'],
+};
+
 export interface PlayWorkspaceProps {
   level: LevelSpec;
 }
@@ -67,6 +93,13 @@ export function PlayWorkspace({ level }: PlayWorkspaceProps) {
   const [isVictoryOpen, setIsVictoryOpen] = useState(false);
   const [runId, setRunId] = useState(0);
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
+  const [selectedCmd, setSelectedCmd] = useState<string | null>(null);
+
+  const chapterCommands = useMemo(() => {
+    const keys = CHAPTER_COMMANDS[level.chapterId] ?? Object.keys(ALL_ROBOT_COMMANDS);
+    return keys.map((key) => ({ key, ...ALL_ROBOT_COMMANDS[key] }));
+  }, [level.chapterId]);
+  const activeCommandDoc = selectedCmd ? ALL_ROBOT_COMMANDS[selectedCmd] : null;
 
   const executedCodeRef = useRef(level.starterCode);
   const recordedRunIdRef = useRef(0);
@@ -328,6 +361,50 @@ export function PlayWorkspace({ level }: PlayWorkspaceProps) {
                 <span>Đặt lại code</span>
               </button>
             </div>
+            <div
+              data-testid="robot-command-chips"
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-2.5 py-2"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--text-subtle)]">
+                  Lệnh nhanh:
+                </span>
+                {chapterCommands.map((cmd) => {
+                  const isActive = selectedCmd === cmd.key;
+                  return (
+                    <button
+                      key={cmd.key}
+                      type="button"
+                      data-testid={`cmd-chip-${cmd.key}`}
+                      aria-pressed={isActive}
+                      title={cmd.descVi}
+                      onClick={() =>
+                        setSelectedCmd((curr) => (curr === cmd.key ? null : cmd.key))
+                      }
+                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer ${
+                        isActive
+                          ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]'
+                      }`}
+                    >
+                      {cmd.syntax}
+                    </button>
+                  );
+                })}
+              </div>
+              {activeCommandDoc && (
+                <p
+                  data-testid="cmd-chip-description"
+                  className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-xs text-[var(--text-muted)]"
+                >
+                  <code className="mr-1.5 font-mono font-semibold text-[var(--text-ink)]">
+                    {activeCommandDoc.syntax}
+                  </code>
+                  {activeCommandDoc.descVi}
+                </p>
+              )}
+            </div>
+
             <CodeEditor
               value={code}
               onChange={setCode}

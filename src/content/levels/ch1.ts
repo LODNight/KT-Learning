@@ -58,10 +58,10 @@ export const CH1_LEVELS: LevelSpec[] = [
     order: 2,
     title: 'Gỡ lỗi mật mã trạm số',
     descriptionVi:
-      'Trạm dữ liệu phía trước phát ra con số 15, cổng yêu cầu mật mã gấp đôi (30). Biến he_so đang bị khai báo sai kiểu dữ liệu khiến phép nhân ra chuỗi lặp kỳ lạ. Hãy sửa lại!',
+      'Trạm dữ liệu phía trước phát ra con số 15, cổng yêu cầu mật mã gấp đôi (30). Hãy chạy thử, quan sát giá trị biến mat_ma và sửa lỗi để mở cổng!',
     editorMode: 'debug',
     starterCode: [
-      '# Lỗi: he_so đang là chuỗi "2" nên 15 * "2" không ra số 30!',
+      '# Đọc số từ trạm, nhân đôi rồi gửi mật mã mở cổng',
       'gia_tri_tram = scan_tile()',
       'he_so = "2"',
       'mat_ma = gia_tri_tram * he_so',
@@ -158,8 +158,8 @@ export const CH1_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 14, maxSteps: 20 },
     hintsVi: [
-      'Đường đi: tiến 1 ô nhặt viên đầu (a = pick()), rẽ phải xuống (1, 1), rẽ trái đi thẳng 2 ô tới (3, 1) nhặt viên thứ hai (b = pick()).',
-      'Gán tong = a + b rồi gọi print(tong). Cuối cùng rẽ phải xuống (3, 2), rẽ trái và tiến 1 ô về đích!',
+      'Hãy chia hành trình thành 3 chặng: nhặt viên đầu lưu vào biến a = pick(), đi tới viên thứ hai lưu b = pick(), rồi tính tong = a + b và print(tong) trước khi về đích.',
+      'Đường đi cụ thể: move(), a = pick(), turn_right(), move(), turn_left(), move(2), b = pick(), tong = a + b, print(tong), turn_right(), move(), turn_left(), move().',
     ],
   },
 ];

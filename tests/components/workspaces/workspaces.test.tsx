@@ -142,6 +142,11 @@ describe('PlayWorkspace', () => {
     expect(screen.getByText('Điền khuyết')).toBeInTheDocument();
     expect(screen.getByTestId('iso-puzzle-stage')).toBeInTheDocument();
 
+    // Robot command cheat-chips bar
+    expect(screen.getByTestId('robot-command-chips')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('cmd-chip-pick'));
+    expect(screen.getByTestId('cmd-chip-description')).toHaveTextContent(/Nhặt tinh thể/i);
+
     const hintBtn = screen.getByRole('button', { name: /Gợi ý/i });
     expect(screen.queryByText(level.hintsVi[0])).not.toBeInTheDocument();
 

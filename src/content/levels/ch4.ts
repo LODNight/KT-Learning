@@ -56,12 +56,12 @@ export const CH4_LEVELS: LevelSpec[] = [
     order: 2,
     title: 'Gỡ lỗi vượt chỉ số danh sách',
     descriptionVi:
-      'Chương trình thêm 40 vào danh sách kiện hàng [10, 20, 30] rồi cộng tổng để gửi mã 100, nhưng bị lỗi IndexError vì vòng lặp chạy dư 1 lượt. Hãy sửa lỗi để mở cổng!',
+      'Chương trình thêm 40 vào danh sách kiện hàng [10, 20, 30] rồi cộng tổng để gửi mã 100, nhưng đang gặp lỗi khi duyệt danh sách. Hãy chạy thử, đọc báo lỗi và sửa lại!',
     editorMode: 'debug',
     starterCode: [
       'ds = get_crates()',
       'ds.append(40)',
-      '# Lỗi: range(len(ds) + 1) chạy vượt chỉ số cuối của danh sách!',
+      '# Cộng tổng tất cả phần tử trong ds để gửi mã mở cổng',
       'tong = 0',
       'for i in range(len(ds) + 1):',
       '    tong += ds[i]',
@@ -156,8 +156,8 @@ export const CH4_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 11, maxSteps: 26 },
     hintsVi: [
-      'Dùng vòng lặp for i in range(3): move() rồi vat_pham.append(pick()) để lưu [12, 45, 27].',
-      'Tìm mã bằng max(vat_pham) (= 45), rẽ phải đi xuống trạm (3, 1), gọi send_code(ma_lon_nhat), rẽ trái rồi move(2) tới đích!',
+      'Bước 1: Dùng vòng lặp for 3 lần để tiến lên nhặt và .append(pick()) vào vat_pham. Bước 2: Dùng max(vat_pham) lấy mã lớn nhất rồi rẽ xuống trạm gửi mã.',
+      'Cụ thể: sau vòng lặp, gán ma_lon_nhat = max(vat_pham), gọi turn_right(), move(), send_code(ma_lon_nhat), turn_left() và move(2) để qua cổng về đích!',
     ],
   },
 ];

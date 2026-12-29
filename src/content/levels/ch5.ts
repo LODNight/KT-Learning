@@ -63,14 +63,14 @@ export const CH5_LEVELS: LevelSpec[] = [
     order: 2,
     title: 'Phân biệt print và return trong hàm',
     descriptionVi:
-      'Hàm tinh_nang_luong(muc, he_so) đang gọi print(tong) nên chỉ in số 24 lên màn hình chứ không gửi giá trị về cho biến ma! Hãy sửa để hàm trả về kết quả đúng, mở cổng, nhặt cúp và về đích.',
+      'Hàm tinh_nang_luong(muc, he_so) tính đúng số 24 nhưng cổng vẫn không chịu mở! Hãy chạy thử, quan sát giá trị biến ma trong bộ nhớ rồi sửa lại cho đúng.',
     editorMode: 'debug',
     starterCode: [
       'def tinh_nang_luong(muc, he_so):',
       '    tong = muc * he_so',
       '    print(tong)',
       '',
-      '# Lỗi: hàm phải return thay vì print để ma nhận được số 24!',
+      '# Quét đầu vào từ trạm, gọi hàm tính mã 24 rồi mở cổng về đích',
       'dau_vao = scan_tile()',
       'ma = tinh_nang_luong(dau_vao, 3)',
       'send_code(ma)',
@@ -177,8 +177,8 @@ export const CH5_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 17, maxSteps: 26 },
     hintsVi: [
-      'Lộ trình ngắn nhất: tiến tới (1, 1), rẽ trái lên (1, 0) nhặt v1 = pick(), rẽ phải đi 2 ô tới (3, 0) nhặt v2 = pick().',
-      'Rẽ phải xuống trạm (3, 1), gọi goc = scan_tile(), tính ma = tinh_ma_cong(v1, v2, goc), gọi send_code(ma), rẽ trái rồi move(2) để hoàn thành hành trình!',
+      'Hoàn thiện hàm trước bằng return a + b + c. Sau đó đi vòng lên hàng trên nhặt 2 tinh thể (v1, v2), xuống trạm gọi goc = scan_tile() rồi truyền cả 3 số vào tinh_ma_cong(v1, v2, goc).',
+      'Lộ trình gọn nhất: move(), turn_left(), move(), v1 = pick(), turn_right(), move(2), v2 = pick(), turn_right(), move(), goc = scan_tile(), ma = tinh_ma_cong(v1, v2, goc), send_code(ma), turn_left(), move(2).',
     ],
   },
 ];
