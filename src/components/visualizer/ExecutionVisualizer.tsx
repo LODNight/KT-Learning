@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { motion, MotionConfig } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowRight,
@@ -67,11 +68,15 @@ function VariableGroup({ title, scope, entries, changedSet }: VariableGroupProps
           const formattedValue = formatPyValue(value);
 
           return (
-            <li
+            <motion.li
               key={`${scope}-${name}`}
+              layout
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               data-testid={`var-item-${scope}-${name}`}
               data-changed={String(isChanged)}
-              className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition ${
+              className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition-colors duration-200 ${
                 isChanged
                   ? 'bg-[var(--accent-emerald-soft)]/55 ring-1 ring-[var(--accent-emerald)]/60'
                   : 'bg-[var(--bg-subtle)]/75'
@@ -87,13 +92,17 @@ function VariableGroup({ title, scope, entries, changedSet }: VariableGroupProps
                   {typeLabel}
                 </span>
               </div>
-              <span
+              <motion.span
+                key={`${scope}-${name}-${formattedValue}`}
+                initial={isChanged ? { scale: 0.88, opacity: 0.5 } : false}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                 title={formattedValue}
                 className="max-w-[50%] truncate font-mono text-xs font-medium text-[var(--text-ink)]"
               >
                 {formattedValue}
-              </span>
-            </li>
+              </motion.span>
+            </motion.li>
           );
         })}
       </ul>
@@ -123,6 +132,7 @@ export function ExecutionVisualizer({
   const showStepper = totalSteps > 1 && Boolean(onJumpToStep);
 
   return (
+    <MotionConfig reducedMotion="user">
     <section
       data-testid="execution-visualizer"
       aria-label="Sơ đồ thực thi từng bước"
@@ -204,15 +214,23 @@ export function ExecutionVisualizer({
                         aria-label={`Nhảy tới bước ${idx + 1}`}
                         aria-current={isCurrent ? 'step' : undefined}
                         onClick={() => onJumpToStep(idx)}
-                        className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold transition cursor-pointer ${
+                        className={`relative flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-bold transition-colors duration-200 cursor-pointer ${
                           isCurrent
-                            ? 'bg-[var(--accent-blue)] text-white shadow-2xs ring-2 ring-[var(--accent-blue)]/30'
+                            ? 'text-white'
                             : isPast
                               ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] hover:brightness-95'
                               : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]'
                         }`}
                       >
-                        {idx + 1}
+                        {isCurrent && (
+                          <motion.span
+                            layoutId="stepper-active-pill"
+                            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                            className="absolute inset-0 rounded-full bg-[var(--accent-blue)] shadow-2xs ring-2 ring-[var(--accent-blue)]/30"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="relative z-10">{idx + 1}</span>
                       </button>
                       {idx < totalSteps - 1 && (
                         <span
@@ -234,6 +252,12 @@ export function ExecutionVisualizer({
             data-testid="step-explanation-banner"
             className="bg-[var(--accent-blue-soft)]/35 px-4 py-3"
           >
+            <motion.div
+              key={`step-${step.stepIndex}-${step.line}`}
+              initial={{ opacity: 0.35, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded-md bg-[var(--accent-blue)] px-2 py-0.5 font-mono text-xs font-semibold text-white">
@@ -301,6 +325,7 @@ export function ExecutionVisualizer({
                 <span>{lessonNote}</span>
               </div>
             )}
+            </motion.div>
           </div>
 
           {/* 2. Side-by-side Variables & Console Output (clean divider, no nested boxes) */}
@@ -361,7 +386,14 @@ export function ExecutionVisualizer({
               {step.output.length > 0 ? (
                 <pre className="max-h-40 flex-1 overflow-y-auto rounded-lg bg-[var(--bg-subtle)]/90 px-3 py-2 font-mono text-xs leading-relaxed text-[var(--text-ink)]">
                   {step.output.map((line, idx) => (
-                    <div key={`${idx}-${line}`}>{line || '\u00A0'}</div>
+                    <motion.div
+                      key={`${idx}-${line}`}
+                      initial={{ opacity: 0, x: -4 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      {line || '\u00A0'}
+                    </motion.div>
                   ))}
                 </pre>
               ) : (
@@ -414,5 +446,6 @@ export function ExecutionVisualizer({
         </>
       )}
     </section>
+    </MotionConfig>
   );
 }

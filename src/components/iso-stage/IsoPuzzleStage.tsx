@@ -695,7 +695,7 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
         data-facing={world.robot.facing}
         {...interactiveProps(robotTip, {
           transform: `translate(${sx}px, ${sy}px)`,
-          transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1)',
         })}
       >
         {/* Ground shadow */}
@@ -720,6 +720,11 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
           />
         </g>
 
+        {/* Robot body + dome with gentle Cozy Spring hop on movement */}
+        <g
+          key={`hop-${world.robot.x}-${world.robot.y}-${world.robot.facing}`}
+          style={{ animation: 'isoRobotHop 320ms cubic-bezier(0.34, 1.56, 0.64, 1)' }}
+        >
         {/* Body */}
         <polygon
           points={body.top}
@@ -804,6 +809,7 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
             </text>
           </g>
         )}
+        </g>
       </g>
     );
   };
@@ -860,6 +866,11 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
             @keyframes isoFloat {
               0%, 100% { transform: translateY(0px); }
               50% { transform: translateY(-4px); }
+            }
+            @keyframes isoRobotHop {
+              0% { transform: translateY(0px); }
+              45% { transform: translateY(-7px); }
+              100% { transform: translateY(0px); }
             }
             @media (prefers-reduced-motion: reduce) {
               [data-testid="iso-puzzle-stage"] * { animation: none !important; transition: none !important; }

@@ -291,7 +291,11 @@ export function LearnWorkspace({ lesson }: LearnWorkspaceProps) {
             activeTab === 'stage' ? 'flex' : 'hidden'
           } min-w-0 flex-col gap-4 lg:flex`}
         >
-          <IsoLabStage sceneType={lesson.sceneType} step={currentStep} />
+          <IsoLabStage
+            sceneType={lesson.sceneType}
+            step={currentStep}
+            allSteps={execution?.steps}
+          />
 
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-sm">
             <div className="space-y-0.5">

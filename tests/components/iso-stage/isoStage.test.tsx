@@ -305,6 +305,37 @@ describe('IsoLabStage', () => {
     expect(consoleStation).toHaveAttribute('data-active', 'true');
     expect(consoleStation).toHaveTextContent('80');
     expect(screen.getByTestId('lab-print-beam')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-print-orb')).toBeInTheDocument();
+  });
+
+  it('keeps viewBox rock-steady across steps when allSteps is provided (Pre-allocated Stable Camera)', () => {
+    const step1 = makeStep({
+      stepIndex: 0,
+      line: 1,
+      variables: { global: { ten_robot: 'Tí Hon' } },
+      changedVars: ['ten_robot'],
+      output: [],
+    });
+    const step5 = makeStep({
+      stepIndex: 4,
+      line: 5,
+      event: 'print',
+      variables: { global: { ten_robot: 'Tí Hon', nang_luong: 80 } },
+      changedVars: [],
+      output: ['Tí Hon', '80'],
+    });
+    const allSteps = [step1, step5];
+
+    const { container, rerender } = render(
+      <IsoLabStage sceneType="variables" step={step1} allSteps={allSteps} />
+    );
+    const vb1 = container.querySelector('svg')?.getAttribute('viewBox');
+
+    rerender(<IsoLabStage sceneType="variables" step={step5} allSteps={allSteps} />);
+    const vb5 = container.querySelector('svg')?.getAttribute('viewBox');
+
+    expect(vb1).toBeTruthy();
+    expect(vb5).toBe(vb1);
   });
 });
 

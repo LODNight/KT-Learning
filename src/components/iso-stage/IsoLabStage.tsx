@@ -185,13 +185,15 @@ function ShadedCube({
 export interface IsoLabStageProps {
   sceneType: LabSceneType;
   step: TraceStep | null;
+  allSteps?: TraceStep[];
 }
 
-export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
+export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
   const reactId = useId().replace(/:/g, '');
   const glowId = `lab-glow-${reactId}`;
   const softGlowId = `lab-soft-${reactId}`;
   const gridId = `lab-grid-${reactId}`;
+  const beamPathId = `lab-beam-path-${reactId}`;
 
   const [hoveredTipId, setHoveredTipId] = useState<string | null>(null);
   const [pinnedTipId, setPinnedTipId] = useState<string | null>(null);
@@ -206,6 +208,32 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
   const tipRegistry = new Map<string, IsoTooltipInfo>();
   const sceneMeta = SCENE_META[sceneType];
   const { all: vars, changedSet } = useMemo(() => mergeVariables(step), [step]);
+
+  // Pre-allocated Stable Camera: lock variable slot order & console footprint across the whole run
+  const { stableVarNames, everHasOutput } = useMemo(() => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let anyOutput = false;
+    const sourceSteps = allSteps && allSteps.length > 0 ? allSteps : step ? [step] : [];
+    for (const s of sourceSteps) {
+      if (s.output.length > 0) anyOutput = true;
+      for (const name of Object.keys(s.variables.global)) {
+        if (!seen.has(name)) {
+          seen.add(name);
+          names.push(name);
+        }
+      }
+      if (s.variables.local) {
+        for (const name of Object.keys(s.variables.local)) {
+          if (!seen.has(name)) {
+            seen.add(name);
+            names.push(name);
+          }
+        }
+      }
+    }
+    return { stableVarNames: names.slice(0, 8), everHasOutput: anyOutput };
+  }, [allSteps, step]);
 
   const listVars = useMemo(
     () =>
@@ -347,59 +375,62 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
     const visible = vars.slice(0, 8);
     const overflow = vars.length - visible.length;
 
-    let positioned: Array<{
-      item: (typeof visible)[number];
-      cx: number;
-      cy: number;
-      orderIndex: number;
-    }>;
+    // Build permanent slot coordinates from stableVarNames so camera never jumps between steps
+    const slotNames =
+      stableVarNames.length >= visible.length
+        ? stableVarNames
+        : visible.map((v) => v.name);
+    const totalSlots = Math.max(1, slotNames.length);
+    const slotCoords = new Map<string, { cx: number; cy: number; x: number; y: number }>();
 
     if (layoutMode === 'row') {
       const stepX = 148;
-      positioned = visible.map((item, idx) => ({
-        item,
-        cx: idx * stepX,
-        cy: 0,
-        orderIndex: idx,
-      }));
+      slotNames.forEach((name, idx) => {
+        slotCoords.set(name, { cx: idx * stepX, cy: 0, x: idx, y: 0 });
+      });
     } else {
       const cols =
-        visible.length <= 2 ? visible.length : visible.length <= 4 ? 2 : visible.length <= 6 ? 3 : 4;
+        totalSlots <= 2 ? totalSlots : totalSlots <= 4 ? 2 : totalSlots <= 6 ? 3 : 4;
       const spacing = 3.25;
-      const gridNodes = visible.map((item, idx) => ({
-        item,
-        x: (idx % cols) * spacing,
-        y: Math.floor(idx / cols) * spacing,
-        z: changedSet.has(item.name) ? 0.35 : 0,
-        orderIndex: idx,
-      }));
-      const ordered = sortPainterOrder(gridNodes);
-      positioned = ordered.map((node) => {
-        const basePos = projectIso(node.x, node.y, 0);
-        return {
-          item: node.item,
-          cx: basePos.sx,
-          cy: basePos.sy,
-          orderIndex: node.orderIndex,
-        };
+      slotNames.forEach((name, idx) => {
+        const gx = (idx % cols) * spacing;
+        const gy = Math.floor(idx / cols) * spacing;
+        const pos = projectIso(gx, gy, 0);
+        slotCoords.set(name, { cx: pos.sx, cy: pos.sy, x: gx, y: gy });
       });
     }
+
+    const allSlotValues = Array.from(slotCoords.values());
+    const rawMinCx = Math.min(...allSlotValues.map((p) => p.cx));
+    const rawMaxCx = Math.max(...allSlotValues.map((p) => p.cx));
+    const rawMinCy = Math.min(...allSlotValues.map((p) => p.cy));
+    const rawMaxCy = Math.max(...allSlotValues.map((p) => p.cy));
+
+    const positioned = sortPainterOrder(
+      visible.map((item, idx) => {
+        const slot = slotCoords.get(item.name) ?? { cx: idx * 148, cy: 0, x: idx, y: 0 };
+        return {
+          item,
+          cx: slot.cx,
+          cy: slot.cy,
+          x: slot.x,
+          y: slot.y,
+          z: changedSet.has(item.name) ? 0.35 : 0,
+        };
+      })
+    );
 
     const hasConsoleOutput = Boolean(step && step.output.length > 0);
     const isPrintEvent = step?.event === 'print';
     const lastOutputLine = hasConsoleOutput ? step!.output[step!.output.length - 1] : '';
 
-    const rawMinCx = Math.min(...positioned.map((p) => p.cx));
-    const rawMaxCx = Math.max(...positioned.map((p) => p.cx));
-    const rawMinCy = Math.min(...positioned.map((p) => p.cy));
-    const rawMaxCy = Math.max(...positioned.map((p) => p.cy));
-
-    const consolePos = hasConsoleOutput
-      ? {
-          cx: rawMaxCx + 156,
-          cy: Math.round((rawMinCy + rawMaxCy) / 2),
-        }
-      : null;
+    const consolePos =
+      hasConsoleOutput || everHasOutput
+        ? {
+            cx: rawMaxCx + 156,
+            cy: Math.round((rawMinCy + rawMaxCy) / 2),
+          }
+        : null;
 
     // Match the source variable cube being printed on print() steps
     const printSourceNode =
@@ -439,16 +470,26 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
       height: Math.round(viewH),
     };
 
-    const consoleTip: IsoTooltipInfo | null = consolePos
-      ? {
-          id: 'lab-console-station',
-          title: 'Trạm Console (print)',
-          badge: 'output',
-          badgeTone: 'emerald',
-          valueText: lastOutputLine || '(trống)',
-          detail: `Đang hiển thị ${step!.output.length} dòng kết quả in ra màn hình.`,
-        }
-      : null;
+    const consoleTip: IsoTooltipInfo | null =
+      hasConsoleOutput && consolePos
+        ? {
+            id: 'lab-console-station',
+            title: 'Trạm Console (print)',
+            badge: 'output',
+            badgeTone: 'emerald',
+            valueText: lastOutputLine || '(trống)',
+            detail: `Đang hiển thị ${step!.output.length} dòng kết quả in ra màn hình.`,
+          }
+        : null;
+
+    const beamD =
+      isPrintEvent && printSourceNode && consolePos
+        ? `M ${printSourceNode.cx + 24} ${printSourceNode.cy - 22} Q ${
+            (printSourceNode.cx + consolePos.cx) / 2
+          } ${Math.min(printSourceNode.cy, consolePos.cy) - 58} ${
+            consolePos.cx - 38
+          } ${consolePos.cy - 22}`
+        : '';
 
     return {
       viewBox,
@@ -476,7 +517,7 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
             const formatted = formatPyValue(node.value);
             const displayVal = truncateText(formatted, 11);
             const displayName = truncateText(node.name, 13);
-            const pedestal = isoCubeFaces(cx, cy, 80, 40, 12);
+            const pedestal = isoCubeFaces(0, 0, 80, 40, 12);
 
             const tip: IsoTooltipInfo = {
               id: `var-${node.name}`,
@@ -497,142 +538,25 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
                 data-testid={`lab-var-${node.name}`}
                 data-changed={String(isChanged)}
                 {...interactiveProps(tip)}
+                style={{
+                  cursor: 'pointer',
+                  transform: `translate(${cx}px, ${cy}px)`,
+                  transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
               >
-                {/* Soft base shadow */}
-                <ellipse
-                  cx={cx}
-                  cy={cy + 20}
-                  rx={48}
-                  ry={14}
-                  fill="rgba(15,23,42,0.09)"
-                />
-                {/* Pedestal tile */}
-                <polygon
-                  points={pedestal.top}
-                  fill="var(--iso-top)"
-                  stroke={
-                    isPrintSource
-                      ? 'var(--accent-emerald)'
-                      : isChanged
-                        ? style.fill
-                        : 'var(--border-subtle)'
-                  }
-                  strokeWidth={isChanged || isPrintSource ? 1.6 : 1}
-                />
-                <polygon
-                  points={pedestal.left}
-                  fill="var(--iso-left)"
-                  stroke="var(--border-subtle)"
-                />
-                <polygon
-                  points={pedestal.right}
-                  fill="var(--iso-right)"
-                  stroke="var(--border-subtle)"
-                />
-
-                {/* Socket ring */}
-                <polygon
-                  points={isoDiamondPoints(cx, cy, 60, 30)}
-                  fill={
-                    isChanged || isPrintSource
-                      ? 'var(--accent-emerald-soft)'
-                      : 'var(--bg-subtle)'
-                  }
-                  stroke={
-                    isChanged || isPrintSource
-                      ? 'var(--accent-emerald)'
-                      : 'var(--border-strong)'
-                  }
-                  strokeOpacity={isChanged || isPrintSource ? 0.9 : 0.55}
-                />
-
-                {/* Active glow halo */}
-                {(isChanged || isPrintSource) && (
+                <g style={{ animation: 'isoCubeSpawn 380ms cubic-bezier(0.34, 1.56, 0.64, 1)' }}>
+                  {/* Soft base shadow */}
                   <ellipse
-                    cx={cx}
-                    cy={cy - 2}
-                    rx={34}
-                    ry={16}
-                    fill="none"
-                    stroke={isPrintSource ? 'var(--accent-emerald)' : style.fill}
-                    strokeWidth={2}
-                    opacity={0.8}
-                    filter={`url(#${softGlowId})`}
+                    cx={0}
+                    cy={20}
+                    rx={48}
+                    ry={14}
+                    fill="rgba(15,23,42,0.09)"
                   />
-                )}
-
-                {/* Energy cube */}
-                <g
-                  style={{
-                    transform: `translateY(${-lift}px)`,
-                    transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                  }}
-                >
-                  <ShadedCube
-                    cx={cx}
-                    cy={cy - 26}
-                    w={50}
-                    h={25}
-                    depth={28}
-                    fill={style.fill}
-                    stroke="rgba(255,255,255,0.45)"
-                    strokeWidth={1}
-                    glowFilter={isChanged || isPrintSource ? `url(#${glowId})` : undefined}
-                  />
-
-                  {/* Value badge floating sharply over cube top */}
-                  <g transform={`translate(${cx}, ${cy - 30})`}>
-                    <rect
-                      x={-Math.max(24, displayVal.length * 4.4 + 10)}
-                      y={-11}
-                      width={Math.max(48, displayVal.length * 8.8 + 20)}
-                      height={20}
-                      rx={10}
-                      fill="var(--bg-elevated)"
-                      fillOpacity={0.96}
-                      stroke={
-                        isPrintSource
-                          ? 'var(--accent-emerald)'
-                          : isChanged
-                            ? style.fill
-                            : 'var(--border-subtle)'
-                      }
-                      strokeWidth={isChanged || isPrintSource ? 1.5 : 1}
-                    />
-                    <text
-                      x={0}
-                      y={3}
-                      textAnchor="middle"
-                      fill="var(--text-ink)"
-                      fontSize="11.5"
-                      fontWeight="700"
-                      className="font-mono"
-                    >
-                      {displayVal}
-                    </text>
-                  </g>
-
-                  {(isChanged || isPrintSource) && (
-                    <circle
-                      cx={cx + 24}
-                      cy={cy - 40}
-                      r={4.5}
-                      fill="var(--accent-emerald)"
-                      stroke="var(--bg-elevated)"
-                      strokeWidth={1.5}
-                    />
-                  )}
-                </g>
-
-                {/* Variable name plaque clearly below pedestal */}
-                <g transform={`translate(${cx}, ${cy + 36})`}>
-                  <rect
-                    x={-Math.max(32, displayName.length * 4 + 14)}
-                    y={-10}
-                    width={Math.max(64, displayName.length * 8 + 28)}
-                    height={20}
-                    rx={7}
-                    fill="var(--bg-elevated)"
+                  {/* Pedestal tile */}
+                  <polygon
+                    points={pedestal.top}
+                    fill="var(--iso-top)"
                     stroke={
                       isPrintSource
                         ? 'var(--accent-emerald)'
@@ -640,138 +564,286 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
                           ? style.fill
                           : 'var(--border-subtle)'
                     }
-                    strokeWidth={isChanged || isPrintSource ? 1.4 : 1}
+                    strokeWidth={isChanged || isPrintSource ? 1.6 : 1}
                   />
-                  <circle cx={-Math.max(24, displayName.length * 4 + 6)} cy={0} r={3} fill={style.fill} />
-                  <text
-                    x={4}
-                    y={3.5}
-                    textAnchor="middle"
-                    fill="var(--text-ink)"
-                    fontSize="10.5"
-                    fontWeight="600"
-                    className="font-mono"
+                  <polygon
+                    points={pedestal.left}
+                    fill="var(--iso-left)"
+                    stroke="var(--border-subtle)"
+                  />
+                  <polygon
+                    points={pedestal.right}
+                    fill="var(--iso-right)"
+                    stroke="var(--border-subtle)"
+                  />
+
+                  {/* Socket ring */}
+                  <polygon
+                    points={isoDiamondPoints(0, 0, 60, 30)}
+                    fill={
+                      isChanged || isPrintSource
+                        ? 'var(--accent-emerald-soft)'
+                        : 'var(--bg-subtle)'
+                    }
+                    stroke={
+                      isChanged || isPrintSource
+                        ? 'var(--accent-emerald)'
+                        : 'var(--border-strong)'
+                    }
+                    strokeOpacity={isChanged || isPrintSource ? 0.9 : 0.55}
+                  />
+
+                  {/* Active glow halo */}
+                  {(isChanged || isPrintSource) && (
+                    <ellipse
+                      cx={0}
+                      cy={-2}
+                      rx={34}
+                      ry={16}
+                      fill="none"
+                      stroke={isPrintSource ? 'var(--accent-emerald)' : style.fill}
+                      strokeWidth={2}
+                      opacity={0.8}
+                      filter={`url(#${softGlowId})`}
+                    />
+                  )}
+
+                  {/* Energy cube */}
+                  <g
+                    style={{
+                      transform: `translateY(${-lift}px)`,
+                      transition: 'transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                    }}
                   >
-                    {displayName}
-                  </text>
+                    <ShadedCube
+                      cx={0}
+                      cy={-26}
+                      w={50}
+                      h={25}
+                      depth={28}
+                      fill={style.fill}
+                      stroke="rgba(255,255,255,0.45)"
+                      strokeWidth={1}
+                      glowFilter={isChanged || isPrintSource ? `url(#${glowId})` : undefined}
+                    />
+
+                    {/* Value badge floating sharply over cube top (pops softly when value changes) */}
+                    <g transform="translate(0, -30)">
+                      <g
+                        key={`${node.name}-${formatted}`}
+                        style={
+                          isChanged
+                            ? { animation: 'isoValuePop 320ms cubic-bezier(0.34, 1.56, 0.64, 1)' }
+                            : undefined
+                        }
+                      >
+                        <rect
+                          x={-Math.max(24, displayVal.length * 4.4 + 10)}
+                          y={-11}
+                          width={Math.max(48, displayVal.length * 8.8 + 20)}
+                          height={20}
+                          rx={10}
+                          fill="var(--bg-elevated)"
+                          fillOpacity={0.96}
+                          stroke={
+                            isPrintSource
+                              ? 'var(--accent-emerald)'
+                              : isChanged
+                                ? style.fill
+                                : 'var(--border-subtle)'
+                          }
+                          strokeWidth={isChanged || isPrintSource ? 1.5 : 1}
+                        />
+                        <text
+                          x={0}
+                          y={3}
+                          textAnchor="middle"
+                          fill="var(--text-ink)"
+                          fontSize="11.5"
+                          fontWeight="700"
+                          className="font-mono"
+                        >
+                          {displayVal}
+                        </text>
+                      </g>
+                    </g>
+
+                    {(isChanged || isPrintSource) && (
+                      <circle
+                        cx={24}
+                        cy={-40}
+                        r={4.5}
+                        fill="var(--accent-emerald)"
+                        stroke="var(--bg-elevated)"
+                        strokeWidth={1.5}
+                      />
+                    )}
+                  </g>
+
+                  {/* Variable name plaque clearly below pedestal */}
+                  <g transform="translate(0, 36)">
+                    <rect
+                      x={-Math.max(32, displayName.length * 4 + 14)}
+                      y={-10}
+                      width={Math.max(64, displayName.length * 8 + 28)}
+                      height={20}
+                      rx={7}
+                      fill="var(--bg-elevated)"
+                      stroke={
+                        isPrintSource
+                          ? 'var(--accent-emerald)'
+                          : isChanged
+                            ? style.fill
+                            : 'var(--border-subtle)'
+                      }
+                      strokeWidth={isChanged || isPrintSource ? 1.4 : 1}
+                    />
+                    <circle cx={-Math.max(24, displayName.length * 4 + 6)} cy={0} r={3} fill={style.fill} />
+                    <text
+                      x={4}
+                      y={3.5}
+                      textAnchor="middle"
+                      fill="var(--text-ink)"
+                      fontSize="10.5"
+                      fontWeight="600"
+                      className="font-mono"
+                    >
+                      {displayName}
+                    </text>
+                  </g>
                 </g>
               </g>
             );
           })}
 
-          {/* Energy beam from printed variable cube -> 2.5D Console Monitor Station */}
-          {isPrintEvent && printSourceNode && consolePos && (
+          {/* Energy beam + flying orb from printed variable cube -> 2.5D Console Monitor Station */}
+          {isPrintEvent && printSourceNode && consolePos && beamD && (
             <g data-testid="lab-print-beam" pointerEvents="none">
               <path
-                d={`M ${printSourceNode.cx + 24} ${printSourceNode.cy - 22} Q ${
-                  (printSourceNode.cx + consolePos.cx) / 2
-                } ${Math.min(printSourceNode.cy, consolePos.cy) - 58} ${
-                  consolePos.cx - 38
-                } ${consolePos.cy - 22}`}
+                id={beamPathId}
+                d={beamD}
                 fill="none"
                 stroke="var(--accent-emerald)"
                 strokeWidth={2.5}
                 strokeDasharray="6 5"
                 strokeLinecap="round"
-                style={{ animation: 'isoBeamFlow 0.9s linear infinite' }}
+                style={{ animation: 'isoBeamFlow 0.85s linear infinite' }}
                 filter={`url(#${softGlowId})`}
               />
               <circle
+                data-testid="lab-print-orb"
+                r={5}
+                fill="var(--accent-emerald)"
+                stroke="var(--bg-elevated)"
+                strokeWidth={1.5}
+                filter={`url(#${glowId})`}
+              >
+                <animateMotion dur="0.75s" repeatCount="indefinite" path={beamD} />
+              </circle>
+              <circle
                 cx={consolePos.cx - 38}
                 cy={consolePos.cy - 22}
-                r={4}
+                r={3.5}
                 fill="var(--accent-emerald)"
               />
             </g>
           )}
 
           {/* 2.5D Mini Console Monitor Station */}
-          {consolePos && consoleTip && (
+          {hasConsoleOutput && consolePos && consoleTip && (
             <g
               data-testid="lab-console-station"
               data-active={String(isPrintEvent)}
               {...interactiveProps(consoleTip)}
+              style={{
+                cursor: 'pointer',
+                transform: `translate(${consolePos.cx}px, ${consolePos.cy}px)`,
+                transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
             >
-              <ellipse
-                cx={consolePos.cx}
-                cy={consolePos.cy + 20}
-                rx={46}
-                ry={13}
-                fill="rgba(15,23,42,0.09)"
-              />
-              {(() => {
-                const pad = isoCubeFaces(consolePos.cx, consolePos.cy, 76, 38, 12);
-                const screenVal = truncateText(lastOutputLine || '...', 12);
-                return (
-                  <>
-                    <polygon
-                      points={pad.top}
-                      fill="var(--iso-top)"
-                      stroke={isPrintEvent ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
-                      strokeWidth={isPrintEvent ? 1.6 : 1}
-                    />
-                    <polygon points={pad.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
-                    <polygon points={pad.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
-
-                    {/* Console monitor chassis */}
-                    <rect
-                      x={consolePos.cx - 36}
-                      y={consolePos.cy - 44}
-                      width={72}
-                      height={42}
-                      rx={8}
-                      fill="var(--bg-elevated)"
-                      stroke={isPrintEvent ? 'var(--accent-emerald)' : 'var(--border-strong)'}
-                      strokeWidth={isPrintEvent ? 2 : 1.3}
-                      filter={isPrintEvent ? `url(#${softGlowId})` : undefined}
-                    />
-                    <rect
-                      x={consolePos.cx - 30}
-                      y={consolePos.cy - 38}
-                      width={60}
-                      height={30}
-                      rx={5}
-                      fill="#1E2430"
-                    />
-                    <text
-                      x={consolePos.cx - 24}
-                      y={consolePos.cy - 20}
-                      fill="#34D399"
-                      fontSize="10"
-                      fontWeight="700"
-                      className="font-mono"
-                    >
-                      &gt; {screenVal}
-                    </text>
-
-                    {/* Station plaque */}
-                    <g transform={`translate(${consolePos.cx}, ${consolePos.cy + 36})`}>
-                      <rect
-                        x={-38}
-                        y={-10}
-                        width={76}
-                        height={20}
-                        rx={7}
-                        fill="var(--bg-elevated)"
+              <g style={{ animation: 'isoCubeSpawn 360ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+                <ellipse
+                  cx={0}
+                  cy={20}
+                  rx={46}
+                  ry={13}
+                  fill="rgba(15,23,42,0.09)"
+                />
+                {(() => {
+                  const pad = isoCubeFaces(0, 0, 76, 38, 12);
+                  const screenVal = truncateText(lastOutputLine || '...', 12);
+                  return (
+                    <>
+                      <polygon
+                        points={pad.top}
+                        fill="var(--iso-top)"
                         stroke={isPrintEvent ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
-                        strokeWidth={isPrintEvent ? 1.4 : 1}
+                        strokeWidth={isPrintEvent ? 1.6 : 1}
                       />
-                      <circle cx={-28} cy={0} r={3} fill="var(--accent-emerald)" />
+                      <polygon points={pad.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
+                      <polygon points={pad.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
+
+                      {/* Console monitor chassis */}
+                      <rect
+                        x={-36}
+                        y={-44}
+                        width={72}
+                        height={42}
+                        rx={8}
+                        fill="var(--bg-elevated)"
+                        stroke={isPrintEvent ? 'var(--accent-emerald)' : 'var(--border-strong)'}
+                        strokeWidth={isPrintEvent ? 2 : 1.3}
+                        filter={isPrintEvent ? `url(#${softGlowId})` : undefined}
+                      />
+                      <rect
+                        x={-30}
+                        y={-38}
+                        width={60}
+                        height={30}
+                        rx={5}
+                        fill="#1E2430"
+                      />
                       <text
-                        x={4}
-                        y={3.5}
-                        textAnchor="middle"
-                        fill="var(--text-ink)"
-                        fontSize="10.5"
-                        fontWeight="600"
+                        key={`screen-${step!.output.length}-${lastOutputLine}`}
+                        x={-24}
+                        y={-20}
+                        fill="#34D399"
+                        fontSize="10"
+                        fontWeight="700"
                         className="font-mono"
                       >
-                        Console
+                        &gt; {screenVal}
                       </text>
-                    </g>
-                  </>
-                );
-              })()}
+
+                      {/* Station plaque */}
+                      <g transform="translate(0, 36)">
+                        <rect
+                          x={-38}
+                          y={-10}
+                          width={76}
+                          height={20}
+                          rx={7}
+                          fill="var(--bg-elevated)"
+                          stroke={isPrintEvent ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
+                          strokeWidth={isPrintEvent ? 1.4 : 1}
+                        />
+                        <circle cx={-28} cy={0} r={3} fill="var(--accent-emerald)" />
+                        <text
+                          x={4}
+                          y={3.5}
+                          textAnchor="middle"
+                          fill="var(--text-ink)"
+                          fontSize="10.5"
+                          fontWeight="600"
+                          className="font-mono"
+                        >
+                          Console
+                        </text>
+                      </g>
+                    </>
+                  );
+                })()}
+              </g>
             </g>
           )}
 
@@ -1912,6 +1984,15 @@ export function IsoLabStage({ sceneType, step }: IsoLabStageProps) {
             @keyframes isoBeamFlow {
               from { stroke-dashoffset: 22; }
               to { stroke-dashoffset: 0; }
+            }
+            @keyframes isoCubeSpawn {
+              0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+              100% { opacity: 1; transform: translateY(0px) scale(1); }
+            }
+            @keyframes isoValuePop {
+              0% { transform: scale(0.84); }
+              65% { transform: scale(1.08); }
+              100% { transform: scale(1); }
             }
             @media (prefers-reduced-motion: reduce) {
               [data-testid="iso-lab-stage"] * { animation: none !important; transition: none !important; }

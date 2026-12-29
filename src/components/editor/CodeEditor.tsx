@@ -145,6 +145,7 @@ function buildThemeExtension(theme: 'light' | 'dark'): Extension {
       '.cm-line': {
         padding: '0 14px 0 10px',
         borderLeft: '3px solid transparent',
+        transition: 'background-color 220ms ease, border-left-color 220ms ease',
       },
       '.cm-gutters': {
         backgroundColor: isDark ? '#151A24' : '#FAF7F2',
