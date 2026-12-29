@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -17,23 +17,25 @@ import {
 } from '@/components/editor/PlaybackBar';
 import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
 import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
-import {
-  LESSONS,
-  LEVELS,
-  getChapter,
-  getLessonsByChapter,
-} from '@/content';
 import { runPython } from '@/engine/python';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
-import type { LessonSpec } from '@/types/content';
+import type { ChapterMeta, LessonSpec } from '@/types/content';
 import type { ExecutionResult } from '@/types/trace';
 
 export interface LearnWorkspaceProps {
   lesson: LessonSpec;
+  chapter?: ChapterMeta;
+  nextLessonHref?: { href: string; label: string } | null;
+  nextLevelHref?: string | null;
 }
 
-export function LearnWorkspace({ lesson }: LearnWorkspaceProps) {
+export function LearnWorkspace({
+  lesson,
+  chapter,
+  nextLessonHref = null,
+  nextLevelHref = null,
+}: LearnWorkspaceProps) {
   const theme = useThemeStore((state) => state.theme);
   const isCompleted = useProgressStore(
     (state) => Boolean(state.progress[lesson.id]?.completed)
@@ -48,29 +50,6 @@ export function LearnWorkspace({ lesson }: LearnWorkspaceProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
-
-  const chapter = useMemo(() => getChapter(lesson.chapterId), [lesson.chapterId]);
-
-  const nextLessonHref = useMemo(() => {
-    const chapterLessons = getLessonsByChapter(lesson.chapterId);
-    const localIdx = chapterLessons.findIndex((item) => item.id === lesson.id);
-    if (localIdx >= 0 && localIdx + 1 < chapterLessons.length) {
-      const next = chapterLessons[localIdx + 1];
-      return { href: `/learn/${next.chapterId}/${next.id}`, label: 'Bài tiếp theo' };
-    }
-    const globalIdx = LESSONS.findIndex((item) => item.id === lesson.id);
-    if (globalIdx >= 0 && globalIdx + 1 < LESSONS.length) {
-      const next = LESSONS[globalIdx + 1];
-      return { href: `/learn/${next.chapterId}/${next.id}`, label: 'Sang chương tiếp' };
-    }
-    return null;
-  }, [lesson.chapterId, lesson.id]);
-
-  const nextLevelHref = useMemo(() => {
-    if (!lesson.nextLevelId) return null;
-    const target = LEVELS.find((lvl) => lvl.id === lesson.nextLevelId);
-    return target ? `/play/${target.chapterId}/${target.id}` : null;
-  }, [lesson.nextLevelId]);
 
   const totalSteps = execution?.steps.length ?? 0;
   const clampedStepIndex =

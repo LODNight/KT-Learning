@@ -42,6 +42,8 @@ function clampStars(stars: number): 0 | 1 | 2 | 3 {
   return 3;
 }
 
+const pendingSyncIds = new Set<string>();
+
 async function syncProgressIfSignedIn(
   user: UserProfile | null,
   progress: UserProgressMap,
@@ -52,16 +54,30 @@ async function syncProgressIfSignedIn(
     return;
   }
 
+  if (changedItemIds) {
+    for (const id of changedItemIds) {
+      pendingSyncIds.add(id);
+    }
+  }
+  const idsToSync = changedItemIds ? Array.from(pendingSyncIds) : undefined;
+
   setSyncing(true);
   try {
     await syncProgressToCloud(
       user.uid,
       { displayName: user.displayName, photoURL: user.photoURL ?? null },
       progress,
-      changedItemIds
+      idsToSync
     );
+    if (idsToSync) {
+      for (const id of idsToSync) {
+        pendingSyncIds.delete(id);
+      }
+    } else {
+      pendingSyncIds.clear();
+    }
   } catch {
-    // Local progress is already persisted; ignore transient network failures
+    // Keep failed IDs in pendingSyncIds so the next online sync retries them automatically
   } finally {
     setSyncing(false);
   }
@@ -171,6 +187,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
     const prevUser = get().user;
     if (prevUser && prevUser.uid !== user.uid) {
       clearUserLocalProgress(prevUser.uid);
+      pendingSyncIds.clear();
     }
 
     if (activeSync && activeSync.uid === user.uid) {
@@ -206,6 +223,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
           { displayName: user.displayName, photoURL: user.photoURL ?? null },
           merged
         );
+        pendingSyncIds.clear();
       } catch {
         if (seq !== syncSeq || get().user?.uid !== user.uid) {
           return;
@@ -230,6 +248,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
 
   clearUser: () => {
     const prevUser = get().user;
+    pendingSyncIds.clear();
     if (!prevUser) {
       set({ isAuthLoading: false, isSyncing: false });
       return;

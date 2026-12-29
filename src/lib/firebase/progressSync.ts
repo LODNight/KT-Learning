@@ -308,21 +308,27 @@ export async function syncProgressToCloud(
   const displayName = sanitizeDisplayName(profile.displayName);
   const photoURL = sanitizePhotoURL(profile.photoURL);
 
-  const userRef = doc(db, 'users', uid);
-  const userSnap = await getDoc(userRef);
+  const writes: Promise<unknown>[] = [];
 
-  const userWrite = userSnap.exists()
-    ? updateDoc(userRef, {
-        displayName,
-        photoURL,
-        updatedAt: now,
-      })
-    : setDoc(userRef, {
-        displayName,
-        photoURL,
-        createdAt: now,
-        updatedAt: now,
-      });
+  // Only sync user profile doc on full sync (login/import); single-item updates skip redundant read+write
+  if (!changedItemIds) {
+    const userRef = doc(db, 'users', uid);
+    const userSnap = await getDoc(userRef);
+    writes.push(
+      userSnap.exists()
+        ? updateDoc(userRef, {
+            displayName,
+            photoURL,
+            updatedAt: now,
+          })
+        : setDoc(userRef, {
+            displayName,
+            photoURL,
+            createdAt: now,
+            updatedAt: now,
+          })
+    );
+  }
 
   const itemsToWrite = changedItemIds
     ? changedItemIds
@@ -355,7 +361,7 @@ export async function syncProgressToCloud(
     updatedAt: now,
   });
 
-  await Promise.all([userWrite, leaderboardWrite, ...progressWrites]);
+  await Promise.all([...writes, leaderboardWrite, ...progressWrites]);
 }
 
 export async function fetchLeaderboard(limitCount = 50): Promise<LeaderboardEntry[]> {

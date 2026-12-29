@@ -17,16 +17,11 @@ import { IsoPuzzleStage } from '@/components/iso-stage/IsoPuzzleStage';
 import { HintDrawer } from '@/components/play/HintDrawer';
 import { VictoryModal } from '@/components/play/VictoryModal';
 import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
-import {
-  LEVELS,
-  getChapter,
-  getLevelsByChapter,
-} from '@/content';
 import { evaluateLevel, type EvaluationResult } from '@/engine/evaluator';
 import { runPython } from '@/engine/python';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
-import type { EditorMode, LevelSpec } from '@/types/content';
+import type { ChapterMeta, EditorMode, LevelSpec } from '@/types/content';
 import type { ExecutionResult } from '@/types/trace';
 
 const MODE_BADGE: Record<EditorMode, { label: string; toneClass: string }> = {
@@ -72,9 +67,15 @@ const CHAPTER_COMMANDS: Record<string, string[]> = {
 
 export interface PlayWorkspaceProps {
   level: LevelSpec;
+  chapter?: ChapterMeta;
+  nextLevelHref?: string | null;
 }
 
-export function PlayWorkspace({ level }: PlayWorkspaceProps) {
+export function PlayWorkspace({
+  level,
+  chapter,
+  nextLevelHref = null,
+}: PlayWorkspaceProps) {
   const theme = useThemeStore((state) => state.theme);
   const bestStars = useProgressStore(
     (state) => state.progress[level.id]?.stars ?? 0
@@ -104,24 +105,8 @@ export function PlayWorkspace({ level }: PlayWorkspaceProps) {
   const executedCodeRef = useRef(level.starterCode);
   const recordedRunIdRef = useRef(0);
 
-  const chapter = useMemo(() => getChapter(level.chapterId), [level.chapterId]);
   const modeBadge = MODE_BADGE[level.editorMode];
   const usedHints = revealedHints > 0;
-
-  const nextLevelHref = useMemo(() => {
-    const chapterLevels = getLevelsByChapter(level.chapterId);
-    const localIdx = chapterLevels.findIndex((item) => item.id === level.id);
-    if (localIdx >= 0 && localIdx + 1 < chapterLevels.length) {
-      const next = chapterLevels[localIdx + 1];
-      return `/play/${next.chapterId}/${next.id}`;
-    }
-    const globalIdx = LEVELS.findIndex((item) => item.id === level.id);
-    if (globalIdx >= 0 && globalIdx + 1 < LEVELS.length) {
-      const next = LEVELS[globalIdx + 1];
-      return `/play/${next.chapterId}/${next.id}`;
-    }
-    return null;
-  }, [level.chapterId, level.id]);
 
   const totalSteps = execution?.steps.length ?? 0;
   const clampedStepIndex =

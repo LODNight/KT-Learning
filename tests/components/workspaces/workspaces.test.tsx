@@ -161,7 +161,12 @@ describe('PlayWorkspace', () => {
 
   it('passes LEVELS[0] when edited to match referenceSolution, records 3 stars, and opens VictoryModal', () => {
     const level = LEVELS[0];
-    const { container } = render(<PlayWorkspace level={level} />);
+    const { container } = render(
+      <PlayWorkspace
+        level={level}
+        nextLevelHref={`/play/${LEVELS[1].chapterId}/${LEVELS[1].id}`}
+      />
+    );
 
     // Edit unlocked lines 2 and 6 to match LEVELS[0].referenceSolution
     const view = getEditorView(container);

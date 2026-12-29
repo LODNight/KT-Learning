@@ -70,6 +70,9 @@ vi.mock('@/lib/firebase/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/firebase/config')>();
   return {
     ...actual,
+    get isFirebaseConfigured() {
+      return Boolean(mockDbRef.current) || actual.isFirebaseConfigured;
+    },
     getFirebaseDb: () => mockDbRef.current ?? actual.getFirebaseDb(),
     getFirebaseAuth: () => mockAuthRef.current ?? actual.getFirebaseAuth(),
   };
@@ -488,11 +491,37 @@ describe('cloud sync, leaderboard PII guard, and auth fallback', () => {
     const writtenPaths = mockSetDoc.mock.calls.map((call) => call[0].path);
     expect(writtenPaths).toContain('users/user-123/progress/ch1-lvl2');
     expect(writtenPaths).not.toContain('users/user-123/progress/ch1-lvl1');
+    expect(writtenPaths).not.toContain('users/user-123');
+    expect(mockGetDoc).not.toHaveBeenCalled();
 
     const leaderboardCall = mockSetDoc.mock.calls.find(
       (call) => call[0].path === 'leaderboard/user-123'
     );
     expect(leaderboardCall![1]).toMatchObject({ totalStars: 5, completedLevels: 2 });
+  });
+
+  it('retries failed single-item cloud sync on the next completion via pendingSyncIds', async () => {
+    mockDbRef.current = { fakeDb: true };
+    useProgressStore.setState({
+      user: { uid: 'user-retry', displayName: 'An', email: null, photoURL: null },
+      progress: {},
+      isAuthLoading: false,
+      isSyncing: false,
+    });
+
+    // First write fails (offline blip)
+    mockSetDoc.mockRejectedValueOnce(new Error('offline'));
+    useProgressStore.getState().recordLevelResult('ch1-lvl1', 3, 'move(2)');
+    await vi.waitFor(() => expect(useProgressStore.getState().isSyncing).toBe(false));
+
+    mockSetDoc.mockClear();
+    // Back online: completing lvl2 retries lvl1 AND pushes lvl2
+    useProgressStore.getState().recordLevelResult('ch1-lvl2', 2, 'move(3)');
+    await vi.waitFor(() => {
+      const paths = mockSetDoc.mock.calls.map((call) => call[0].path);
+      expect(paths).toContain('users/user-retry/progress/ch1-lvl1');
+      expect(paths).toContain('users/user-retry/progress/ch1-lvl2');
+    });
   });
 
   it('subscribes to auth state and signs out gracefully when unconfigured', async () => {
