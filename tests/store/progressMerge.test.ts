@@ -457,6 +457,44 @@ describe('cloud sync, leaderboard PII guard, and auth fallback', () => {
     expect(payload).not.toHaveProperty('progress');
   });
 
+  it('syncProgressToCloud writes only changedItemIds when provided while still updating full leaderboard totals', async () => {
+    mockDbRef.current = { fakeDb: true };
+    const progress: UserProgressMap = {
+      'ch1-lvl1': {
+        itemId: 'ch1-lvl1',
+        type: 'level',
+        completed: true,
+        stars: 3,
+        bestCode: 'move()',
+        updatedAt: 100,
+      },
+      'ch1-lvl2': {
+        itemId: 'ch1-lvl2',
+        type: 'level',
+        completed: true,
+        stars: 2,
+        bestCode: 'move(2)',
+        updatedAt: 200,
+      },
+    };
+
+    await syncProgressToCloud(
+      'user-123',
+      { displayName: 'Minh Anh', photoURL: null },
+      progress,
+      ['ch1-lvl2']
+    );
+
+    const writtenPaths = mockSetDoc.mock.calls.map((call) => call[0].path);
+    expect(writtenPaths).toContain('users/user-123/progress/ch1-lvl2');
+    expect(writtenPaths).not.toContain('users/user-123/progress/ch1-lvl1');
+
+    const leaderboardCall = mockSetDoc.mock.calls.find(
+      (call) => call[0].path === 'leaderboard/user-123'
+    );
+    expect(leaderboardCall![1]).toMatchObject({ totalStars: 5, completedLevels: 2 });
+  });
+
   it('subscribes to auth state and signs out gracefully when unconfigured', async () => {
     const callback = vi.fn();
     const unsub = subscribeAuthState(callback);

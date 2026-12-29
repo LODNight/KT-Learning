@@ -294,7 +294,8 @@ export async function fetchRemoteProgress(uid: string): Promise<UserProgressMap>
 export async function syncProgressToCloud(
   uid: string,
   profile: Pick<UserProfile, 'displayName' | 'photoURL'>,
-  progress: UserProgressMap
+  progress: UserProgressMap,
+  changedItemIds?: string[]
 ): Promise<void> {
   const db = getFirebaseDb();
   if (!db || !uid) {
@@ -323,7 +324,13 @@ export async function syncProgressToCloud(
         updatedAt: now,
       });
 
-  const progressWrites = Object.values(cleanProgress).map((item) => {
+  const itemsToWrite = changedItemIds
+    ? changedItemIds
+        .map((id) => cleanProgress[id])
+        .filter((item): item is ItemProgress => Boolean(item))
+    : Object.values(cleanProgress);
+
+  const progressWrites = itemsToWrite.map((item) => {
     const itemRef = doc(db, 'users', uid, 'progress', item.itemId);
     const payload: ItemProgress = {
       itemId: item.itemId,

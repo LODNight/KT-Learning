@@ -311,6 +311,13 @@ describe('Robot World API & world helpers', () => {
       true
     );
 
+    // Structural sharing: non-world steps reuse identical worldState ref; move() allocates a new one
+    expect(result.steps[0].worldState).toBe(result.steps[1].worldState);
+    expect(result.steps[1].worldState).toBe(result.steps[2].worldState);
+    expect(result.steps[3].worldState).not.toBe(result.steps[2].worldState);
+    expect(result.steps[2].worldState.robot.x).toBe(0);
+    expect(result.steps[3].worldState.robot.x).toBe(1);
+
     // Earlier step snapshot must still show robot at (0, 0) with closed gates
     const firstWorldStep = result.steps.find((s) => s.event === 'world_action');
     expect(firstWorldStep?.worldState.robot.x).toBe(0);

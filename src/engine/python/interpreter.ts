@@ -171,7 +171,8 @@ class Interpreter {
       changedVars: extra?.changedVars ? [...extra.changedVars] : [],
       callStack: this.snapshotCallStack(line),
       output: [...this.output],
-      worldState: cloneWorld(this.world),
+      // world is cloned once on init and replaced immutably by applyWorldAction, so sharing avoids per-step deep clones
+      worldState: this.world,
     };
 
     if (extra?.conditionEval) {

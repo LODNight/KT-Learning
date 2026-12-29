@@ -45,7 +45,8 @@ function clampStars(stars: number): 0 | 1 | 2 | 3 {
 async function syncProgressIfSignedIn(
   user: UserProfile | null,
   progress: UserProgressMap,
-  setSyncing: (isSyncing: boolean) => void
+  setSyncing: (isSyncing: boolean) => void,
+  changedItemIds?: string[]
 ): Promise<void> {
   if (!user || !isFirebaseConfigured) {
     return;
@@ -56,7 +57,8 @@ async function syncProgressIfSignedIn(
     await syncProgressToCloud(
       user.uid,
       { displayName: user.displayName, photoURL: user.photoURL ?? null },
-      progress
+      progress,
+      changedItemIds
     );
   } catch {
     // Local progress is already persisted; ignore transient network failures
@@ -116,8 +118,11 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
     persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
 
-    void syncProgressIfSignedIn(get().user, nextProgress, (isSyncing) =>
-      set({ isSyncing })
+    void syncProgressIfSignedIn(
+      get().user,
+      nextProgress,
+      (isSyncing) => set({ isSyncing }),
+      [lessonId]
     );
   },
 
@@ -154,8 +159,11 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
     persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
 
-    void syncProgressIfSignedIn(get().user, nextProgress, (isSyncing) =>
-      set({ isSyncing })
+    void syncProgressIfSignedIn(
+      get().user,
+      nextProgress,
+      (isSyncing) => set({ isSyncing }),
+      [levelId]
     );
   },
 
