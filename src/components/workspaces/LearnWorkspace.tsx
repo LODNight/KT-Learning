@@ -205,6 +205,20 @@ export function LearnWorkspace({ lesson }: LearnWorkspaceProps) {
         </div>
       </header>
 
+      {/* Top playback toolbar — directly above Code Editor & 2.5D Stage */}
+      <PlaybackBar
+        currentStep={clampedStepIndex}
+        totalSteps={totalSteps}
+        isPlaying={isPlaying}
+        speed={speed}
+        onRun={handleRun}
+        onReset={handleResetPlayback}
+        onStepBack={handleStepBack}
+        onStepForward={handleStepForward}
+        onTogglePlay={handleTogglePlay}
+        onSpeedChange={setSpeed}
+      />
+
       {/* Mobile / Tablet tab switcher */}
       <div
         role="tablist"
@@ -330,22 +344,6 @@ export function LearnWorkspace({ lesson }: LearnWorkspaceProps) {
             </div>
           </section>
         </div>
-      </div>
-
-      {/* Bottom playback bar */}
-      <div className="sticky bottom-3 z-20">
-        <PlaybackBar
-          currentStep={clampedStepIndex}
-          totalSteps={totalSteps}
-          isPlaying={isPlaying}
-          speed={speed}
-          onRun={handleRun}
-          onReset={handleResetPlayback}
-          onStepBack={handleStepBack}
-          onStepForward={handleStepForward}
-          onTogglePlay={handleTogglePlay}
-          onSpeedChange={setSpeed}
-        />
       </div>
     </main>
   );
