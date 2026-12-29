@@ -131,9 +131,11 @@ function buildThemeExtension(theme: 'light' | 'dark'): Extension {
         fontSize: '14px',
         lineHeight: '1.6',
         height: '100%',
+        minHeight: '220px',
       },
       '.cm-scroller': {
         overflow: 'auto',
+        minHeight: '220px',
         fontFamily: 'var(--font-mono, ui-monospace, monospace)',
       },
       '.cm-content': {

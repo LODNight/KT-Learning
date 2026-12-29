@@ -34,6 +34,7 @@
   --iso-goal: #10B981;
 }
 
+:root[data-theme="dark"],
 [data-theme="dark"] {
   --bg-surface: #11151E;
   --bg-elevated: #1A202C;
