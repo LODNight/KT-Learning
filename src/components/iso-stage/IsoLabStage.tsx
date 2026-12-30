@@ -4,6 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import type { LabSceneType } from '@/types/content';
 import type { PyValue, TraceStep } from '@/types/trace';
 import { isoCubeFaces, isoDiamondPoints } from './isoMath';
+import { renderAlgoScene } from './scenes/AlgoScene';
 import { renderBranchingScene } from './scenes/BranchingScene';
 import { renderDictScene } from './scenes/DictScene';
 import { renderFunctionScene } from './scenes/FunctionScene';
@@ -227,6 +228,11 @@ export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
       case 'oop':
         return {
           content: renderOopScene(step, sceneHelpers),
+          viewBox: DEFAULT_LAB_VIEWBOX,
+        };
+      case 'algo':
+        return {
+          content: renderAlgoScene(step, sceneHelpers),
           viewBox: DEFAULT_LAB_VIEWBOX,
         };
     }

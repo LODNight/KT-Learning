@@ -8,7 +8,8 @@ export type LabSceneType =
   | 'function'
   | 'string'
   | 'dict'
-  | 'oop';
+  | 'oop'
+  | 'algo';
 
 export type EditorMode = 'fill-blank' | 'debug' | 'free';
 

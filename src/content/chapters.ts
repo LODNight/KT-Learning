@@ -91,4 +91,14 @@ export const CHAPTERS: ChapterMeta[] = [
     accentColor: '#8b5cf6',
     concepts: ['class & object', '__init__(self)', 'Thuộc tính & Method', 'Kế thừa class Con(Cha)'],
   },
+  {
+    id: 'ch10',
+    order: 10,
+    title: 'Xử lý lỗi try/except & Thuật toán',
+    subtitleVi: 'Lập trình an toàn và tư duy tìm kiếm, sắp xếp dữ liệu',
+    descriptionVi:
+      'Hoàn thiện hành trình Python với cầu chì bắt lỗi try / except, thuật toán Tìm kiếm Nhị phân (Binary Search) và Sắp xếp nổi bọt (Bubble Sort).',
+    accentColor: '#10b981',
+    concepts: ['try / except', 'ValueError', 'Binary Search', 'Bubble Sort'],
+  },
 ];

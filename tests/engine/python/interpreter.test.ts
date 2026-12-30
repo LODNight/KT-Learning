@@ -350,6 +350,31 @@ describe('runPython - core interpreter & trace recorder', () => {
     const last = res.steps[res.steps.length - 1];
     expect(last.variables.global.ket_qua).toBe(70);
   });
+
+  it('supports try/except for runtime errors without swallowing MAX_STEPS_EXCEEDED', () => {
+    const code = [
+      'vals = ["10", "bad", "20"]',
+      'total = 0',
+      'caught = 0',
+      'for v in vals:',
+      '    try:',
+      '        total += int(v)',
+      '    except ValueError:',
+      '        caught += 1',
+      'try:',
+      '    x = 1 / 0',
+      'except ZeroDivisionError:',
+      '    caught += 10',
+    ].join('\n');
+    const res = runPython(code);
+    expect(res.error).toBeUndefined();
+    const last = res.steps[res.steps.length - 1];
+    expect(last.variables.global.total).toBe(30);
+    expect(last.variables.global.caught).toBe(11);
+
+    const infiniteLoop = runPython('try:\n    while True:\n        x = 1\nexcept:\n    x = 2', undefined, { maxSteps: 20 });
+    expect(infiniteLoop.error?.code).toBe('MAX_STEPS_EXCEEDED');
+  });
 });
 
 describe('Robot World API & world helpers', () => {

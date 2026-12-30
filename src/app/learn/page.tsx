@@ -21,6 +21,7 @@ const SCENE_LABELS: Record<LabSceneType, string> = {
   string: 'Băng ký tự & Slicing',
   dict: 'Tủ khóa Key–Value',
   oop: 'Xưởng Bản thiết kế OOP',
+  algo: 'Cầu chì & Sàn Thuật toán',
 };
 
 export default function LearnMapPage() {

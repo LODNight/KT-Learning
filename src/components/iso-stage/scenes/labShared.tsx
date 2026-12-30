@@ -97,6 +97,11 @@ export const SCENE_META: Record<
     subtitleVi: 'class, self & đối tượng',
     emptyVi: 'Nhấn Chạy hoặc Từng bước để xem bản thiết kế class sinh ra các đối tượng độc lập.',
   },
+  algo: {
+    titleVi: 'Cầu chì & Sàn Thuật toán',
+    subtitleVi: 'try/except, Tìm kiếm & Sắp xếp',
+    emptyVi: 'Nhấn Chạy hoặc Từng bước để xem cầu chì bắt lỗi hoặc các cột năng lượng sắp xếp.',
+  },
 };
 
 export const TYPE_STYLE: Record<

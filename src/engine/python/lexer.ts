@@ -21,6 +21,8 @@ export type TokenType =
   | 'PASS'
   | 'DEF'
   | 'CLASS'
+  | 'TRY'
+  | 'EXCEPT'
   | 'RETURN'
   | 'DEL'
   | 'PLUS'
@@ -77,6 +79,8 @@ const KEYWORDS: Record<string, TokenType> = {
   pass: 'PASS',
   def: 'DEF',
   class: 'CLASS',
+  try: 'TRY',
+  except: 'EXCEPT',
   return: 'RETURN',
   del: 'DEL',
 };

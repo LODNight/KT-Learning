@@ -75,6 +75,23 @@ class ReturnSignal {
   constructor(public readonly value: PyValue) {}
 }
 
+const ERROR_CODE_TO_PYTHON_NAME: Record<string, string> = {
+  ZERO_DIVISION: 'ZeroDivisionError',
+  VALUE_ERROR: 'ValueError',
+  INDEX_ERROR: 'IndexError',
+  KEY_ERROR: 'KeyError',
+  TYPE_ERROR: 'TypeError',
+  NAME_ERROR: 'NameError',
+  ATTRIBUTE_ERROR: 'AttributeError',
+};
+
+function matchesExceptType(errorCode: string, expectedType?: string): boolean {
+  const pyName = ERROR_CODE_TO_PYTHON_NAME[errorCode];
+  if (!pyName) return false; // Never swallow MAX_STEPS_EXCEEDED or MAX_CALL_DEPTH
+  if (!expectedType || expectedType === 'Exception') return true;
+  return pyName === expectedType;
+}
+
 function hasOwn(obj: Record<string, PyValue>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }
@@ -314,6 +331,31 @@ class Interpreter {
           stmt.line,
           `Định nghĩa lớp 'class ${stmt.name}'${inheritNote} với ${methods.size} phương thức.`
         );
+        return;
+      }
+
+      case 'TryStmt': {
+        try {
+          this.execBlock(stmt.body);
+        } catch (err) {
+          if (err instanceof PythonFriendlyError) {
+            const matched = stmt.handlers.find((h) =>
+              matchesExceptType(err.friendly.code, h.errorType)
+            );
+            if (matched) {
+              const pyErrName =
+                ERROR_CODE_TO_PYTHON_NAME[err.friendly.code] ?? err.friendly.code;
+              this.recordStep(
+                'branch',
+                matched.line,
+                `Cầu chì except bắt an toàn lỗi ${pyErrName} tại dòng ${err.friendly.line}.`
+              );
+              this.execBlock(matched.body);
+              return;
+            }
+          }
+          throw err;
+        }
         return;
       }
 

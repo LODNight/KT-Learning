@@ -51,6 +51,9 @@ export const LESSON_CATALOG: LessonCatalogItem[] = [
   { id: 'ch9-l2', chapterId: 'ch9', order: 2, title: 'Phương thức (Method) và từ khóa self', subtitleVi: 'Gắn hành động cho đối tượng để tự cập nhật trạng thái bên trong', sceneType: 'oop' },
   { id: 'ch9-l3', chapterId: 'ch9', order: 3, title: 'Quản lý danh sách nhiều đối tượng', subtitleVi: 'Kết hợp list + class để điều phối cả đội Robot cùng lúc', sceneType: 'oop' },
   { id: 'ch9-l4', chapterId: 'ch9', order: 4, title: 'Kế thừa (class Con(Cha)) cơ bản', subtitleVi: 'Tái sử dụng bản thiết kế cũ và nâng cấp năng lực mới', sceneType: 'oop' },
+  { id: 'ch10-l1', chapterId: 'ch10', order: 1, title: 'Bắt lỗi an toàn với try / except', subtitleVi: 'Lắp cầu chì bảo vệ chương trình khỏi dữ liệu hỏng hoặc chia cho 0', sceneType: 'algo' },
+  { id: 'ch10-l2', chapterId: 'ch10', order: 2, title: 'Thuật toán Tìm kiếm Nhị phân (Binary Search)', subtitleVi: 'Chia đôi mảng đã sắp xếp để tìm mục tiêu chỉ trong vài bước', sceneType: 'algo' },
+  { id: 'ch10-l3', chapterId: 'ch10', order: 3, title: 'Thuật toán Sắp xếp nổi bọt (Bubble Sort)', subtitleVi: 'Quan sát các cột năng lượng 2.5D so sánh và đổi chỗ tăng dần', sceneType: 'algo' },
 ];
 
 export const LEVEL_CATALOG: LevelCatalogItem[] = [
@@ -89,6 +92,10 @@ export const LEVEL_CATALOG: LevelCatalogItem[] = [
   { id: 'ch9-lv3', chapterId: 'ch9', order: 3, title: 'Xây lớp KhoPhaLe', descriptionVi: 'Tự viết lớp KhoPhaLe có thuộc tính self.tong = 0, phương thức them(self, x) cộng dồn x vào self.tong. Đọc danh sách kiện hàng get_crates(), thêm từng số vào đối tượng kho, gửi kho.tong mở cổng và về đích!', editorMode: 'free' },
   { id: 'ch9-lv4', chapterId: 'ch9', order: 4, title: 'Kế thừa RobotVip(Robot)', descriptionVi: 'Lớp cha Robot đã có sẵn. Hãy viết lớp con RobotVip(Robot) ghi đè phương thức tinh_ma(self) trả về self.diem * 2. Quét điểm từ trạm (25), tạo RobotVip(diem), gửi kết quả (50) mở cổng và về đích!', editorMode: 'free' },
   { id: 'ch9-lv5', chapterId: 'ch9', order: 5, title: '🏆 Boss Chương 9: Chỉ huy đội Robot OOP', descriptionVi: 'Thử thách Boss OOP! Thiết kế lớp TramNangLuong(cong_suat) có phương thức san_luong(self) trả về self.cong_suat * 10. Đọc danh sách công suất từ get_crates(), tạo danh sách đối tượng TramNangLuong, tính tổng sản lượng (120) mở cổng, nhặt pha lê và chạm đích!', editorMode: 'free' },
+  { id: 'ch10-lv1', chapterId: 'ch10', order: 1, title: 'Đặt cầu chì chống lỗi dữ liệu nhiễu', descriptionVi: 'Kho kiện hàng chứa các chuỗi số lẫn ký tự nhiễu "???". Hãy hoàn thiện dòng except để bắt ValueError và bỏ qua phần tử hỏng khi tính tổng mở cổng!', editorMode: 'fill-blank' },
+  { id: 'ch10-lv2', chapterId: 'ch10', order: 2, title: 'Lỗi lệch biên trong Tìm kiếm nhị phân', descriptionVi: 'Kho đã sắp xếp [8, 16, 24, 32, 42] và cần tìm chỉ số của mã 42 (vị trí 4), nhưng thuật toán lại trả về -1! Hãy chạy thử, quan sát biến trai và phai rồi sửa lỗi điều kiện lặp.', editorMode: 'debug' },
+  { id: 'ch10-lv3', chapterId: 'ch10', order: 3, title: 'Sắp xếp kho kiện hàng & lấy số trung vị', descriptionVi: 'Kho kiện hàng [40, 10, 50, 20, 30] đang lộn xộn. Hãy dùng Bubble Sort sắp xếp mảng tăng dần, sau đó lấy phần tử chính giữa (trung vị = kho[len(kho) // 2], bằng 30) gửi mở cổng và về đích!', editorMode: 'free' },
+  { id: 'ch10-lv4', chapterId: 'ch10', order: 4, title: '🏆 Boss Tổng: Thử thách Tốt nghiệp KT-Learning', descriptionVi: 'Màn tốt nghiệp toàn khóa Python 10 Chương! Kho hàng chứa dữ liệu nhiễu và trùng lặp ["25", "???", "10", "25", "loi", "15"]. Hãy dùng try/except lọc ra các số nguyên hợp lệ, loại trùng bằng set(), tính tổng các số duy nhất (50), mở cổng cuối cùng, nhặt Cúp Tốt Nghiệp và về đích!', editorMode: 'free' },
 ];
 
 export function getLessonCatalogByChapter(chapterId: string): LessonCatalogItem[] {

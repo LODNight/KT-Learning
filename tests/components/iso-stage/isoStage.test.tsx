@@ -379,6 +379,17 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('scene-oop')).toBeInTheDocument();
     expect(screen.getByTestId('oop-instance-0')).toBeInTheDocument();
   });
+
+  it('renders 2.5D algorithm bars and safety fuse in algo scene', () => {
+    const step = makeStep({
+      variables: { global: { mang: [40, 10, 30], giua: 1 } },
+      changedVars: ['giua'],
+    });
+    render(<IsoLabStage sceneType="algo" step={step} />);
+    expect(screen.getByTestId('scene-algo')).toBeInTheDocument();
+    expect(screen.getByTestId('algo-bars')).toBeInTheDocument();
+    expect(screen.getByTestId('algo-bar-1')).toBeInTheDocument();
+  });
 });
 
 describe('IsoPuzzleStage', () => {

@@ -60,6 +60,12 @@ export type StmtNode =
       methods: Array<Extract<StmtNode, { type: 'DefStmt' }>>;
       line: number;
     }
+  | {
+      type: 'TryStmt';
+      body: StmtNode[];
+      handlers: Array<{ errorType?: string; body: StmtNode[]; line: number }>;
+      line: number;
+    }
   | { type: 'ReturnStmt'; value?: ExprNode; line: number }
   | { type: 'DelStmt'; object: ExprNode; index: ExprNode; line: number }
   | { type: 'ExprStmt'; expression: ExprNode; line: number };
@@ -249,6 +255,15 @@ class Parser {
         return this.parseDef();
       case 'CLASS':
         return this.parseClass();
+      case 'TRY':
+        return this.parseTry();
+      case 'EXCEPT':
+        throw createFriendlyError(
+          'UNEXPECTED_EXCEPT',
+          tok.line,
+          `Từ khóa 'except' ở dòng ${tok.line} không có lệnh 'try' đứng trước.`,
+          "Hãy đặt 'except' ngay sau khối 'try:' và thẳng hàng với 'try'."
+        );
       case 'RETURN':
       case 'BREAK':
       case 'CONTINUE':
@@ -680,6 +695,49 @@ class Parser {
       baseName,
       methods,
       line: classTok.line,
+    };
+  }
+
+  private parseTry(): StmtNode {
+    const tryTok = this.advance();
+    const body = this.parseBlock('try', tryTok.line);
+    const handlers: Array<{ errorType?: string; body: StmtNode[]; line: number }> = [];
+
+    this.consumeNewlines();
+    while (this.match('EXCEPT')) {
+      const exceptTok = this.previous();
+      let errorType: string | undefined;
+      if (!this.check('COLON')) {
+        const typeTok = this.peek();
+        if (!this.match('IDENT')) {
+          throw createFriendlyError(
+            'INVALID_EXCEPT',
+            typeTok.line,
+            `Tên loại lỗi không hợp lệ sau 'except' ở dòng ${typeTok.line}.`,
+            'Ví dụ đúng: except ValueError: hoặc except:'
+          );
+        }
+        errorType = typeTok.value;
+      }
+      const handlerBody = this.parseBlock('except', exceptTok.line);
+      handlers.push({ errorType, body: handlerBody, line: exceptTok.line });
+      this.consumeNewlines();
+    }
+
+    if (handlers.length === 0) {
+      throw createFriendlyError(
+        'MISSING_EXCEPT',
+        tryTok.line,
+        `Khối 'try' ở dòng ${tryTok.line} cần ít nhất một khối 'except:' đi kèm.`,
+        'Hãy thêm khối except: ngay bên dưới khối try.'
+      );
+    }
+
+    return {
+      type: 'TryStmt',
+      body,
+      handlers,
+      line: tryTok.line,
     };
   }
 
