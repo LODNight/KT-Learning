@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -13,15 +14,12 @@ import {
   Star,
   Sun,
 } from 'lucide-react';
-import { CodeEditor } from '@/components/editor/CodeEditor';
 import {
   PlaybackBar,
   type PlaybackSpeed,
 } from '@/components/editor/PlaybackBar';
 import { IsoPuzzleStage } from '@/components/iso-stage/IsoPuzzleStage';
 import { HintDrawer } from '@/components/play/HintDrawer';
-import { VictoryModal } from '@/components/play/VictoryModal';
-import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
 import {
   FocusLayerPopover,
   StepHistoryBar,
@@ -32,6 +30,31 @@ import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
 import type { ChapterMeta, LevelSpec } from '@/types/content';
 import type { ExecutionResult } from '@/types/trace';
+
+const CodeEditor = dynamic(
+  () => import('@/components/editor/CodeEditor').then((m) => m.CodeEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[260px] flex-1 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs text-[var(--text-muted)]">
+        Đang tải khung soạn thảo Python…
+      </div>
+    ),
+  }
+);
+
+const ExecutionVisualizer = dynamic(
+  () =>
+    import('@/components/visualizer/ExecutionVisualizer').then(
+      (m) => m.ExecutionVisualizer
+    ),
+  { ssr: false }
+);
+
+const VictoryModal = dynamic(
+  () => import('@/components/play/VictoryModal').then((m) => m.VictoryModal),
+  { ssr: false }
+);
 
 interface RobotCommandDoc {
   syntax: string;

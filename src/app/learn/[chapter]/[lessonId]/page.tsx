@@ -13,6 +13,13 @@ interface LearnLessonPageProps {
   params: Promise<{ chapter: string; lessonId: string }>;
 }
 
+export function generateStaticParams() {
+  return LESSONS.map((lesson) => ({
+    chapter: lesson.chapterId,
+    lessonId: lesson.id,
+  }));
+}
+
 export default async function LearnLessonPage({ params }: LearnLessonPageProps) {
   const { chapter: chapterId, lessonId } = await params;
   const lesson = getLesson(chapterId, lessonId);

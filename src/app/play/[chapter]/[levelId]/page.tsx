@@ -11,6 +11,13 @@ interface PlayLevelPageProps {
   params: Promise<{ chapter: string; levelId: string }>;
 }
 
+export function generateStaticParams() {
+  return LEVELS.map((level) => ({
+    chapter: level.chapterId,
+    levelId: level.id,
+  }));
+}
+
 export default async function PlayLevelPage({ params }: PlayLevelPageProps) {
   const { chapter: chapterId, levelId } = await params;
   const level = getLevel(chapterId, levelId);

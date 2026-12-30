@@ -2,8 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { EditorView } from '@codemirror/view';
 import { LESSONS, LEVELS } from '@/content';
+import { getLessonGuide } from '@/content/lessonGuides';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
+import { CodeEditor } from '@/components/editor/CodeEditor';
+import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
+import { VictoryModal } from '@/components/play/VictoryModal';
+
+vi.mock('next/dynamic', () => ({
+  default: (loader: () => Promise<unknown>) => {
+    const src = loader.toString();
+    if (src.includes('CodeEditor')) return CodeEditor;
+    if (src.includes('ExecutionVisualizer')) return ExecutionVisualizer;
+    if (src.includes('VictoryModal')) return VictoryModal;
+    return () => null;
+  },
+}));
 
 const mockNotFound = vi.fn(() => {
   throw new Error('NEXT_NOT_FOUND');
@@ -22,7 +36,6 @@ vi.mock('next/navigation', () => ({
 import { LearnWorkspace } from '@/components/workspaces/LearnWorkspace';
 import { PlayWorkspace } from '@/components/workspaces/PlayWorkspace';
 import { HintDrawer } from '@/components/play/HintDrawer';
-import { VictoryModal } from '@/components/play/VictoryModal';
 import LearnLessonPage from '@/app/learn/[chapter]/[lessonId]/page';
 import PlayLevelPage from '@/app/play/[chapter]/[levelId]/page';
 
@@ -66,7 +79,9 @@ afterEach(() => {
 describe('LearnWorkspace', () => {
   it('opens on ① Kiến thức trọng tâm first, transitions to ② Thực hành 2.5D with starterCode preloaded, runs with step-history select layer, and marks lesson completed', () => {
     const lesson = LESSONS[0];
-    const { container } = render(<LearnWorkspace lesson={lesson} />);
+    const { container } = render(
+      <LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />
+    );
 
     expect(screen.getByRole('heading', { name: lesson.title })).toBeInTheDocument();
     expect(screen.getByTestId('lesson-guide-view')).toBeInTheDocument();
@@ -103,7 +118,7 @@ describe('LearnWorkspace', () => {
 
   it('auto-plays steps at Math.round(800 / speed) ms and stops cleanly at the last step', () => {
     const lesson = LESSONS[0];
-    render(<LearnWorkspace lesson={lesson} />);
+    render(<LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />);
 
     fireEvent.click(screen.getByTestId('start-practice-btn'));
     fireEvent.click(screen.getByRole('button', { name: '2x' }));
@@ -130,7 +145,9 @@ describe('LearnWorkspace', () => {
 
   it('restores starter code on Khôi phục code mẫu, clears on Xóa trắng, and toggles mobile tabs', () => {
     const lesson = LESSONS[0];
-    const { container } = render(<LearnWorkspace lesson={lesson} />);
+    const { container } = render(
+      <LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />
+    );
 
     fireEvent.click(screen.getByTestId('start-practice-btn'));
     const view = setEditorCode(container, 'x = 999');

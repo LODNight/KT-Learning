@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -19,23 +20,40 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { CodeEditor } from '@/components/editor/CodeEditor';
 import {
   PlaybackBar,
   type PlaybackSpeed,
 } from '@/components/editor/PlaybackBar';
 import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
-import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
 import {
   FocusLayerPopover,
   StepHistoryBar,
 } from '@/components/workspaces/FocusOverlays';
-import { getLessonGuide } from '@/content/lessonGuides';
 import { runPython } from '@/engine/python';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
 import type { ChapterMeta, LessonGuide, LessonSpec } from '@/types/content';
 import type { ExecutionResult } from '@/types/trace';
+
+const CodeEditor = dynamic(
+  () => import('@/components/editor/CodeEditor').then((m) => m.CodeEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-[260px] flex-1 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs text-[var(--text-muted)]">
+        Đang tải khung soạn thảo Python…
+      </div>
+    ),
+  }
+);
+
+const ExecutionVisualizer = dynamic(
+  () =>
+    import('@/components/visualizer/ExecutionVisualizer').then(
+      (m) => m.ExecutionVisualizer
+    ),
+  { ssr: false }
+);
 
 export interface LearnWorkspaceProps {
   lesson: LessonSpec;
@@ -79,11 +97,10 @@ function RichInlineText({ text }: { text: string }) {
 export function LearnWorkspace({
   lesson,
   chapter,
-  guide: guideProp,
+  guide,
   nextLessonHref = null,
   nextLevelHref = null,
 }: LearnWorkspaceProps) {
-  const guide = guideProp ?? getLessonGuide(lesson.id);
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
   const isCompleted = useProgressStore(
