@@ -69,8 +69,12 @@ describe('HomePage', () => {
   });
 });
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 describe('LearnMapPage', () => {
-  it('renders 5 chapter-card elements with links to all 12 visual lessons', () => {
+  it('renders chapter-card elements with links to all visual lessons', () => {
     render(<LearnMapPage />);
 
     const cards = screen.getAllByTestId('chapter-card');
@@ -81,7 +85,7 @@ describe('LearnMapPage', () => {
     }
 
     for (const lesson of LESSONS) {
-      const link = screen.getByRole('link', { name: new RegExp(lesson.title, 'i') });
+      const link = screen.getByRole('link', { name: new RegExp(escapeRegex(lesson.title), 'i') });
       expect(link).toHaveAttribute('href', `/learn/${lesson.chapterId}/${lesson.id}`);
     }
   });
@@ -114,7 +118,7 @@ describe('PlayMapPage', () => {
     expect(cards).toHaveLength(CHAPTERS.length);
 
     for (const level of LEVELS) {
-      const link = screen.getByRole('link', { name: new RegExp(level.title, 'i') });
+      const link = screen.getByRole('link', { name: new RegExp(escapeRegex(level.title), 'i') });
       expect(link).toHaveAttribute('href', `/play/${level.chapterId}/${level.id}`);
     }
 

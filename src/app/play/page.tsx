@@ -38,7 +38,7 @@ export default function PlayMapPage() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-amber-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-amber)]">
               <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Chinh phục 17 màn chơi Robot 2.5D</span>
+              <span>Chinh phục {MAX_MVP_LEVELS} màn chơi Robot 2.5D</span>
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               Bản đồ Thử thách Giải đố

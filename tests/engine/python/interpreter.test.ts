@@ -256,6 +256,26 @@ describe('runPython - core interpreter & trace recorder', () => {
     expect(last.variables.global.a).toEqual([[0]]);
     expect(last.output).toEqual(['[[0]]']);
   });
+
+  it('supports slicing [a:b:c] and string methods (.strip, .upper, .lower, .replace, .split, .join)', () => {
+    const code = [
+      'raw = "  6202-tobOR  "',
+      'clean = raw.strip()[::-1].upper()',
+      'parts = clean.split("-")',
+      'joined = "_".join(parts).replace("_", ":")',
+      'nums = [10, 20, 30, 40][1:3]',
+      'print(clean, joined, nums)',
+    ].join('\n');
+    const result = runPython(code);
+    expect(result.error).toBeUndefined();
+    const last = result.steps[result.steps.length - 1];
+    expect(last.variables.global.clean).toBe('ROBOT-2026');
+    expect(last.variables.global.joined).toBe('ROBOT:2026');
+    expect(last.variables.global.nums).toEqual([20, 30]);
+
+    const badStep = runPython('x = "abc"[::0]');
+    expect(badStep.error?.code).toBe('VALUE_ERROR');
+  });
 });
 
 describe('Robot World API & world helpers', () => {

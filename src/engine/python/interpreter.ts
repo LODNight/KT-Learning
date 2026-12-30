@@ -11,6 +11,7 @@ import {
 import {
   callBuiltin,
   callListMethod,
+  callStringMethod,
   clonePyValue,
   formatPyValue,
   isBuiltinFunction,
@@ -92,6 +93,12 @@ function exprToSource(expr: ExprNode): string {
       return `${exprToSource(expr.callee)}(${expr.args.map(exprToSource).join(', ')})`;
     case 'IndexExpr':
       return `${exprToSource(expr.object)}[${exprToSource(expr.index)}]`;
+    case 'SliceExpr': {
+      const start = expr.start ? exprToSource(expr.start) : '';
+      const end = expr.end ? exprToSource(expr.end) : '';
+      const step = expr.step ? `:${exprToSource(expr.step)}` : '';
+      return `${exprToSource(expr.object)}[${start}:${end}${step}]`;
+    }
     case 'AttributeExpr':
       return `${exprToSource(expr.object)}.${expr.attribute}`;
   }
@@ -763,6 +770,73 @@ class Interpreter {
           `Không thể lấy phần tử theo chỉ số từ kiểu ${pyTypeName(obj)} (dòng ${expr.line}).`
         );
       }
+      case 'SliceExpr': {
+        const obj = this.evalExpr(expr.object);
+        if (typeof obj !== 'string' && !Array.isArray(obj)) {
+          throw createFriendlyError(
+            'TYPE_ERROR',
+            expr.line,
+            `Phép cắt lát [a:b] chỉ áp dụng cho chuỗi (str) hoặc danh sách (list), không hỗ trợ kiểu ${pyTypeName(obj)} (dòng ${expr.line}).`
+          );
+        }
+        const rawStart = expr.start ? this.evalExpr(expr.start) : null;
+        const rawEnd = expr.end ? this.evalExpr(expr.end) : null;
+        const rawStep = expr.step ? this.evalExpr(expr.step) : null;
+
+        const parseSliceInt = (val: PyValue, label: string): number | null => {
+          if (val === null) return null;
+          if (typeof val !== 'number' || !Number.isInteger(val)) {
+            throw createFriendlyError(
+              'TYPE_ERROR',
+              expr.line,
+              `Chỉ số ${label} trong phép cắt lát phải là số nguyên (dòng ${expr.line}).`
+            );
+          }
+          return val;
+        };
+
+        const step = parseSliceInt(rawStep, 'bước nhảy') ?? 1;
+        if (step === 0) {
+          throw createFriendlyError(
+            'VALUE_ERROR',
+            expr.line,
+            `Bước nhảy trong phép cắt lát không thể bằng 0 (dòng ${expr.line}).`,
+            'Hãy dùng bước nhảy khác 0, ví dụ s[::-1] để đảo ngược chuỗi.'
+          );
+        }
+
+        const len = obj.length;
+        const startInput = parseSliceInt(rawStart, 'bắt đầu');
+        const endInput = parseSliceInt(rawEnd, 'kết thúc');
+
+        let start: number;
+        let end: number;
+        if (step > 0) {
+          start = startInput === null ? 0 : startInput < 0 ? Math.max(0, len + startInput) : Math.min(len, startInput);
+          end = endInput === null ? len : endInput < 0 ? Math.max(0, len + endInput) : Math.min(len, endInput);
+        } else {
+          start = startInput === null ? len - 1 : startInput < 0 ? Math.max(-1, len + startInput) : Math.min(len - 1, startInput);
+          end = endInput === null ? -1 : endInput < 0 ? Math.max(-1, len + endInput) : Math.min(len - 1, endInput);
+        }
+
+        if (typeof obj === 'string') {
+          let out = '';
+          if (step > 0) {
+            for (let i = start; i < end; i += step) out += obj[i];
+          } else {
+            for (let i = start; i > end; i += step) out += obj[i];
+          }
+          return out;
+        }
+
+        const outList: PyValue[] = [];
+        if (step > 0) {
+          for (let i = start; i < end; i += step) outList.push(clonePyValue(obj[i], expr.line));
+        } else {
+          for (let i = start; i > end; i += step) outList.push(clonePyValue(obj[i], expr.line));
+        }
+        return outList;
+      }
       case 'AttributeExpr':
         throw createFriendlyError(
           'ATTRIBUTE_ERROR',
@@ -779,14 +853,19 @@ class Interpreter {
     if (expr.callee.type === 'AttributeExpr') {
       const target = this.evalExpr(expr.callee.object);
       const args = expr.args.map((arg) => this.evalExpr(arg));
+      const method = expr.callee.attribute;
+
+      if (typeof target === 'string') {
+        return callStringMethod(target, method, args, expr.line);
+      }
+
       if (!Array.isArray(target)) {
         throw createFriendlyError(
           'ATTRIBUTE_ERROR',
           expr.line,
-          `Giá trị kiểu ${pyTypeName(target)} không có phương thức '.${expr.callee.attribute}()' (dòng ${expr.line}).`
+          `Giá trị kiểu ${pyTypeName(target)} không có phương thức '.${method}()' (dòng ${expr.line}).`
         );
       }
-      const method = expr.callee.attribute;
       const result = callListMethod(target, method, args, expr.line);
       const objName = exprToSource(expr.callee.object);
       const changedVars =

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createEmptyWorldState } from '@/types/trace';
 import { MAX_MVP_LEVELS, MAX_MVP_STARS } from '@/types/progress';
+import { LEVEL_CATALOG } from '@/content/catalog';
 
 describe('Core contracts', () => {
   it('creates an immutable default world state with robot facing East', () => {
@@ -22,8 +23,7 @@ describe('Core contracts', () => {
   });
 
   it('defines consistent MVP star ceiling', () => {
-    expect(MAX_MVP_LEVELS).toBe(17);
-    expect(MAX_MVP_STARS).toBe(51);
+    expect(MAX_MVP_LEVELS).toBe(LEVEL_CATALOG.length);
     expect(MAX_MVP_STARS).toBe(MAX_MVP_LEVELS * 3);
   });
 });

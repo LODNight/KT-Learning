@@ -446,3 +446,145 @@ export function callListMethod(
     'Các phương thức danh sách được hỗ trợ là .append(x) và .pop(idx).'
   );
 }
+
+const MAX_STRING_RESULT_LENGTH = 10_000;
+
+/**
+ * Executes supported Python string methods (.upper, .lower, .strip, .split, .replace, .join).
+ */
+export function callStringMethod(
+  str: string,
+  method: string,
+  args: PyValue[],
+  line: number
+): PyValue {
+  switch (method) {
+    case 'upper':
+      requireArity('upper', args, 0, line);
+      return str.toUpperCase();
+
+    case 'lower':
+      requireArity('lower', args, 0, line);
+      return str.toLowerCase();
+
+    case 'strip': {
+      if (args.length > 1) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Phương thức '.strip()' nhận tối đa 1 đối số nhưng nhận được ${args.length} (dòng ${line}).`
+        );
+      }
+      if (args.length === 0 || args[0] === null) {
+        return str.trim();
+      }
+      if (typeof args[0] !== 'string') {
+        throw createFriendlyError(
+          'TYPE_ERROR',
+          line,
+          `Đối số của '.strip()' phải là chuỗi (str) ở dòng ${line}.`
+        );
+      }
+      const chars = new Set(Array.from(args[0]));
+      let start = 0;
+      let end = str.length;
+      while (start < end && chars.has(str[start])) start += 1;
+      while (end > start && chars.has(str[end - 1])) end -= 1;
+      return str.slice(start, end);
+    }
+
+    case 'split': {
+      if (args.length > 1) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Phương thức '.split()' nhận tối đa 1 đối số nhưng nhận được ${args.length} (dòng ${line}).`
+        );
+      }
+      if (args.length === 0 || args[0] === null) {
+        const trimmed = str.trim();
+        return trimmed.length === 0 ? [] : trimmed.split(/\s+/);
+      }
+      if (typeof args[0] !== 'string') {
+        throw createFriendlyError(
+          'TYPE_ERROR',
+          line,
+          `Ký tự phân tách trong '.split()' phải là chuỗi (str) ở dòng ${line}.`
+        );
+      }
+      if (args[0].length === 0) {
+        throw createFriendlyError(
+          'VALUE_ERROR',
+          line,
+          `Ký tự phân tách trong '.split("")' không được rỗng (dòng ${line}).`,
+          'Hãy truyền ký tự phân tách cụ thể, ví dụ: s.split(",") hoặc để trống s.split().'
+        );
+      }
+      return str.split(args[0]);
+    }
+
+    case 'replace': {
+      requireArity('replace', args, 2, line);
+      const [oldStr, newStr] = args;
+      if (typeof oldStr !== 'string' || typeof newStr !== 'string') {
+        throw createFriendlyError(
+          'TYPE_ERROR',
+          line,
+          `Phương thức '.replace(cu, moi)' yêu cầu cả hai đối số đều là chuỗi (dòng ${line}).`
+        );
+      }
+      const replaced = str.split(oldStr).join(newStr);
+      if (replaced.length > MAX_STRING_RESULT_LENGTH) {
+        throw createFriendlyError(
+          'VALUE_ERROR',
+          line,
+          `Kết quả sau '.replace()' quá dài (tối đa ${MAX_STRING_RESULT_LENGTH} ký tự, dòng ${line}).`
+        );
+      }
+      return replaced;
+    }
+
+    case 'join': {
+      requireArity('join', args, 1, line);
+      const iterable = args[0];
+      if (!Array.isArray(iterable)) {
+        throw createFriendlyError(
+          'TYPE_ERROR',
+          line,
+          `Phương thức '.join()' yêu cầu một danh sách (list) các chuỗi ở dòng ${line}.`,
+          'Ví dụ đúng: "-".join(["A", "B", "C"]).'
+        );
+      }
+      const parts: string[] = [];
+      let totalLen = 0;
+      for (const item of iterable) {
+        if (typeof item !== 'string') {
+          throw createFriendlyError(
+            'TYPE_ERROR',
+            line,
+            `Mọi phần tử trong '.join()' phải là chuỗi (str), tìm thấy ${pyTypeName(item)} ở dòng ${line}.`,
+            'Hãy chuyển số sang chuỗi bằng str(...) trước khi nối.'
+          );
+        }
+        totalLen += item.length + (parts.length > 0 ? str.length : 0);
+        if (totalLen > MAX_STRING_RESULT_LENGTH) {
+          throw createFriendlyError(
+            'VALUE_ERROR',
+            line,
+            `Chuỗi sau khi '.join()' quá dài (tối đa ${MAX_STRING_RESULT_LENGTH} ký tự, dòng ${line}).`
+          );
+        }
+        parts.push(item);
+      }
+      return parts.join(str);
+    }
+
+    default:
+      throw createFriendlyError(
+        'ATTRIBUTE_ERROR',
+        line,
+        `Chuỗi (str) không hỗ trợ phương thức '.${method}()' (dòng ${line}).`,
+        'Các phương thức chuỗi được hỗ trợ: .upper(), .lower(), .strip(), .split(), .replace(), .join().'
+      );
+  }
+}

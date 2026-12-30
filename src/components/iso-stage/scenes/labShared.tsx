@@ -82,6 +82,11 @@ export const SCENE_META: Record<
     subtitleVi: 'def / return',
     emptyVi: 'Nhấn Chạy hoặc Từng bước để xem tham số đi vào và kết quả return.',
   },
+  string: {
+    titleVi: 'Băng ký tự & Slicing',
+    subtitleVi: 'Chuỗi (str) & chỉ số',
+    emptyVi: 'Nhấn Chạy hoặc Từng bước để xem từng ô ký tự 0, 1, 2… và lát cắt chuỗi.',
+  },
 };
 
 export const TYPE_STYLE: Record<

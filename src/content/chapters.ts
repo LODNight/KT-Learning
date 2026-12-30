@@ -51,4 +51,14 @@ export const CHAPTERS: ChapterMeta[] = [
     accentColor: '#ec4899',
     concepts: ['def & tham số', 'return giá trị', 'Phạm vi biến cục bộ', 'Phân biệt print và return'],
   },
+  {
+    id: 'ch6',
+    order: 6,
+    title: 'Chuỗi nâng cao & Slicing',
+    subtitleVi: 'Cắt lát, làm sạch và giải mã bản tin văn bản cho Robot',
+    descriptionVi:
+      'Làm chủ kỹ thuật cắt lát chuỗi [a:b:c], đảo ngược [::-1], biến đổi với strip() / upper() / replace() và chuyển đổi giữa chuỗi với danh sách bằng split() / join().',
+    accentColor: '#06b6d4',
+    concepts: ['Slicing [a:b], [::-1]', 'strip() / upper() / replace()', 'split() & join()', 'Chuỗi bất biến'],
+  },
 ];

@@ -1,6 +1,12 @@
 import type { PyValue, WorldState } from './trace';
 
-export type LabSceneType = 'variables' | 'branching' | 'loop' | 'list' | 'function';
+export type LabSceneType =
+  | 'variables'
+  | 'branching'
+  | 'loop'
+  | 'list'
+  | 'function'
+  | 'string';
 
 export type EditorMode = 'fill-blank' | 'debug' | 'free';
 

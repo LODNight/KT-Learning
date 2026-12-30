@@ -17,6 +17,7 @@ import {
 } from './scenes/labShared';
 import { renderListScene } from './scenes/ListScene';
 import { renderLoopScene } from './scenes/LoopScene';
+import { renderStringScene } from './scenes/StringScene';
 import { renderVariablesScene } from './scenes/VariablesScene';
 
 export interface IsoLabStageProps {
@@ -214,6 +215,8 @@ export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
           content: renderFunctionScene({ step, helpers: sceneHelpers }),
           viewBox: DEFAULT_LAB_VIEWBOX,
         };
+      case 'string':
+        return renderStringScene({ vars, changedSet, helpers: sceneHelpers });
     }
   };
 

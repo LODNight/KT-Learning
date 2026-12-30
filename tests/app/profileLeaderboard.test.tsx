@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CHAPTERS } from '@/content';
+import { LESSON_CATALOG } from '@/content/catalog';
 import { useProgressStore } from '@/store/useProgressStore';
 import { MAX_MVP_LEVELS, MAX_MVP_STARS } from '@/types/progress';
 
@@ -101,7 +102,9 @@ describe('ProfilePage', () => {
 
     // Totals summary
     expect(screen.getByText(new RegExp(`3\\s*/\\s*${MAX_MVP_STARS}`))).toBeInTheDocument();
-    expect(screen.getByText(/2\s*\/\s*12/)).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(`2\\s*/\\s*${LESSON_CATALOG.length}`))
+    ).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`1\\s*/\\s*${MAX_MVP_LEVELS}`))).toBeInTheDocument();
 
     // 5-chapter progress breakdown

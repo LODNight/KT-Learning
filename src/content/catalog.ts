@@ -37,6 +37,9 @@ export const LESSON_CATALOG: LessonCatalogItem[] = [
   { id: 'ch4-l2', chapterId: 'ch4', order: 2, title: 'Duyệt danh sách và lấy phần tử bằng pop()', subtitleVi: 'Tính toán trên toàn bộ phần tử rồi bóc phần tử cuối ra dùng', sceneType: 'list' },
   { id: 'ch5-l1', chapterId: 'ch5', order: 1, title: 'Viết hàm đầu tiên với def và tham số', subtitleVi: 'Đóng gói một tác vụ quen thuộc để gọi lại nhiều lần', sceneType: 'function' },
   { id: 'ch5-l2', chapterId: 'ch5', order: 2, title: 'Trả kết quả về bằng return', subtitleVi: 'Biến hàm thành cỗ máy tính toán trả về giá trị tái sử dụng', sceneType: 'function' },
+  { id: 'ch6-l1', chapterId: 'ch6', order: 1, title: 'Truy cập ký tự & Cắt lát Slicing', subtitleVi: 'Cắt lấy đoạn văn bản và đảo ngược chuỗi chỉ với 1 biểu thức', sceneType: 'string' },
+  { id: 'ch6-l2', chapterId: 'ch6', order: 2, title: 'Làm sạch & biến đổi văn bản', subtitleVi: 'Chuẩn hóa tín hiệu nhiễu bằng strip(), upper() và replace()', sceneType: 'string' },
+  { id: 'ch6-l3', chapterId: 'ch6', order: 3, title: 'Tách chuỗi split() và ghép chuỗi join()', subtitleVi: 'Chuyển qua lại linh hoạt giữa chuỗi (str) và danh sách (list)', sceneType: 'string' },
 ];
 
 export const LEVEL_CATALOG: LevelCatalogItem[] = [
@@ -57,6 +60,10 @@ export const LEVEL_CATALOG: LevelCatalogItem[] = [
   { id: 'ch5-lv1', chapterId: 'ch5', order: 1, title: 'Hoàn thiện hàm trả về với return', descriptionVi: 'Hàm tinh_ma(x) đã tính sẵn công thức x * 2 + 3 nhưng còn thiếu lệnh return nên trả về None. Hãy điền đúng lệnh return để mở cổng mật mã 17!', editorMode: 'fill-blank' },
   { id: 'ch5-lv2', chapterId: 'ch5', order: 2, title: 'Phân biệt print và return trong hàm', descriptionVi: 'Hàm tinh_nang_luong(muc, he_so) tính đúng số 24 nhưng cổng vẫn không chịu mở! Hãy chạy thử, quan sát giá trị biến ma trong bộ nhớ rồi sửa lại cho đúng.', editorMode: 'debug' },
   { id: 'ch5-lv3', chapterId: 'ch5', order: 3, title: 'Thử thách tổng hợp: Thiết kế hàm mở cổng', descriptionVi: 'Màn tốt nghiệp! Hãy viết hàm tinh_ma_cong(a, b, c) trả về tổng của 3 tham số. Điều khiển Robot đi lên nhặt 2 tinh thể (6 và 9), ghé trạm dữ liệu quét giá trị gốc (5), gọi hàm để tính mật mã 20, gửi mã mở cổng và chạm đích!', editorMode: 'free' },
+  { id: 'ch6-lv1', chapterId: 'ch6', order: 1, title: 'Cắt lấy mã bí mật', descriptionVi: 'Trạm dữ liệu phát ra chuỗi "KT-2026-OK", còn cánh cổng chỉ chấp nhận phần năm "2026". Hãy sửa biểu thức cắt lát (slicing) để trích đúng 4 ký tự mật mã!', editorMode: 'fill-blank' },
+  { id: 'ch6-lv2', chapterId: 'ch6', order: 2, title: 'Gỡ lỗi chuỗi bất biến & dấu cách thừa', descriptionVi: 'Trạm gửi tín hiệu "  mo-cua  ", cổng yêu cầu chữ in hoa "MO-CUA". Hãy chạy thử đoạn code, đọc lỗi Python báo về chuỗi bất biến rồi sửa lại cho đúng!', editorMode: 'debug' },
+  { id: 'ch6-lv3', chapterId: 'ch6', order: 3, title: 'Tách bản tin số với split()', descriptionVi: 'Trạm dữ liệu phát chuỗi "10,25,15". Hãy tách chuỗi theo dấu phẩy bằng .split(","), chuyển từng phần tử sang số nguyên bằng int() để tính tổng (50), gửi mở cổng rồi về đích!', editorMode: 'free' },
+  { id: 'ch6-lv4', chapterId: 'ch6', order: 4, title: 'Boss Chương 6: Giải mật thư đảo ngược', descriptionVi: 'Thử thách Boss! Trạm phát bản tin bị nhiễu và đảo ngược "  6202-tobOR  ". Hãy làm sạch khoảng trắng, đảo ngược chuỗi, đổi sang chữ IN HOA thành "ROBOT-2026" để mở cổng, nhặt cúp và về đích!', editorMode: 'free' },
 ];
 
 export function getLessonCatalogByChapter(chapterId: string): LessonCatalogItem[] {

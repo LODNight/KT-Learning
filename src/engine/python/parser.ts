@@ -94,6 +94,14 @@ export type ExprNode =
   | { type: 'CallExpr'; callee: ExprNode; args: ExprNode[]; line: number }
   | { type: 'IndexExpr'; object: ExprNode; index: ExprNode; line: number }
   | {
+      type: 'SliceExpr';
+      object: ExprNode;
+      start: ExprNode | null;
+      end: ExprNode | null;
+      step: ExprNode | null;
+      line: number;
+    }
+  | {
       type: 'AttributeExpr';
       object: ExprNode;
       attribute: string;
@@ -693,19 +701,50 @@ class Parser {
             'EMPTY_INDEX',
             bracketTok.line,
             `Thiếu chỉ số bên trong dấu '[...]' ở dòng ${bracketTok.line}.`,
-            'Hãy điền vị trí phần tử cần truy cập, ví dụ: arr[0].'
+            'Hãy điền vị trí phần tử cần truy cập, ví dụ: arr[0] hoặc s[1:4].'
           );
         }
-        const index = this.parseExpression();
-        if (!this.match('RBRACKET')) {
-          throw createFriendlyError(
-            'MISSING_RBRACKET',
-            bracketTok.line,
-            `Thiếu dấu đóng ngoặc vuông ']' ở dòng ${bracketTok.line}.`,
-            'Hãy đóng ngoặc vuông sau chỉ số phần tử.'
-          );
+
+        const firstExpr = this.check('COLON') ? null : this.parseExpression();
+        if (this.match('COLON')) {
+          const endExpr =
+            this.check('COLON') || this.check('RBRACKET') ? null : this.parseExpression();
+          let stepExpr: ExprNode | null = null;
+          if (this.match('COLON')) {
+            stepExpr = this.check('RBRACKET') ? null : this.parseExpression();
+          }
+          if (!this.match('RBRACKET')) {
+            throw createFriendlyError(
+              'MISSING_RBRACKET',
+              bracketTok.line,
+              `Thiếu dấu đóng ngoặc vuông ']' sau phép cắt lát ở dòng ${bracketTok.line}.`,
+              'Ví dụ cắt lát đúng: s[0:4], s[:3], s[::-1].'
+            );
+          }
+          expr = {
+            type: 'SliceExpr',
+            object: expr,
+            start: firstExpr,
+            end: endExpr,
+            step: stepExpr,
+            line: bracketTok.line,
+          };
+        } else {
+          if (!this.match('RBRACKET')) {
+            throw createFriendlyError(
+              'MISSING_RBRACKET',
+              bracketTok.line,
+              `Thiếu dấu đóng ngoặc vuông ']' ở dòng ${bracketTok.line}.`,
+              'Hãy đóng ngoặc vuông sau chỉ số phần tử.'
+            );
+          }
+          expr = {
+            type: 'IndexExpr',
+            object: expr,
+            index: firstExpr!,
+            line: bracketTok.line,
+          };
         }
-        expr = { type: 'IndexExpr', object: expr, index, line: bracketTok.line };
       } else if (this.match('DOT')) {
         const dotTok = this.previous();
         const attrTok = this.peek();

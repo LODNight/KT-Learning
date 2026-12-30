@@ -116,6 +116,7 @@ describe('IsoLabStage', () => {
     'loop',
     'list',
     'function',
+    'string',
   ];
 
   it.each(allScenes)('renders empty state gracefully for %s when step is null', (scene) => {
@@ -336,6 +337,17 @@ describe('IsoLabStage', () => {
 
     expect(vb1).toBeTruthy();
     expect(vb5).toBe(vb1);
+  });
+
+  it('renders indexed 2.5D character tiles in string scene', () => {
+    const step = makeStep({
+      variables: { global: { ma: 'KT-6' } },
+      changedVars: ['ma'],
+    });
+    render(<IsoLabStage sceneType="string" step={step} />);
+    expect(screen.getByTestId('lab-string-ma')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-str-char-0')).toHaveTextContent('K');
+    expect(screen.getByTestId('lab-str-char-3')).toHaveTextContent('6');
   });
 });
 

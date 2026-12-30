@@ -18,6 +18,7 @@ const SCENE_LABELS: Record<LabSceneType, string> = {
   loop: 'Đường ray vòng lặp',
   list: 'Khay chỉ số List',
   function: 'Trạm hàm & Stack',
+  string: 'Băng ký tự & Slicing',
 };
 
 export default function LearnMapPage() {
@@ -32,7 +33,7 @@ export default function LearnMapPage() {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blue-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-blue)]">
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Lộ trình học trực quan 5 chương</span>
+              <span>Lộ trình học trực quan {CHAPTERS.length} chương</span>
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               Bản đồ Phòng thí nghiệm Python
