@@ -313,18 +313,10 @@ export default function ProfilePage() {
                 data-testid="profile-chapter-card"
                 className="overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xs"
               >
-                <div
-                  className="h-1.5 w-full"
-                  style={{ backgroundColor: chapter.accentColor }}
-                  aria-hidden="true"
-                />
                 <div className="p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span
-                        className="inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-bold text-white"
-                        style={{ backgroundColor: chapter.accentColor }}
-                      >
+                      <span className="inline-flex items-center rounded-lg bg-[var(--accent-blue-soft)] px-2 py-0.5 text-xs font-bold text-[var(--accent-blue)]">
                         Chương {chapter.order}
                       </span>
                       <h3 className="mt-2 text-lg font-bold text-[var(--text-ink)]">
@@ -358,11 +350,12 @@ export default function ProfilePage() {
                     </div>
                     <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                       <div
-                        className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${chapterPercent}%`,
-                          backgroundColor: chapter.accentColor,
-                        }}
+                        className={`h-full rounded-full transition-all ${
+                          isChapterComplete
+                            ? 'bg-[var(--accent-emerald)]'
+                            : 'bg-[var(--accent-blue)]'
+                        }`}
+                        style={{ width: `${chapterPercent}%` }}
                       />
                     </div>
                   </div>

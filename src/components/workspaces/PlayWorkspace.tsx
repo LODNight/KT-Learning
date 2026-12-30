@@ -240,10 +240,7 @@ export function PlayWorkspace({
           </Link>
 
           {chapter && (
-            <span
-              className="hidden shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white sm:inline-flex"
-              style={{ backgroundColor: chapter.accentColor }}
-            >
+            <span className="hidden shrink-0 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-ink)] sm:inline-flex">
               Ch.{chapter.order} • M.{level.order}
             </span>
           )}

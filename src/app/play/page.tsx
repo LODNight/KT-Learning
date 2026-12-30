@@ -85,19 +85,11 @@ export default function PlayMapPage() {
               data-testid="play-chapter-card"
               className="overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xs"
             >
-              <div
-                className="h-1.5 w-full"
-                style={{ backgroundColor: chapter.accentColor }}
-                aria-hidden="true"
-              />
               <div className="p-6 sm:p-7">
                 <div className="flex flex-col justify-between gap-4 border-b border-[var(--border-subtle)] pb-5 md:flex-row md:items-center">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="inline-flex items-center rounded-lg px-2.5 py-0.5 text-xs font-bold text-white"
-                        style={{ backgroundColor: chapter.accentColor }}
-                      >
+                      <span className="inline-flex items-center rounded-lg bg-[var(--accent-blue-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-blue)]">
                         Chương {chapter.order}
                       </span>
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent-amber)]">

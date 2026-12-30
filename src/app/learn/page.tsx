@@ -59,7 +59,6 @@ export default function LearnMapPage() {
   const percent =
     LESSONS.length > 0 ? Math.round((completedLessons / LESSONS.length) * 100) : 0;
 
-  // Derived auto-selected chapter: never locks on 'ch1' during SSR/hydration
   const nextLesson = useMemo(
     () => LESSONS.find((lesson) => !progress[lesson.id]?.completed) ?? null,
     [progress]
@@ -90,6 +89,9 @@ export default function LearnMapPage() {
     activeLessons.length > 0
       ? Math.round((activeDoneCount / activeLessons.length) * 100)
       : 0;
+  const activeSceneLabel = activeLessons[0]
+    ? SCENE_LABELS[activeLessons[0].sceneType]
+    : null;
   const firstLevel = activeLevels[0];
   const chapterPlayHref = firstLevel
     ? `/play/${activeChapter.id}/${firstLevel.id}`
@@ -177,11 +179,6 @@ export default function LearnMapPage() {
                   : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
               }`}
             >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: chapter.accentColor }}
-                aria-hidden="true"
-              />
               <span>Ch.{chapter.order}</span>
               {isComplete && (
                 <CheckCircle2
@@ -195,11 +192,11 @@ export default function LearnMapPage() {
       </nav>
 
       {/* 2-Column Master-Detail Layout */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
-        {/* Left Sidebar: 10 Chapters grouped into 3 Learning Stages */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[324px_minmax(0,1fr)]">
+        {/* Left Sidebar: 10 Chapters grouped into 3 Stages — unified calm palette */}
         <aside
           aria-label="Danh sách 10 chương Python"
-          className="hidden space-y-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-2xs lg:sticky lg:top-20 lg:block"
+          className="hidden space-y-5 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-2xs lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
         >
           {stageGroups.map((group) => (
             <div key={group.id} className="space-y-1.5">
@@ -223,20 +220,25 @@ export default function LearnMapPage() {
                       onClick={() => setPickedChapterId(chapter.id)}
                       className={`group flex w-full items-center justify-between gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition cursor-pointer ${
                         isSelected
-                          ? 'border-[var(--accent-blue)]/45 bg-[var(--accent-blue-soft)]/70 shadow-2xs'
+                          ? 'border-[var(--accent-blue)]/40 bg-[var(--accent-blue-soft)]/55 shadow-2xs'
                           : 'border-transparent bg-transparent hover:bg-[var(--bg-surface)]'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold text-white"
-                          style={{ backgroundColor: chapter.accentColor }}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold transition ${
+                            isSelected
+                              ? 'bg-[var(--accent-blue)] text-white'
+                              : isComplete
+                                ? 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
+                                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] group-hover:text-[var(--text-ink)]'
+                          }`}
                         >
                           {chapter.order}
                         </span>
                         <div className="min-w-0">
                           <div
-                            className={`truncate text-xs font-bold ${
+                            className={`line-clamp-2 text-xs font-bold leading-snug ${
                               isSelected
                                 ? 'text-[var(--accent-blue)]'
                                 : 'text-[var(--text-ink)]'
@@ -244,7 +246,7 @@ export default function LearnMapPage() {
                           >
                             {chapter.title}
                           </div>
-                          <div className="text-[11px] text-[var(--text-subtle)]">
+                          <div className="mt-0.5 text-[11px] text-[var(--text-subtle)]">
                             {done}/{chLessons.length} bài
                           </div>
                         </div>
@@ -273,32 +275,28 @@ export default function LearnMapPage() {
           ))}
         </aside>
 
-        {/* Right Detail Panel: Active Chapter Info + Vertical Step-by-Step Lesson Roadmap */}
+        {/* Right Detail Panel: Active Chapter Info + Vertical Lesson Roadmap */}
         {activeChapter && (
           <section
             data-testid="active-chapter-detail"
             className="overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xs"
           >
-            <div
-              className="h-1.5 w-full"
-              style={{ backgroundColor: activeChapter.accentColor }}
-              aria-hidden="true"
-            />
             <div className="p-6 sm:p-7">
-              {/* Chapter Header */}
+              {/* Chapter Header — single 2.5D scene badge, unified blue accent */}
               <div className="border-b border-[var(--border-subtle)] pb-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className="inline-flex items-center rounded-lg px-2.5 py-0.5 text-xs font-bold text-white"
-                      style={{ backgroundColor: activeChapter.accentColor }}
-                    >
-                      Chương {activeChapter.order}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-lg bg-[var(--accent-blue-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent-blue)]">
+                    Chương {activeChapter.order}
+                  </span>
+                  {activeSceneLabel && (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-muted)]">
+                      <Sparkles className="h-3 w-3 text-[var(--accent-blue)]" aria-hidden="true" />
+                      <span>Mô hình 2.5D: {activeSceneLabel}</span>
                     </span>
-                    <span className="text-xs font-semibold text-[var(--text-muted)]">
-                      {activeDoneCount}/{activeLessons.length} bài hoàn thành ({activePercent}%)
-                    </span>
-                  </div>
+                  )}
+                  <span className="text-xs font-semibold text-[var(--text-subtle)]">
+                    • {activeDoneCount}/{activeLessons.length} bài ({activePercent}%)
+                  </span>
                 </div>
 
                 <h2 className="mt-2.5 text-xl font-extrabold text-[var(--text-ink)] sm:text-2xl">
@@ -335,7 +333,7 @@ export default function LearnMapPage() {
                             isCompleted
                               ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald)] text-white'
                               : isNextUp
-                                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
                                 : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-muted)]'
                           }`}
                         >
@@ -349,7 +347,7 @@ export default function LearnMapPage() {
                           aria-hidden="true"
                           className={`my-1 w-0.5 flex-1 rounded-full ${
                             isCompleted
-                              ? 'bg-[var(--accent-emerald)]/50'
+                              ? 'bg-[var(--accent-emerald)]/45'
                               : 'bg-[var(--border-subtle)]'
                           }`}
                         />
@@ -378,14 +376,10 @@ export default function LearnMapPage() {
                                 <span>Đã xong</span>
                               </span>
                             ) : isNextUp ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-blue)] px-2 py-0.5 text-[11px] font-bold text-white">
+                              <span className="inline-flex items-center rounded-full bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-blue)]">
                                 Đang học tiếp theo
                               </span>
                             ) : null}
-                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-muted)]">
-                              <Sparkles className="h-3 w-3 text-[var(--accent-amber)]" aria-hidden="true" />
-                              <span>{SCENE_LABELS[lesson.sceneType]}</span>
-                            </span>
                           </div>
 
                           <h3 className="text-base font-bold text-[var(--text-ink)] group-hover:text-[var(--accent-blue)]">
@@ -396,7 +390,13 @@ export default function LearnMapPage() {
                           </p>
                         </div>
 
-                        <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-bold text-[var(--accent-blue)] transition group-hover:border-[var(--accent-blue)] group-hover:bg-[var(--accent-blue)] group-hover:text-white sm:self-center">
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl px-3.5 py-2 text-xs font-bold transition sm:self-center ${
+                            isNextUp
+                              ? 'bg-[var(--accent-blue)] text-white shadow-2xs group-hover:brightness-110'
+                              : 'border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] group-hover:border-[var(--accent-blue)] group-hover:text-[var(--accent-blue)]'
+                          }`}
+                        >
                           <span>{isCompleted ? 'Ôn lại' : 'Vào học'}</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
@@ -405,10 +405,10 @@ export default function LearnMapPage() {
                   );
                 })}
 
-                {/* Final Milestone: Direct Bridge to Chapter's Game Challenge */}
+                {/* Final Milestone: Calm Unified Bridge to Chapter's Game Challenge */}
                 <li className="relative flex gap-3.5">
                   <div className="flex flex-col items-center">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-ink)]">
                       <Gamepad2 className="h-4 w-4" aria-hidden="true" />
                     </div>
                   </div>
@@ -416,18 +416,18 @@ export default function LearnMapPage() {
                   <Link
                     href={chapterPlayHref}
                     data-testid="chapter-challenge-cta"
-                    className="group flex flex-1 flex-col justify-between gap-3 rounded-2xl border border-[var(--accent-amber)]/40 bg-[var(--accent-amber-soft)]/35 p-4 transition hover:border-[var(--accent-amber)] sm:flex-row sm:items-center"
+                    className="group flex flex-1 flex-col justify-between gap-3 rounded-2xl border border-[var(--border-strong)]/70 bg-[var(--bg-subtle)]/55 p-4 transition hover:border-[var(--accent-blue)] sm:flex-row sm:items-center"
                   >
                     <div className="space-y-0.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-amber-800 [[data-theme=dark]_&]:text-[var(--accent-amber)]">
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
                         Thực chiến Chương {activeChapter.order} • {activeLevels.length} màn chơi
                       </div>
-                      <div className="text-sm font-bold text-[var(--text-ink)]">
+                      <div className="text-sm font-bold text-[var(--text-ink)] group-hover:text-[var(--accent-blue)]">
                         Áp dụng kiến thức Chương {activeChapter.order} vào Đấu trường Robot 2.5D
                       </div>
                     </div>
 
-                    <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-[var(--accent-amber)] px-4 py-2 text-xs font-bold text-white shadow-2xs transition group-hover:brightness-110 sm:self-center">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-bold text-[var(--text-ink)] transition group-hover:border-[var(--accent-blue)] group-hover:bg-[var(--accent-blue)] group-hover:text-white sm:self-center">
                       <span>Chơi ngay</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>

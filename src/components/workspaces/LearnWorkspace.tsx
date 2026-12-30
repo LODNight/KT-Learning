@@ -233,10 +233,7 @@ export function LearnWorkspace({
           </Link>
 
           {chapter && (
-            <span
-              className="hidden shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white sm:inline-flex"
-              style={{ backgroundColor: chapter.accentColor }}
-            >
+            <span className="hidden shrink-0 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-ink)] sm:inline-flex">
               Ch.{chapter.order} • B.{lesson.order}
             </span>
           )}
@@ -316,7 +313,7 @@ export function LearnWorkspace({
           {nextLevelHref && (
             <Link
               href={nextLevelHref}
-              className="hidden items-center gap-1 rounded-lg border border-[var(--accent-amber)]/40 bg-[var(--accent-amber-soft)] px-2.5 py-1 text-xs font-bold text-amber-800 transition hover:brightness-95 lg:inline-flex [[data-theme=dark]_&]:text-[var(--accent-amber)]"
+              className="hidden items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-ink)] transition hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)] lg:inline-flex"
             >
               <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Thực chiến</span>
