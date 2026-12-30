@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Layers,
   Lightbulb,
+  Menu,
   Moon,
   RotateCcw,
   Star,
@@ -53,6 +54,14 @@ const ExecutionVisualizer = dynamic(
 
 const VictoryModal = dynamic(
   () => import('@/components/play/VictoryModal').then((m) => m.VictoryModal),
+  { ssr: false }
+);
+
+const LessonNavDrawer = dynamic(
+  () =>
+    import('@/components/workspaces/LessonNavDrawer').then(
+      (m) => m.LessonNavDrawer
+    ),
   { ssr: false }
 );
 
@@ -122,6 +131,7 @@ export function PlayWorkspace({
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
   const [selectedCmd, setSelectedCmd] = useState<string | null>(null);
   const [activeLayer, setActiveLayer] = useState<ActiveLayer>('mission');
+  const [isNavOpen, setIsNavOpen] = useState(false);
 
   const chapterCommands = useMemo(() => {
     const keys = CHAPTER_COMMANDS[level.chapterId] ?? Object.keys(ALL_ROBOT_COMMANDS);
@@ -254,6 +264,17 @@ export function PlayWorkspace({
       {/* Slim 48px Focus Header */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            data-testid="workspace-nav-toggle"
+            onClick={() => setIsNavOpen(true)}
+            aria-label="Mở menu chuyển hướng"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
+          >
+            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Mục lục</span>
+          </button>
+
           <Link
             href="/play"
             className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]"
@@ -352,6 +373,16 @@ export function PlayWorkspace({
       </header>
 
       {/* Floating Popover Layers (Đề bài / Gợi ý / Biến & Console) */}
+      {isNavOpen && (
+        <LessonNavDrawer
+          isOpen={isNavOpen}
+          mode="play"
+          currentChapterId={level.chapterId}
+          currentItemId={level.id}
+          onClose={() => setIsNavOpen(false)}
+        />
+      )}
+
       <FocusLayerPopover
         isOpen={activeLayer === 'mission'}
         title="Nhiệm vụ màn chơi"

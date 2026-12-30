@@ -13,6 +13,7 @@ import {
   FlaskConical,
   Gamepad2,
   Layers,
+  Menu,
   Moon,
   Pause,
   Play,
@@ -51,6 +52,14 @@ const ExecutionVisualizer = dynamic(
   () =>
     import('@/components/visualizer/ExecutionVisualizer').then(
       (m) => m.ExecutionVisualizer
+    ),
+  { ssr: false }
+);
+
+const LessonNavDrawer = dynamic(
+  () =>
+    import('@/components/workspaces/LessonNavDrawer').then(
+      (m) => m.LessonNavDrawer
     ),
   { ssr: false }
 );
@@ -119,6 +128,7 @@ export function LearnWorkspace({
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+  const [isNavOpen, setIsNavOpen] = useState(false);
 
   // Live 2.5D preview trace for Stage 1 (1. Kiến thức) so concepts are visual-first
   const previewTrace = useMemo(() => runPython(lesson.starterCode).steps, [lesson.starterCode]);
@@ -241,6 +251,17 @@ export function LearnWorkspace({
       {/* Slim 48px Focus Header with 2-Stage Switcher (① Kiến thức trọng tâm → ② Thực hành 2.5D) */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            data-testid="workspace-nav-toggle"
+            onClick={() => setIsNavOpen(true)}
+            aria-label="Mở menu chuyển hướng"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
+          >
+            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Mục lục</span>
+          </button>
+
           <Link
             href="/learn"
             className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]"
@@ -363,6 +384,16 @@ export function LearnWorkspace({
       </header>
 
       {/* Floating Inspector Layer (Biến & Console) in Practice Stage */}
+      {isNavOpen && (
+        <LessonNavDrawer
+          isOpen={isNavOpen}
+          mode="learn"
+          currentChapterId={lesson.chapterId}
+          currentItemId={lesson.id}
+          onClose={() => setIsNavOpen(false)}
+        />
+      )}
+
       <FocusLayerPopover
         isOpen={stage === 'practice' && isInspectorOpen}
         title="Biến, Kết quả in & Ngăn xếp"

@@ -8,6 +8,7 @@ import { useThemeStore } from '@/store/useThemeStore';
 import { CodeEditor } from '@/components/editor/CodeEditor';
 import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
 import { VictoryModal } from '@/components/play/VictoryModal';
+import { LessonNavDrawer } from '@/components/workspaces/LessonNavDrawer';
 
 vi.mock('next/dynamic', () => ({
   default: (loader: () => Promise<unknown>) => {
@@ -15,6 +16,7 @@ vi.mock('next/dynamic', () => ({
     if (src.includes('CodeEditor')) return CodeEditor;
     if (src.includes('ExecutionVisualizer')) return ExecutionVisualizer;
     if (src.includes('VictoryModal')) return VictoryModal;
+    if (src.includes('LessonNavDrawer')) return LessonNavDrawer;
     return () => null;
   },
 }));
@@ -165,6 +167,31 @@ describe('LearnWorkspace', () => {
     fireEvent.click(stageTab);
     expect(stageTab).toHaveAttribute('aria-selected', 'true');
     expect(codeTab).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('opens and closes the slide-over LessonNavDrawer from the Focus Header', () => {
+    const lesson = LESSONS[0];
+    render(<LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />);
+
+    expect(screen.queryByTestId('lesson-nav-drawer')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workspace-nav-toggle'));
+
+    const drawer = screen.getByTestId('lesson-nav-drawer');
+    expect(drawer).toBeInTheDocument();
+    expect(within(drawer).getByRole('link', { name: /^Học$/i })).toHaveAttribute(
+      'href',
+      '/learn'
+    );
+    expect(within(drawer).getByRole('link', { name: /^Game$/i })).toHaveAttribute(
+      'href',
+      '/play'
+    );
+    expect(
+      within(drawer).getByRole('link', { name: new RegExp(lesson.title) })
+    ).toHaveAttribute('aria-current', 'page');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByTestId('lesson-nav-drawer')).not.toBeInTheDocument();
   });
 });
 
