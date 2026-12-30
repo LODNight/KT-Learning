@@ -66,6 +66,16 @@ const mockGetDocs = vi.hoisted(() =>
   )
 );
 
+vi.mock('@/lib/firebase/env', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/firebase/env')>();
+  return {
+    ...actual,
+    get isFirebaseConfigured() {
+      return Boolean(mockDbRef.current) || actual.isFirebaseConfigured;
+    },
+  };
+});
+
 vi.mock('@/lib/firebase/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/firebase/config')>();
   return {

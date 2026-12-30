@@ -20,12 +20,12 @@ import {
 import { AuthModal } from '@/components/auth/AuthModal';
 import {
   CHAPTERS,
-  LESSONS,
-  getLessonsByChapter,
-  getLevelsByChapter,
-} from '@/content';
-import { isFirebaseConfigured } from '@/lib/firebase/config';
-import { computeTotals } from '@/lib/firebase/progressSync';
+  LESSON_CATALOG as LESSONS,
+  getLessonCatalogByChapter as getLessonsByChapter,
+  getLevelCatalogByChapter as getLevelsByChapter,
+} from '@/content/catalog';
+import { isFirebaseConfigured } from '@/lib/firebase/env';
+import { computeTotals } from '@/lib/progressUtils';
 import { useProgressStore } from '@/store/useProgressStore';
 import { MAX_MVP_LEVELS, MAX_MVP_STARS } from '@/types/progress';
 

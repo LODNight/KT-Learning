@@ -3,8 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Gamepad2, Star } from 'lucide-react';
-import { CHAPTERS, getLevelsByChapter } from '@/content';
-import { computeTotals } from '@/lib/firebase/progressSync';
+import {
+  CHAPTERS,
+  getLevelCatalogByChapter as getLevelsByChapter,
+} from '@/content/catalog';
+import { computeTotals } from '@/lib/progressUtils';
 import { useProgressStore } from '@/store/useProgressStore';
 import type { EditorMode } from '@/types/content';
 import { MAX_MVP_LEVELS, MAX_MVP_STARS } from '@/types/progress';

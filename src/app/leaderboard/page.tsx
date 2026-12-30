@@ -12,8 +12,8 @@ import {
   Trophy,
   User,
 } from 'lucide-react';
-import { isFirebaseConfigured } from '@/lib/firebase/config';
-import { computeTotals, fetchLeaderboard } from '@/lib/firebase/progressSync';
+import { isFirebaseConfigured } from '@/lib/firebase/env';
+import { computeTotals } from '@/lib/progressUtils';
 import { useProgressStore } from '@/store/useProgressStore';
 import { MAX_MVP_LEVELS, MAX_MVP_STARS, type LeaderboardEntry } from '@/types/progress';
 
@@ -79,6 +79,7 @@ export default function LeaderboardPage() {
     setLoading(true);
     setErrorMessage(null);
     try {
+      const { fetchLeaderboard } = await import('@/lib/firebase/progressSync');
       const data = await fetchLeaderboard(20);
       setEntries(data);
     } catch {

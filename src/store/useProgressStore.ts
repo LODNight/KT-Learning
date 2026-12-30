@@ -1,17 +1,15 @@
 import { create } from 'zustand';
-import { isFirebaseConfigured } from '@/lib/firebase/config';
+import { isFirebaseConfigured } from '@/lib/firebase/env';
 import {
   clearLocalProgress,
   clearUserLocalProgress,
-  fetchRemoteProgress,
   loadLocalProgress,
   loadUserLocalProgress,
   mergeProgressMaps,
   sanitizeProgressMap,
   saveLocalProgress,
   saveUserLocalProgress,
-  syncProgressToCloud,
-} from '@/lib/firebase/progressSync';
+} from '@/lib/progressUtils';
 import type { ItemProgress, UserProfile, UserProgressMap } from '@/types/progress';
 
 export interface ImportProgressResult {
@@ -63,6 +61,7 @@ async function syncProgressIfSignedIn(
 
   setSyncing(true);
   try {
+    const { syncProgressToCloud } = await import('@/lib/firebase/progressSync');
     await syncProgressToCloud(
       user.uid,
       { displayName: user.displayName, photoURL: user.photoURL ?? null },
@@ -205,6 +204,9 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
 
     const promise = (async () => {
       try {
+        const { fetchRemoteProgress, syncProgressToCloud } = await import(
+          '@/lib/firebase/progressSync'
+        );
         const remote = await fetchRemoteProgress(user.uid);
         if (seq !== syncSeq || get().user?.uid !== user.uid) {
           return;

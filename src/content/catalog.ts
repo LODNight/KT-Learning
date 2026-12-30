@@ -1,0 +1,72 @@
+import type { EditorMode, LabSceneType } from '@/types/content';
+export { CHAPTERS } from './chapters';
+
+export interface LessonCatalogItem {
+  id: string;
+  chapterId: string;
+  order: number;
+  title: string;
+  subtitleVi: string;
+  sceneType: LabSceneType;
+}
+
+export interface LevelCatalogItem {
+  id: string;
+  chapterId: string;
+  order: number;
+  title: string;
+  descriptionVi: string;
+  editorMode: EditorMode;
+}
+
+/**
+ * Lightweight metadata-only catalog for Home, Learn/Play maps, and Profile.
+ * Excludes starterCode, referenceSolution, initialWorld, lineExplanationsVi, and hintsVi
+ * so client bundles stay small as curriculum scales to 10 chapters.
+ */
+export const LESSON_CATALOG: LessonCatalogItem[] = [
+  { id: 'ch1-l1', chapterId: 'ch1', order: 1, title: 'Biến là những chiếc hộp có nhãn', subtitleVi: 'Lưu trữ và cập nhật thông tin cho Robot', sceneType: 'variables' },
+  { id: 'ch1-l2', chapterId: 'ch1', order: 2, title: 'Kiểu dữ liệu và phép tính cơ bản', subtitleVi: 'Phân biệt int, float, bool và str', sceneType: 'variables' },
+  { id: 'ch2-l1', chapterId: 'ch2', order: 1, title: 'Rẽ nhánh đơn giản với if và else', subtitleVi: 'Kiểm tra một điều kiện rồi chọn 1 trong 2 hướng', sceneType: 'branching' },
+  { id: 'ch2-l2', chapterId: 'ch2', order: 2, title: 'Nhiều lựa chọn với elif', subtitleVi: 'Xếp hạng điểm số qua nhiều bậc điều kiện', sceneType: 'branching' },
+  { id: 'ch2-l3', chapterId: 'ch2', order: 3, title: 'Kết hợp điều kiện với and, or, not', subtitleVi: 'Ra quyết định thông minh từ nhiều tín hiệu cùng lúc', sceneType: 'branching' },
+  { id: 'ch3-l1', chapterId: 'ch3', order: 1, title: 'Vòng lặp for với range()', subtitleVi: 'Lặp lại hành động đúng số lần biết trước', sceneType: 'loop' },
+  { id: 'ch3-l2', chapterId: 'ch3', order: 2, title: 'Vòng lặp while chạy theo điều kiện', subtitleVi: 'Tiếp tục bước đi cho đến khi điều kiện dừng xảy ra', sceneType: 'loop' },
+  { id: 'ch3-l3', chapterId: 'ch3', order: 3, title: 'Điều khiển vòng lặp bằng break và continue', subtitleVi: 'Bỏ qua lượt không cần thiết hoặc dừng sớm khi đủ mục tiêu', sceneType: 'loop' },
+  { id: 'ch4-l1', chapterId: 'ch4', order: 1, title: 'Tạo danh sách, chỉ số và thêm phần tử', subtitleVi: 'Gom nhiều dữ liệu vào một biến list duy nhất', sceneType: 'list' },
+  { id: 'ch4-l2', chapterId: 'ch4', order: 2, title: 'Duyệt danh sách và lấy phần tử bằng pop()', subtitleVi: 'Tính toán trên toàn bộ phần tử rồi bóc phần tử cuối ra dùng', sceneType: 'list' },
+  { id: 'ch5-l1', chapterId: 'ch5', order: 1, title: 'Viết hàm đầu tiên với def và tham số', subtitleVi: 'Đóng gói một tác vụ quen thuộc để gọi lại nhiều lần', sceneType: 'function' },
+  { id: 'ch5-l2', chapterId: 'ch5', order: 2, title: 'Trả kết quả về bằng return', subtitleVi: 'Biến hàm thành cỗ máy tính toán trả về giá trị tái sử dụng', sceneType: 'function' },
+];
+
+export const LEVEL_CATALOG: LevelCatalogItem[] = [
+  { id: 'ch1-lv1', chapterId: 'ch1', order: 1, title: 'Bước chân biến số', descriptionVi: 'Điền giá trị đúng cho hai biến so_buoc_nhat và so_buoc_dich để Robot tiến tới nhặt viên pha lê năng lượng rồi đi về ô đích.', editorMode: 'fill-blank' },
+  { id: 'ch1-lv2', chapterId: 'ch1', order: 2, title: 'Gỡ lỗi mật mã trạm số', descriptionVi: 'Trạm dữ liệu phía trước phát ra con số 15, cổng yêu cầu mật mã gấp đôi (30). Hãy chạy thử, quan sát giá trị biến mat_ma và sửa lỗi để mở cổng!', editorMode: 'debug' },
+  { id: 'ch1-lv3', chapterId: 'ch1', order: 3, title: 'Thu thập và cộng năng lượng', descriptionVi: 'Hãy tự điều khiển Robot nhặt cả 2 tinh thể (giá trị 12 và 18), lưu chúng vào hai biến, tính biến tong = a + b, in tong ra màn hình rồi đi về ô đích!', editorMode: 'free' },
+  { id: 'ch2-lv1', chapterId: 'ch2', order: 1, title: 'Đọc tín hiệu bật công tắc', descriptionVi: 'Trạm dữ liệu ngay dưới chân Robot gửi tín hiệu "mo". Hãy hoàn thiện điều kiện if để Robot bật công tắc mở cổng rồi băng qua đích!', editorMode: 'fill-blank' },
+  { id: 'ch2-lv2', chapterId: 'ch2', order: 2, title: 'Ngã rẽ bị ngược hướng', descriptionVi: 'Robot biết dùng is_blocked() để phát hiện bức tường trước mặt, nhưng lại rẽ nhầm hướng đâm vào tường phía Bắc! Hãy sửa lại nhánh if để Robot đi xuống nhặt pha lê và về đích.', editorMode: 'debug' },
+  { id: 'ch2-lv3', chapterId: 'ch2', order: 3, title: 'Bộ giải mã 3 mức if / elif / else', descriptionVi: 'Quét mức tín hiệu muc từ trạm phía trước: nếu muc == 1 gửi mã 100, elif muc == 2 gửi mã 200, ngược lại (else) gửi mã 300. Mở cổng, nhặt ngôi sao và tiến về ô đích!', editorMode: 'free' },
+  { id: 'ch2-lv4', chapterId: 'ch2', order: 4, title: 'Trạm gác hai điều kiện với and', descriptionVi: 'Cổng bảo mật chỉ mở khi Robot VỪA có thẻ từ trong túi (has_item()) VỪA thấy cổng trước mặt đang đóng (is_blocked()). Hãy nhặt thẻ, kiểm tra cả hai điều kiện bằng toán tử and rồi bật công tắc!', editorMode: 'free' },
+  { id: 'ch3-lv1', chapterId: 'ch3', order: 1, title: 'Thu hoạch hàng pha lê với for', descriptionVi: 'Trên con đường thẳng có 4 viên pha lê xếp liên tiếp nhau. Hãy điền đúng số lượt lặp trong range(...) để Robot nhặt sạch cả 4 viên chỉ bằng 4 dòng lệnh!', editorMode: 'fill-blank' },
+  { id: 'ch3-lv2', chapterId: 'ch3', order: 2, title: 'Thoát khỏi vòng lặp vô hạn', descriptionVi: 'Hãy chạy thử đoạn code bên dưới — Robot đang bị kẹt trong vòng lặp while! Quan sát giá trị biến so_buoc và sửa đúng 1 dòng để Robot nhặt tinh thể và về đích.', editorMode: 'debug' },
+  { id: 'ch3-lv3', chapterId: 'ch3', order: 3, title: 'Tuần tra 3 cạnh đảo bằng while lồng for', descriptionVi: 'Ba viên pha lê nằm ngay ở ba góc của hòn đảo hình chữ C. Hãy kết hợp vòng lặp for 3 lần với while not is_blocked(): để Robot tự đi tới cuối mỗi cạnh, nhặt pha lê, rẽ phải và tiến vào đích!', editorMode: 'free' },
+  { id: 'ch3-lv4', chapterId: 'ch3', order: 4, title: 'Lọc mẫu rỗng với continue', descriptionVi: 'Trên đường có 4 mẫu năng lượng [10, 0, 25, 15], trong đó mẫu 0 là mẫu rỗng. Hãy dùng vòng lặp nhặt cả 4 mẫu, dùng continue để bỏ qua mẫu bằng 0 khi cộng dồn vào biến tong, in tong ra màn hình rồi về đích!', editorMode: 'free' },
+  { id: 'ch4-lv1', chapterId: 'ch4', order: 1, title: 'Chọn đúng mật mã theo chỉ số list', descriptionVi: 'Kho kiện hàng chứa danh sách [14, 28, 42, 56]. Cổng đang yêu cầu mã 42. Hãy sửa chỉ số trong ngoặc vuông để lấy đúng phần tử thứ 3 trong danh sách!', editorMode: 'fill-blank' },
+  { id: 'ch4-lv2', chapterId: 'ch4', order: 2, title: 'Gỡ lỗi vượt chỉ số danh sách', descriptionVi: 'Chương trình thêm 40 vào danh sách kiện hàng [10, 20, 30] rồi cộng tổng để gửi mã 100, nhưng đang gặp lỗi khi duyệt danh sách. Hãy chạy thử, đọc báo lỗi và sửa lại!', editorMode: 'debug' },
+  { id: 'ch4-lv3', chapterId: 'ch4', order: 3, title: 'Lưu pha lê vào list & mở khóa bằng max()', descriptionVi: 'Hãy nhặt 3 tinh thể phía trên và cất từng giá trị vào một danh sách bằng .append(). Sau đó tìm giá trị lớn nhất bằng max(vat_pham), đi xuống trạm dữ liệu gửi mã đó để mở cổng về đích!', editorMode: 'free' },
+  { id: 'ch5-lv1', chapterId: 'ch5', order: 1, title: 'Hoàn thiện hàm trả về với return', descriptionVi: 'Hàm tinh_ma(x) đã tính sẵn công thức x * 2 + 3 nhưng còn thiếu lệnh return nên trả về None. Hãy điền đúng lệnh return để mở cổng mật mã 17!', editorMode: 'fill-blank' },
+  { id: 'ch5-lv2', chapterId: 'ch5', order: 2, title: 'Phân biệt print và return trong hàm', descriptionVi: 'Hàm tinh_nang_luong(muc, he_so) tính đúng số 24 nhưng cổng vẫn không chịu mở! Hãy chạy thử, quan sát giá trị biến ma trong bộ nhớ rồi sửa lại cho đúng.', editorMode: 'debug' },
+  { id: 'ch5-lv3', chapterId: 'ch5', order: 3, title: 'Thử thách tổng hợp: Thiết kế hàm mở cổng', descriptionVi: 'Màn tốt nghiệp! Hãy viết hàm tinh_ma_cong(a, b, c) trả về tổng của 3 tham số. Điều khiển Robot đi lên nhặt 2 tinh thể (6 và 9), ghé trạm dữ liệu quét giá trị gốc (5), gọi hàm để tính mật mã 20, gửi mã mở cổng và chạm đích!', editorMode: 'free' },
+];
+
+export function getLessonCatalogByChapter(chapterId: string): LessonCatalogItem[] {
+  return LESSON_CATALOG.filter((item) => item.chapterId === chapterId).sort(
+    (a, b) => a.order - b.order
+  );
+}
+
+export function getLevelCatalogByChapter(chapterId: string): LevelCatalogItem[] {
+  return LEVEL_CATALOG.filter((item) => item.chapterId === chapterId).sort(
+    (a, b) => a.order - b.order
+  );
+}

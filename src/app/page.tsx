@@ -13,8 +13,8 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import { CHAPTERS, LESSONS, LEVELS } from '@/content';
-import { computeTotals } from '@/lib/firebase/progressSync';
+import { CHAPTERS, LESSON_CATALOG as LESSONS, LEVEL_CATALOG as LEVELS } from '@/content/catalog';
+import { computeTotals } from '@/lib/progressUtils';
 import { useProgressStore } from '@/store/useProgressStore';
 import { MAX_MVP_LEVELS, MAX_MVP_STARS } from '@/types/progress';
 

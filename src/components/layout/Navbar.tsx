@@ -17,8 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { AuthModal } from '@/components/auth/AuthModal';
-import { signOutUser } from '@/lib/firebase/auth';
-import { computeTotals } from '@/lib/firebase/progressSync';
+import { computeTotals } from '@/lib/progressUtils';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
 import { MAX_MVP_STARS } from '@/types/progress';
@@ -45,6 +44,7 @@ export function Navbar() {
 
   const handleSignOut = async () => {
     try {
+      const { signOutUser } = await import('@/lib/firebase/auth');
       await signOutUser();
     } finally {
       clearUser();

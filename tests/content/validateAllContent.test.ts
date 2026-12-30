@@ -9,6 +9,7 @@ import {
   getLevel,
   getLevelsByChapter,
 } from '@/content';
+import { LESSON_CATALOG, LEVEL_CATALOG } from '@/content/catalog';
 import { evaluateLevel } from '@/engine/evaluator';
 import { runPython } from '@/engine/python';
 import type { EditorMode, LabSceneType } from '@/types/content';
@@ -41,6 +42,29 @@ const EXPECTED_LEVEL_MODES: Record<string, EditorMode[]> = {
 };
 
 describe('KT-Learning 5-chapter curriculum content validation', () => {
+  it('keeps lightweight catalog metadata 100% synchronized with full LESSONS and LEVELS', () => {
+    expect(LESSON_CATALOG).toEqual(
+      LESSONS.map(({ id, chapterId, order, title, subtitleVi, sceneType }) => ({
+        id,
+        chapterId,
+        order,
+        title,
+        subtitleVi,
+        sceneType,
+      }))
+    );
+    expect(LEVEL_CATALOG).toEqual(
+      LEVELS.map(({ id, chapterId, order, title, descriptionVi, editorMode }) => ({
+        id,
+        chapterId,
+        order,
+        title,
+        descriptionVi,
+        editorMode,
+      }))
+    );
+  });
+
   it('exposes exactly 5 chapters, 12 lessons, and MAX_MVP_LEVELS (17) levels with unique IDs', () => {
     expect(CHAPTERS).toHaveLength(5);
     expect(CHAPTERS.map((c) => c.id)).toEqual([...EXPECTED_CHAPTER_IDS]);

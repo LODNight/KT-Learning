@@ -3,8 +3,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, CheckCircle2, Gamepad2, Sparkles } from 'lucide-react';
-import { CHAPTERS, LESSONS, getLessonsByChapter } from '@/content';
-import { computeTotals } from '@/lib/firebase/progressSync';
+import {
+  CHAPTERS,
+  LESSON_CATALOG as LESSONS,
+  getLessonCatalogByChapter as getLessonsByChapter,
+} from '@/content/catalog';
+import { computeTotals } from '@/lib/progressUtils';
 import { useProgressStore } from '@/store/useProgressStore';
 import type { LabSceneType } from '@/types/content';
 

@@ -18,6 +18,12 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+vi.mock('@/lib/firebase/env', () => ({
+  get isFirebaseConfigured() {
+    return mockState.firebaseConfigured;
+  },
+}));
+
 vi.mock('@/lib/firebase/config', () => ({
   get isFirebaseConfigured() {
     return mockState.firebaseConfigured;

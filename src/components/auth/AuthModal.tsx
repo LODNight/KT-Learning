@@ -2,12 +2,7 @@
 
 import React, { useEffect, useId, useState } from 'react';
 import { CloudOff, LogIn, Mail, Sparkles, UserPlus, X } from 'lucide-react';
-import {
-  signInWithEmail,
-  signInWithGoogle,
-  signUpWithEmail,
-} from '@/lib/firebase/auth';
-import { isFirebaseConfigured } from '@/lib/firebase/config';
+import { isFirebaseConfigured } from '@/lib/firebase/env';
 
 export interface AuthModalProps {
   isOpen: boolean;
@@ -77,6 +72,7 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setErrorMessage(null);
     setSubmitting(true);
     try {
+      const { signInWithGoogle } = await import('@/lib/firebase/auth');
       await signInWithGoogle();
       onClose();
     } catch (err) {
@@ -94,8 +90,10 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setSubmitting(true);
     try {
       if (tab === 'signup') {
+        const { signUpWithEmail } = await import('@/lib/firebase/auth');
         await signUpWithEmail(email.trim(), password, displayName.trim());
       } else {
+        const { signInWithEmail } = await import('@/lib/firebase/auth');
         await signInWithEmail(email.trim(), password);
       }
       onClose();

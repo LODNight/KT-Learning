@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { Navbar } from '@/components/layout/Navbar';
-import { subscribeAuthState } from '@/lib/firebase/auth';
+import { isFirebaseConfigured } from '@/lib/firebase/env';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
 
@@ -17,15 +17,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     hydrateTheme();
     hydrateFromLocal();
 
-    const unsubscribe = subscribeAuthState((fbUser) => {
-      if (fbUser) {
-        void syncOnLogin(fbUser);
-      } else {
-        clearUser();
-      }
+    if (!isFirebaseConfigured) {
+      clearUser();
+      return;
+    }
+
+    let active = true;
+    let unsubscribe = () => {};
+
+    void import('@/lib/firebase/auth').then(({ subscribeAuthState }) => {
+      if (!active) return;
+      unsubscribe = subscribeAuthState((fbUser) => {
+        if (fbUser) {
+          void syncOnLogin(fbUser);
+        } else {
+          clearUser();
+        }
+      });
     });
 
     return () => {
+      active = false;
       unsubscribe();
     };
   }, [clearUser, hydrateFromLocal, hydrateTheme, syncOnLogin]);
