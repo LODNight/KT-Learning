@@ -2,6 +2,7 @@ import React from 'react';
 import { formatPyValue } from '@/engine/python/builtins';
 import { parse, type StmtNode } from '@/engine/python/parser';
 import type { TraceStep } from '@/types/trace';
+import { isoCubeFaces, projectIso } from '../isoMath';
 import {
   DEFAULT_LAB_VIEWBOX,
   type IsoTooltipInfo,
@@ -203,7 +204,13 @@ function evaluateWaterfall(
       return { spec, status: 'skipped' };
     }
     if (spec.keyword === 'else') {
-      if (enteredElse || (evalByLine.size > 0 && idx > 0 && gates.slice(0, idx).every((g) => evalByLine.get(g.line) === false) && step.line >= spec.bodyStartLine)) {
+      if (
+        enteredElse ||
+        (evalByLine.size > 0 &&
+          idx > 0 &&
+          gates.slice(0, idx).every((g) => evalByLine.get(g.line) === false) &&
+          step.line >= spec.bodyStartLine)
+      ) {
         matchedGateIdx = idx;
         return { spec, status: 'true' };
       }
@@ -248,6 +255,13 @@ function pickTravellingVar(vars: LabVarEntry[], expr: string): LabVarEntry | nul
   return vars[0];
 }
 
+/**
+ * True 2:1 Isometric Waterfall Gates scene for if / elif / else.
+ * - Cascade spine runs along the isometric Y axis (0, idx * 1.9).
+ * - Each if/elif gate is a genuine 2.5D twin-pillar isometric scanner arch.
+ * - Each gate's True/Matched lane branches along the isometric X axis (1.05, 1.95).
+ * - Travelling 2.5D variable cube glides along the isometric track into the matched lane.
+ */
 export function renderBranchingScene({
   step,
   allSteps,
@@ -270,7 +284,6 @@ export function renderBranchingScene({
     allSteps
   );
 
-  // If no chain exists at all, show a clean empty prompt gate
   if (evaluated.length === 0) {
     return {
       content: (
@@ -278,21 +291,21 @@ export function renderBranchingScene({
           <ShadedCube
             cx={320}
             cy={186}
-            w={92}
-            h={44}
-            depth={20}
+            w={82}
+            h={41}
+            depth={15}
             fill="var(--iso-top)"
             stroke="var(--border-strong)"
           />
           <text
             x={320}
-            y={240}
+            y={238}
             textAnchor="middle"
             fontSize="12"
             fontWeight="600"
             fill="var(--text-muted)"
           >
-            Thêm câu lệnh if / elif / else để xem chuỗi trạm kiểm duyệt 2.5D
+            Thêm câu lệnh if / elif / else để xem cổng kiểm duyệt 2.5D
           </text>
         </g>
       ),
@@ -301,21 +314,17 @@ export function renderBranchingScene({
   }
 
   const gateCount = evaluated.length;
-  const rowGap = 86;
-  const startY = 86;
-  const gateX = 216;
-  const branchLaneX = 488;
-  const bottomY = startY + (gateCount - 1) * rowGap;
-  const hasShelf = vars.length > 1;
-  const shelfY = bottomY + 76;
-  const viewHeight = Math.max(360, hasShelf ? shelfY + 56 : bottomY + 92);
+  const stepY = 1.95; // isometric spacing along Y axis between consecutive gates
+  const originX = 330;
+  const originY = 112;
 
-  const viewBox: LabViewBox = {
-    minX: 0,
-    minY: 0,
-    width: 640,
-    height: viewHeight,
+  const toScreen = (x: number, y: number, z = 0) => {
+    const p = projectIso(x, y, z);
+    return { sx: originX + p.sx, sy: originY + p.sy };
   };
+
+  // Entry track tile right before gate 0 along -Y
+  const entryTile = toScreen(0, -1.0);
 
   const focusIdx =
     matchedGateIdx >= 0 ? matchedGateIdx : activeGateIdx >= 0 ? activeGateIdx : 0;
@@ -323,10 +332,36 @@ export function renderBranchingScene({
   const travellingVar = pickTravellingVar(vars, focusGate?.spec.label ?? '');
   const shelfVars = vars.filter((v) => v.name !== travellingVar?.name).slice(0, 4);
 
-  // Travelling variable cube glides down the spine to active gate, then slides right onto matched branch lane
-  const tokenX =
-    phase === 'routed' && matchedGateIdx >= 0 ? branchLaneX : gateX - 118;
-  const tokenY = startY + Math.max(0, activeGateIdx >= 0 ? activeGateIdx : 0) * rowGap;
+  // Compute travelling variable cube's true isometric target position
+  const tokenPos =
+    phase === 'routed' && matchedGateIdx >= 0
+      ? toScreen(1.95, matchedGateIdx * stepY)
+      : phase === 'evaluating' && activeGateIdx >= 0
+        ? toScreen(0, activeGateIdx * stepY)
+        : entryTile;
+
+  // Auto-fit viewBox tightly around all isometric elements
+  const lastGatePos = toScreen(0, (gateCount - 1) * stepY);
+  const lastBridgeEnd = toScreen(1.95, (gateCount - 1) * stepY);
+  const firstBridgeEnd = toScreen(1.95, 0);
+  const shelfY = Math.max(lastGatePos.sy, lastBridgeEnd.sy) + 74;
+
+  const minX = Math.min(lastGatePos.sx - 205, entryTile.sx - 90);
+  const maxX = Math.max(firstBridgeEnd.sx + 130, lastBridgeEnd.sx + 130);
+  const minY = entryTile.sy - 88;
+  const maxY =
+    shelfVars.length > 0
+      ? shelfY + 52
+      : Math.max(lastGatePos.sy + 58, lastBridgeEnd.sy + 58);
+
+  const rawW = maxX - minX;
+  const rawH = maxY - minY;
+  const viewBox: LabViewBox = {
+    minX: Math.round(minX),
+    minY: Math.round(minY),
+    width: Math.max(580, Math.round(rawW)),
+    height: Math.max(340, Math.round(rawH)),
+  };
 
   const overallResult =
     matchedGateIdx >= 0
@@ -337,60 +372,53 @@ export function renderBranchingScene({
 
   const content = (
     <g data-testid="branch-waterfall-chain">
-      {/* Vertical spine connecting gates in cascade */}
-      {evaluated.map((item, idx) => {
-        if (idx >= gateCount - 1) return null;
-        const y1 = startY + idx * rowGap + 24;
-        const y2 = startY + (idx + 1) * rowGap - 24;
-        const isFlowingDown = item.status === 'false';
-        const isCut = item.status === 'true' || item.status === 'skipped';
+      {/* Entry Isometric Tile (before Gate 0) */}
+      {(() => {
+        const slab = isoCubeFaces(entryTile.sx, entryTile.sy, 62, 31, 11);
         return (
-          <g key={`spine-${item.spec.id}`}>
+          <g>
+            <polygon points={slab.top} fill="var(--iso-top)" stroke="var(--border-subtle)" />
+            <polygon points={slab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
+            <polygon points={slab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
             <line
-              x1={gateX}
-              y1={y1}
-              x2={gateX}
-              y2={y2}
-              stroke={
-                isFlowingDown
-                  ? 'var(--accent-rose)'
-                  : isCut
-                    ? 'var(--border-subtle)'
-                    : 'var(--border-strong)'
-              }
-              strokeWidth={isFlowingDown ? 3 : 2}
-              strokeDasharray={isCut ? '4 4' : undefined}
-              opacity={isCut ? 0.45 : 0.9}
+              x1={entryTile.sx + 8}
+              y1={entryTile.sy - 4}
+              x2={entryTile.sx - 10}
+              y2={entryTile.sy + 5}
+              stroke="var(--accent-blue)"
+              strokeWidth={2.8}
+              strokeLinecap="round"
+              opacity={0.75}
             />
-            {isFlowingDown && (
-              <polygon
-                points={`${gateX - 5},${y2 - 7} ${gateX + 5},${y2 - 7} ${gateX},${y2 + 1}`}
-                fill="var(--accent-rose)"
-              />
-            )}
           </g>
         );
-      })}
+      })()}
 
-      {/* Waterfall Gate Cards (2.5D isometric pedestal + gate plaque + status bridge) */}
+      {/* Isometric Gate Rows painted back-to-front (idx = 0 -> gateCount - 1) */}
       {evaluated.map((item, idx) => {
-        const cy = startY + idx * rowGap;
+        const yCoord = idx * stepY;
+        const gatePos = toScreen(0, yCoord);
+        const bridgeMid = toScreen(1.02, yCoord);
+        const bridgeEnd = toScreen(1.95, yCoord);
+        const nextConnector = idx < gateCount - 1 ? toScreen(0, yCoord + stepY * 0.5) : null;
+
         const { spec, status } = item;
         const isPrimary = idx === focusIdx;
         const isTrue = status === 'true';
         const isFalse = status === 'false';
         const isSkipped = status === 'skipped';
+        const isElse = spec.keyword === 'else';
 
-        const accent = isTrue
+        const signalColor = isTrue
           ? 'var(--accent-emerald)'
           : isFalse
             ? 'var(--accent-rose)'
-            : spec.keyword === 'elif'
-              ? 'var(--accent-amber)'
-              : 'var(--accent-blue)';
+            : isSkipped
+              ? 'var(--iso-wall-top)'
+              : 'var(--accent-amber)';
 
         const statusLabel = isTrue
-          ? spec.keyword === 'else'
+          ? isElse
             ? 'Vào nhánh ✓'
             : 'Đúng (True)'
           : isFalse
@@ -399,24 +427,24 @@ export function renderBranchingScene({
               ? 'Bỏ qua'
               : 'Chờ';
 
-        const gateText =
-          spec.keyword === 'else'
-            ? 'else:'
-            : `${spec.keyword} ${truncateText(spec.label, 18)}:`;
+        const plaqueText = isElse ? 'else' : `${spec.keyword} ${truncateText(spec.label, 16)}`;
+        const plaqueW = Math.max(96, plaqueText.length * 7.2 + 24);
+        const plaqueX = gatePos.sx - 56 - plaqueW / 2;
+        const plaqueY = gatePos.sy - 36;
 
         const tip: IsoTooltipInfo = {
           id: `branch-gate-${idx}`,
           title: `Cổng ${idx + 1}: ${spec.keyword}`,
           badge: statusLabel,
           badgeTone: isTrue ? 'emerald' : isFalse ? 'rose' : isSkipped ? 'slate' : 'amber',
-          valueText: spec.keyword === 'else' ? 'Nhánh mặc định' : spec.label,
+          valueText: isElse ? 'Nhánh mặc định (else)' : spec.label,
           detail: isTrue
-            ? `Điều kiện tại dòng ${spec.line} khớp → khối biến rẽ vào nhánh này và bỏ qua mọi cổng phía dưới.`
+            ? `Điều kiện tại dòng ${spec.line} khớp → khối biến rẽ sang cầu xanh lục.`
             : isFalse
-              ? `Điều kiện tại dòng ${spec.line} trả về False → trượt xuống cổng kiểm duyệt tiếp theo.`
+              ? `Điều kiện tại dòng ${spec.line} trả về False → trượt tiếp xuống cổng kế tiếp.`
               : isSkipped
                 ? `Bị bỏ qua vì cổng phía trên đã Đúng trước đó.`
-                : `Chưa tới lượt kiểm tra cổng dòng ${spec.line}.`,
+                : `Chờ kiểm tra điều kiện tại dòng ${spec.line}.`,
         };
 
         return (
@@ -424,142 +452,248 @@ export function renderBranchingScene({
             key={spec.id}
             data-testid={`branch-gate-${idx}`}
             data-status={status}
-            opacity={isSkipped ? 0.38 : 1}
+            opacity={isSkipped ? 0.36 : 1}
             {...interactiveProps(tip)}
           >
-            {/* Horizontal bridge connecting gate to result lane */}
-            <line
-              x1={gateX + 94}
-              y1={cy}
-              x2={branchLaneX - 46}
-              y2={cy}
-              stroke={isTrue ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
-              strokeWidth={isTrue ? 5 : 2}
-              strokeDasharray={isTrue ? undefined : '5 5'}
-              opacity={isTrue ? 0.95 : 0.6}
-            />
-            {isTrue && (
-              <polygon
-                points={`${branchLaneX - 54},${cy - 6} ${branchLaneX - 54},${cy + 6} ${branchLaneX - 42},${cy}`}
-                fill="var(--accent-emerald)"
-              />
-            )}
+            {/* Isometric connector slab down to next gate (along +Y) */}
+            {nextConnector && (() => {
+              const connSlab = isoCubeFaces(nextConnector.sx, nextConnector.sy, 52, 26, 10);
+              const isFlowingDown = isFalse;
+              return (
+                <g opacity={isTrue || isSkipped ? 0.4 : 1}>
+                  <polygon
+                    points={connSlab.top}
+                    fill={isFlowingDown ? 'var(--accent-rose-soft)' : 'var(--iso-top)'}
+                    stroke={isFlowingDown ? 'var(--accent-rose)' : 'var(--border-subtle)'}
+                    strokeWidth={isFlowingDown ? 1.5 : 1}
+                  />
+                  <polygon points={connSlab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
+                  <polygon points={connSlab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
+                  <line
+                    x1={nextConnector.sx + 9}
+                    y1={nextConnector.sy - 4.5}
+                    x2={nextConnector.sx - 9}
+                    y2={nextConnector.sy + 4.5}
+                    stroke={isFlowingDown ? 'var(--accent-rose)' : 'var(--text-subtle)'}
+                    strokeWidth={isFlowingDown ? 3 : 2}
+                    strokeLinecap="round"
+                  />
+                </g>
+              );
+            })()}
 
-            {/* Gate 2.5D Isometric Block */}
+            {/* East Isometric Branch Bridge (2 tiles along +X) */}
+            <g opacity={isFalse ? 0.45 : 1}>
+              {[bridgeMid, bridgeEnd].map((pt, bIdx) => (
+                <g
+                  key={`br-${idx}-${bIdx}`}
+                  style={{
+                    transform: `translateY(${isTrue ? -3 : 0}px)`,
+                    transition: 'transform 260ms ease',
+                  }}
+                >
+                  <ShadedCube
+                    cx={pt.sx}
+                    cy={pt.sy}
+                    w={60}
+                    h={30}
+                    depth={11}
+                    fill={isTrue ? 'var(--accent-emerald)' : 'var(--iso-top)'}
+                    stroke={isTrue ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
+                    glowFilter={isTrue ? `url(#${softGlowId})` : undefined}
+                  />
+                </g>
+              ))}
+
+              {/* Clean status pill to the right of bridge tip (zero overlap with cube or tile!) */}
+              <g transform={`translate(${bridgeEnd.sx + 74}, ${bridgeEnd.sy + 4})`}>
+                <rect
+                  x={-44}
+                  y={-11}
+                  width={88}
+                  height={22}
+                  rx={11}
+                  fill={
+                    isTrue
+                      ? 'var(--accent-emerald)'
+                      : isFalse
+                        ? 'var(--accent-rose-soft)'
+                        : 'var(--bg-elevated)'
+                  }
+                  stroke={
+                    isTrue
+                      ? 'var(--accent-emerald)'
+                      : isFalse
+                        ? 'var(--accent-rose)'
+                        : 'var(--border-subtle)'
+                  }
+                  strokeWidth={1.2}
+                />
+                <text
+                  x={0}
+                  y={3.5}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="700"
+                  fill={
+                    isTrue
+                      ? '#FFFFFF'
+                      : isFalse
+                        ? 'var(--accent-rose)'
+                        : 'var(--text-muted)'
+                  }
+                >
+                  {statusLabel}
+                </text>
+              </g>
+            </g>
+
+            {/* Central 2.5D Isometric Gate Architecture */}
             <g
               data-testid={isPrimary ? 'lab-logic-gate' : undefined}
               data-result={isPrimary ? overallResult : undefined}
             >
+              <ellipse
+                cx={gatePos.sx}
+                cy={gatePos.sy + 18}
+                rx={42}
+                ry={13}
+                fill="rgba(15,23,42,0.08)"
+              />
+              {/* Base isometric platform */}
               <ShadedCube
-                cx={gateX}
-                cy={cy + 14}
-                w={178}
-                h={28}
-                depth={10}
+                cx={gatePos.sx}
+                cy={gatePos.sy}
+                w={72}
+                h={36}
+                depth={13}
                 fill={
-                  isTrue
+                  isElse && isTrue
                     ? 'var(--accent-emerald-soft)'
-                    : isFalse
-                      ? 'var(--accent-rose-soft)'
-                      : 'var(--iso-top)'
+                    : 'var(--iso-top)'
                 }
-                stroke={isTrue || isFalse ? accent : 'var(--border-strong)'}
-                strokeWidth={isTrue || isFalse ? 1.8 : 1}
-                highlightTop={false}
-                glowFilter={isTrue ? `url(#${softGlowId})` : undefined}
+                stroke={isTrue || isFalse ? signalColor : 'var(--border-strong)'}
+                strokeWidth={isTrue || isFalse ? 1.5 : 1}
               />
-              {/* Gate plaque */}
-              <rect
-                x={gateX - 96}
-                y={cy - 18}
-                width={192}
-                height={34}
-                rx={12}
-                fill="var(--bg-elevated)"
-                stroke={isTrue || isFalse ? accent : 'var(--border-strong)'}
-                strokeWidth={isTrue || isFalse ? 1.8 : 1.2}
-              />
-              {/* Keyword pill */}
-              <rect
-                x={gateX - 88}
-                y={cy - 10}
-                width={38}
-                height={18}
-                rx={6}
-                fill={isSkipped ? 'var(--bg-subtle)' : accent}
-              />
-              <text
-                x={gateX - 69}
-                y={cy + 2.5}
-                textAnchor="middle"
-                fontSize="10"
-                fontWeight="800"
-                className="font-mono"
-                fill={isSkipped ? 'var(--text-muted)' : '#FFFFFF'}
-              >
-                {spec.keyword}
-              </text>
-              {/* Condition text */}
-              <text
-                x={gateX - 42}
-                y={cy + 3}
-                textAnchor="start"
-                fontSize="11.5"
-                fontWeight="700"
-                className="font-mono"
-                fill="var(--text-ink)"
-              >
-                {spec.keyword === 'else'
-                  ? 'mặc định'
-                  : truncateText(spec.label, 17)}
-              </text>
-              {/* Right status badge on gate */}
-              <circle
-                cx={gateX + 82}
-                cy={cy - 1}
-                r={5.5}
-                fill={isSkipped ? 'var(--border-strong)' : isTrue || isFalse ? accent : 'var(--bg-subtle)'}
-                stroke={accent}
-                strokeWidth={1}
-              />
-            </g>
 
-            {/* Right Branch Landing Pad */}
-            <ShadedCube
-              cx={branchLaneX}
-              cy={cy + 12}
-              w={82}
-              h={26}
-              depth={10}
-              fill={isTrue ? 'var(--accent-emerald)' : 'var(--iso-top)'}
-              stroke={isTrue ? 'var(--accent-emerald)' : isFalse ? 'var(--accent-rose)' : 'var(--border-subtle)'}
-              strokeWidth={isTrue ? 1.8 : 1}
-              glowFilter={isTrue ? `url(#${glowId})` : undefined}
-              highlightTop={false}
-            />
-            <text
-              x={branchLaneX}
-              y={cy + 33}
-              textAnchor="middle"
-              fontSize="10.5"
-              fontWeight="700"
-              fill={
-                isTrue
-                  ? 'var(--accent-emerald)'
-                  : isFalse
-                    ? 'var(--accent-rose)'
-                    : 'var(--text-muted)'
-              }
-            >
-              {statusLabel}
-            </text>
-            {/* Reference label for accessibility / unused warning */}
-            <title>{gateText}</title>
+              {isElse ? (
+                /* Default else catch-beacon (compact isometric pedestal + orb) */
+                <g>
+                  <ShadedCube
+                    cx={gatePos.sx}
+                    cy={gatePos.sy - 10}
+                    w={38}
+                    h={19}
+                    depth={12}
+                    fill={isTrue ? 'var(--accent-emerald)' : 'var(--iso-wall-top)'}
+                    stroke="rgba(255,255,255,0.45)"
+                    glowFilter={isTrue ? `url(#${softGlowId})` : undefined}
+                  />
+                  <circle
+                    cx={gatePos.sx}
+                    cy={gatePos.sy - 24}
+                    r={6}
+                    fill={isTrue ? 'var(--accent-emerald)' : 'var(--border-strong)'}
+                    stroke="var(--bg-elevated)"
+                    strokeWidth={1.8}
+                    filter={isTrue ? `url(#${glowId})` : undefined}
+                  />
+                </g>
+              ) : (
+                /* Signature 2.5D Twin-Pillar Scanner Arch for if / elif */
+                <g>
+                  <ShadedCube
+                    cx={gatePos.sx - 20}
+                    cy={gatePos.sy - 32}
+                    w={14}
+                    h={7}
+                    depth={34}
+                    fill="var(--iso-wall-top)"
+                    stroke="var(--border-strong)"
+                  />
+                  <ShadedCube
+                    cx={gatePos.sx + 20}
+                    cy={gatePos.sy - 32}
+                    w={14}
+                    h={7}
+                    depth={34}
+                    fill="var(--iso-wall-top)"
+                    stroke="var(--border-strong)"
+                  />
+                  <ShadedCube
+                    cx={gatePos.sx}
+                    cy={gatePos.sy - 46}
+                    w={54}
+                    h={20}
+                    depth={11}
+                    fill={signalColor}
+                    stroke="rgba(255,255,255,0.5)"
+                    glowFilter={isTrue || isFalse ? `url(#${glowId})` : undefined}
+                  />
+                  <circle
+                    cx={gatePos.sx}
+                    cy={gatePos.sy - 61}
+                    r={7}
+                    fill={signalColor}
+                    stroke="var(--bg-elevated)"
+                    strokeWidth={2}
+                    filter={isTrue || isFalse ? `url(#${glowId})` : undefined}
+                  />
+                  {phase === 'evaluating' && activeGateIdx === idx && (
+                    <line
+                      x1={gatePos.sx}
+                      y1={gatePos.sy - 38}
+                      x2={gatePos.sx}
+                      y2={gatePos.sy - 4}
+                      stroke={signalColor}
+                      strokeWidth={3.5}
+                      strokeDasharray="4 3"
+                      opacity={0.9}
+                    />
+                  )}
+                </g>
+              )}
+
+              {/* Condition Callout Plaque cleanly positioned to the upper-left of the gate */}
+              <line
+                x1={plaqueX + plaqueW / 2}
+                y1={plaqueY}
+                x2={gatePos.sx - 24}
+                y2={gatePos.sy - (isElse ? 10 : 34)}
+                stroke={signalColor}
+                strokeWidth={1.3}
+                strokeDasharray="3 2"
+                opacity={0.75}
+              />
+              <g transform={`translate(${plaqueX}, ${plaqueY})`}>
+                <rect
+                  x={-plaqueW / 2}
+                  y={-13}
+                  width={plaqueW}
+                  height={26}
+                  rx={13}
+                  fill="var(--bg-elevated)"
+                  stroke={signalColor}
+                  strokeWidth={1.5}
+                />
+                <text
+                  x={0}
+                  y={3.5}
+                  textAnchor="middle"
+                  fill="var(--text-ink)"
+                  fontSize="11"
+                  fontWeight="700"
+                  className="font-mono"
+                >
+                  {plaqueText}
+                </text>
+              </g>
+            </g>
           </g>
         );
       })}
 
-      {/* Travelling 2.5D Variable Cube sliding down the gates & into the matched branch */}
+      {/* Travelling 2.5D Variable Cube gliding along the true isometric track */}
       {travellingVar && (() => {
         const style = getTypeStyle(travellingVar.value);
         const valText = formatPyValue(travellingVar.value);
@@ -576,12 +710,12 @@ export function renderBranchingScene({
               valueText: valText,
               detail:
                 phase === 'routed'
-                  ? `Khối biến '${travellingVar.name} = ${valText}' đã khớp tại cổng ${focusGate?.spec.keyword} và rẽ vào nhánh thực thi.`
-                  : `Khối biến '${travellingVar.name} = ${valText}' đang được kiểm tra qua chuỗi cổng if / elif / else.`,
+                  ? `Khối biến '${travellingVar.name} = ${valText}' đã khớp cổng ${focusGate?.spec.keyword} và trượt vào cầu xanh lục.`
+                  : `Khối biến '${travellingVar.name} = ${valText}' đang đi qua chuỗi cổng kiểm duyệt.`,
             })}
             style={{
               cursor: 'pointer',
-              transform: `translate(${tokenX}px, ${tokenY - 6}px)`,
+              transform: `translate(${tokenPos.sx}px, ${tokenPos.sy - 18}px)`,
               transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
@@ -593,7 +727,7 @@ export function renderBranchingScene({
               depth={20}
               fill={style.fill}
               stroke={isChanged ? 'var(--accent-emerald)' : '#ffffff'}
-              strokeWidth={1.6}
+              strokeWidth={1.5}
               glowFilter={`url(#${softGlowId})`}
             />
             <rect
@@ -619,17 +753,17 @@ export function renderBranchingScene({
             </text>
             <rect
               x={-30}
-              y={18}
+              y={22}
               width={60}
               height={15}
-              rx={6}
+              rx={7}
               fill="var(--bg-elevated)"
               stroke="var(--border-strong)"
               strokeWidth={1}
             />
             <text
               x={0}
-              y={28.5}
+              y={32.5}
               textAnchor="middle"
               fontSize="9"
               fontWeight="700"
@@ -642,16 +776,16 @@ export function renderBranchingScene({
         );
       })()}
 
-      {/* 2.5D Variable Shelf for other variables created/used in branches */}
+      {/* 2.5D Isometric Variable Pedestal Shelf for secondary variables */}
       {shelfVars.length > 0 && (
         <g data-testid="branch-var-shelf">
           {shelfVars.map((v, idx) => {
             const style = getTypeStyle(v.value);
             const valText = formatPyValue(v.value);
             const isChanged = changedSet.has(v.name);
-            const spacing = 128;
-            const startX = 320 - ((shelfVars.length - 1) * spacing) / 2;
-            const sx = startX + idx * spacing;
+            const spacing = 120;
+            const centerShelfX = viewBox.minX + viewBox.width / 2;
+            const sx = centerShelfX - ((shelfVars.length - 1) * spacing) / 2 + idx * spacing;
             return (
               <g
                 key={v.name}
@@ -668,18 +802,28 @@ export function renderBranchingScene({
               >
                 <ShadedCube
                   cx={0}
-                  cy={-4}
-                  w={34}
-                  h={17}
+                  cy={10}
+                  w={54}
+                  h={27}
+                  depth={8}
+                  fill="var(--iso-top)"
+                  stroke={isChanged ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
+                  highlightTop={false}
+                />
+                <ShadedCube
+                  cx={0}
+                  cy={-6}
+                  w={32}
+                  h={16}
                   depth={16}
                   fill={style.fill}
-                  stroke={isChanged ? 'var(--accent-emerald)' : 'var(--bg-elevated)'}
-                  strokeWidth={isChanged ? 1.8 : 1}
+                  stroke={isChanged ? 'var(--accent-emerald)' : '#ffffff'}
+                  strokeWidth={isChanged ? 1.6 : 1}
                   glowFilter={isChanged ? `url(#${softGlowId})` : undefined}
                 />
                 <rect
                   x={-36}
-                  y={-28}
+                  y={-30}
                   width={72}
                   height={16}
                   rx={8}
@@ -689,7 +833,7 @@ export function renderBranchingScene({
                 />
                 <text
                   x={0}
-                  y={-17}
+                  y={-19}
                   textAnchor="middle"
                   fontSize="9.5"
                   fontWeight="800"
@@ -700,7 +844,7 @@ export function renderBranchingScene({
                 </text>
                 <text
                   x={0}
-                  y={24}
+                  y={36}
                   textAnchor="middle"
                   fontSize="9.5"
                   fontWeight="700"
