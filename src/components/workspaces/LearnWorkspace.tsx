@@ -446,6 +446,7 @@ export function LearnWorkspace({
                 sceneType={lesson.sceneType}
                 step={previewStep}
                 allSteps={previewTrace}
+                sourceCode={lesson.starterCode}
               />
 
               {/* Compact floating preview playback bar */}
@@ -602,6 +603,7 @@ export function LearnWorkspace({
                 sceneType={lesson.sceneType}
                 step={currentStep}
                 allSteps={steps}
+                sourceCode={code}
               />
               <StepHistoryBar
                 steps={steps}

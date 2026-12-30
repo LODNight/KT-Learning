@@ -27,9 +27,10 @@ export interface IsoLabStageProps {
   sceneType: LabSceneType;
   step: TraceStep | null;
   allSteps?: TraceStep[];
+  sourceCode?: string;
 }
 
-export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
+export function IsoLabStage({ sceneType, step, allSteps, sourceCode }: IsoLabStageProps) {
   const reactId = useId().replace(/:/g, '');
   const glowId = `lab-glow-${reactId}`;
   const softGlowId = `lab-soft-${reactId}`;
@@ -199,16 +200,14 @@ export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
           helpers: sceneHelpers,
         });
       case 'branching':
-        return {
-          content: renderBranchingScene({
-            step,
-            allSteps,
-            vars,
-            changedSet,
-            helpers: sceneHelpers,
-          }),
-          viewBox: DEFAULT_LAB_VIEWBOX,
-        };
+        return renderBranchingScene({
+          step,
+          allSteps,
+          sourceCode,
+          vars,
+          changedSet,
+          helpers: sceneHelpers,
+        });
       case 'loop':
         return {
           content: renderLoopScene({

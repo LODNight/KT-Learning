@@ -418,6 +418,57 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('branch-var-cube-trang_thai')).toBeInTheDocument();
   });
 
+  it('renders full if / elif / else waterfall chain showing failed, matched, and skipped gates', () => {
+    const sourceCode = [
+      'pin = 10',
+      'if pin >= 50:',
+      '    print("Đủ pin")',
+      'elif pin < 20:',
+      '    print("Pin yếu")',
+      'else:',
+      '    print("Sạc pin")',
+    ].join('\n');
+    const step0 = makeStep({ stepIndex: 0, line: 1, variables: { global: { pin: 10 } } });
+    const stepIf = makeStep({
+      stepIndex: 1,
+      line: 2,
+      event: 'branch',
+      explanationVi: 'Kiểm tra điều kiện if (pin >= 50) → Sai.',
+      conditionEval: { expr: 'pin >= 50', result: false },
+      variables: { global: { pin: 10 } },
+    });
+    const stepElif = makeStep({
+      stepIndex: 2,
+      line: 4,
+      event: 'branch',
+      explanationVi: 'Kiểm tra điều kiện elif (pin < 20) → Đúng.',
+      conditionEval: { expr: 'pin < 20', result: true },
+      variables: { global: { pin: 10 } },
+    });
+    const stepBody = makeStep({
+      stepIndex: 3,
+      line: 5,
+      event: 'print',
+      explanationVi: 'In ra màn hình: Pin yếu',
+      variables: { global: { pin: 10 } },
+    });
+
+    render(
+      <IsoLabStage
+        sceneType="branching"
+        step={stepBody}
+        allSteps={[step0, stepIf, stepElif, stepBody]}
+        sourceCode={sourceCode}
+      />
+    );
+
+    expect(screen.getByTestId('branch-waterfall-chain')).toBeInTheDocument();
+    expect(screen.getByTestId('branch-gate-0')).toHaveAttribute('data-status', 'false');
+    expect(screen.getByTestId('branch-gate-1')).toHaveAttribute('data-status', 'true');
+    expect(screen.getByTestId('branch-gate-2')).toHaveAttribute('data-status', 'skipped');
+    expect(screen.getByTestId('branch-travelling-var')).toHaveAttribute('data-phase', 'routed');
+  });
+
   it('renders travelling loop runner variable cube and accumulator shelf in loop scene', () => {
     const loopStep = makeStep({
       stepIndex: 1,
