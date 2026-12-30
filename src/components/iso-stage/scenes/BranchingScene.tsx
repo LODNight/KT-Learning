@@ -7,28 +7,83 @@ import {
   type LabSceneHelpers,
   type LabVarEntry,
   ShadedCube,
+  getTypeStyle,
   truncateText,
 } from './labShared';
 
 export interface BranchingSceneArgs {
   step: TraceStep | null;
+  allSteps?: TraceStep[];
   vars: LabVarEntry[];
+  changedSet: Set<string>;
   helpers: LabSceneHelpers;
+}
+
+interface BranchContext {
+  phase: 'input' | 'evaluating' | 'routed';
+  result: boolean | null;
+  expr: string;
+}
+
+function resolveBranchContext(step: TraceStep | null, allSteps?: TraceStep[]): BranchContext {
+  if (!step) {
+    return { phase: 'input', result: null, expr: 'điều kiện' };
+  }
+  if (step.conditionEval) {
+    return {
+      phase: 'evaluating',
+      result: step.conditionEval.result,
+      expr: step.conditionEval.expr,
+    };
+  }
+  if (step.event === 'branch' && step.explanationVi.includes('else')) {
+    return { phase: 'routed', result: false, expr: 'else' };
+  }
+  if (allSteps && allSteps.length > 0) {
+    for (let i = Math.min(step.stepIndex, allSteps.length - 1); i >= 0; i -= 1) {
+      const prev = allSteps[i];
+      if (prev.conditionEval) {
+        return {
+          phase: 'routed',
+          result: prev.conditionEval.result,
+          expr: prev.conditionEval.expr,
+        };
+      }
+      if (prev.event === 'branch' && prev.explanationVi.includes('else')) {
+        return { phase: 'routed', result: false, expr: 'else' };
+      }
+    }
+  }
+  return { phase: 'input', result: null, expr: 'điều kiện' };
+}
+
+function pickTravellingVar(vars: LabVarEntry[], expr: string): LabVarEntry | null {
+  if (vars.length === 0) return null;
+  // Prefer the first variable explicitly referenced inside the condition expression
+  for (const v of vars) {
+    const pattern = new RegExp(`\\b${v.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+    if (pattern.test(expr)) {
+      return v;
+    }
+  }
+  return vars[0];
 }
 
 export function renderBranchingScene({
   step,
+  allSteps,
   vars,
+  changedSet,
   helpers,
 }: BranchingSceneArgs): React.ReactNode {
   const { glowId, softGlowId, interactiveProps } = helpers;
-  const cond = step?.conditionEval;
-  const isTrue = cond?.result === true;
-  const isFalse = cond?.result === false;
-  const exprLabel = truncateText(cond?.expr ?? 'điều kiện', 24);
+  const ctx = resolveBranchContext(step, allSteps);
+  const isTrue = ctx.result === true;
+  const isFalse = ctx.result === false;
+  const exprLabel = truncateText(ctx.expr, 22);
 
-  const originX = 320;
-  const originY = 172;
+  const originX = 336;
+  const originY = 176;
   const toScreen = (x: number, y: number, z = 0) => {
     const p = projectIso(x, y, z);
     return { sx: originX + p.sx, sy: originY + p.sy };
@@ -46,37 +101,51 @@ export function renderBranchingScene({
       : 'var(--accent-amber)';
   const signalText = isTrue ? 'True' : isFalse ? 'False' : 'Chờ';
 
+  const travellingVar = pickTravellingVar(vars, ctx.expr);
+  const shelfVars = vars.filter((v) => v.name !== travellingVar?.name).slice(0, 4);
+
+  // Compute travelling variable cube target position on the 3-stage track
+  const tokenTarget =
+    ctx.phase === 'evaluating'
+      ? gatePos
+      : ctx.phase === 'routed' && isTrue
+        ? trueTiles[1]
+        : ctx.phase === 'routed' && isFalse
+          ? falseTiles[1]
+          : inputTiles[0];
+
   const gateTip: IsoTooltipInfo = {
     id: 'branch-gate',
-    title: 'Cổng logic kiểm tra',
+    title: 'Máy kiểm duyệt điều kiện',
     badge: signalText,
     badgeTone: isTrue ? 'emerald' : isFalse ? 'rose' : 'amber',
-    valueText: cond?.expr ?? 'Chưa đánh giá điều kiện',
-    detail: cond
-      ? `Biểu thức '${cond.expr}' cho kết quả ${signalText} → năng lượng chảy sang nhánh ${
-          isTrue ? 'Đúng' : 'Sai'
-        }.`
-      : 'Khi gặp câu lệnh if / elif, cổng logic sẽ kiểm tra điều kiện tại đây.',
+    valueText: ctx.expr,
+    detail:
+      ctx.result !== null
+        ? `Biểu thức '${ctx.expr}' cho kết quả ${signalText} → khối biến đi vào nhánh ${
+            isTrue ? 'Đúng (True)' : 'Sai (False)'
+          }.`
+        : 'Khi gặp lệnh if / elif, khối biến sẽ tiến vào máy kiểm duyệt tại đây.',
   };
 
   const trueTip: IsoTooltipInfo = {
     id: 'branch-true',
     title: 'Nhánh Đúng (True)',
-    badge: isTrue ? 'Đang mở' : 'Đang tắt',
+    badge: isTrue ? 'Đang đi vào' : 'Đang tắt',
     badgeTone: 'emerald',
     detail: isTrue
-      ? 'Điều kiện đúng! Chương trình thực thi khối lệnh bên trong if.'
-      : 'Cầu năng lượng nhánh Đúng đang tạm ngắt ở bước này.',
+      ? 'Điều kiện đúng! Khối biến rẽ sang cầu xanh để chạy khối lệnh trong if.'
+      : 'Cầu nhánh Đúng chưa được kích hoạt ở bước này.',
   };
 
   const falseTip: IsoTooltipInfo = {
     id: 'branch-false',
     title: 'Nhánh Sai (False)',
-    badge: isFalse ? 'Đang mở' : 'Đang tắt',
+    badge: isFalse ? 'Đang đi vào' : 'Đang tắt',
     badgeTone: 'rose',
     detail: isFalse
-      ? 'Điều kiện sai! Chương trình bỏ qua if và rẽ sang elif / else.'
-      : 'Cầu năng lượng nhánh Sai đang tạm ngắt ở bước này.',
+      ? 'Điều kiện sai! Khối biến rẽ sang cầu đỏ (elif / else).'
+      : 'Cầu nhánh Sai chưa được kích hoạt ở bước này.',
   };
 
   return (
@@ -104,7 +173,7 @@ export function renderBranchingScene({
       })}
 
       {/* True Bridge (East / lower-right) */}
-      <g {...interactiveProps(trueTip)} opacity={isFalse ? 0.42 : 1}>
+      <g {...interactiveProps(trueTip)} opacity={isFalse ? 0.38 : 1}>
         {trueTiles.map((pt, i) => (
           <g
             key={`true-${i}`}
@@ -149,7 +218,7 @@ export function renderBranchingScene({
       </g>
 
       {/* False Bridge (South / lower-left) */}
-      <g {...interactiveProps(falseTip)} opacity={isTrue ? 0.42 : 1}>
+      <g {...interactiveProps(falseTip)} opacity={isTrue ? 0.38 : 1}>
         {falseTiles.map((pt, i) => (
           <g
             key={`false-${i}`}
@@ -193,10 +262,10 @@ export function renderBranchingScene({
         </g>
       </g>
 
-      {/* Central Logic Gate */}
+      {/* Central Logic Gate (Máy kiểm duyệt) */}
       <g
         data-testid="lab-logic-gate"
-        data-result={cond ? String(cond.result) : 'idle'}
+        data-result={ctx.result !== null ? String(ctx.result) : 'idle'}
         {...interactiveProps(gateTip)}
       >
         <ellipse cx={gatePos.sx} cy={gatePos.sy + 20} rx={52} ry={16} fill="rgba(15,23,42,0.1)" />
@@ -209,7 +278,6 @@ export function renderBranchingScene({
           fill="var(--iso-top)"
           stroke="var(--border-strong)"
         />
-        {/* Twin pillars */}
         <ShadedCube
           cx={gatePos.sx - 24}
           cy={gatePos.sy - 40}
@@ -228,7 +296,6 @@ export function renderBranchingScene({
           fill="var(--iso-wall-top)"
           stroke="var(--border-strong)"
         />
-        {/* Top signal arch */}
         <ShadedCube
           cx={gatePos.sx}
           cy={gatePos.sy - 56}
@@ -239,7 +306,6 @@ export function renderBranchingScene({
           stroke="rgba(255,255,255,0.5)"
           glowFilter={`url(#${glowId})`}
         />
-        {/* Glowing beacon orb */}
         <circle
           cx={gatePos.sx}
           cy={gatePos.sy - 74}
@@ -249,6 +315,20 @@ export function renderBranchingScene({
           strokeWidth={2}
           filter={`url(#${glowId})`}
         />
+
+        {/* Scanner beam inside gate when evaluating */}
+        {ctx.phase === 'evaluating' && (
+          <line
+            x1={gatePos.sx}
+            y1={gatePos.sy - 46}
+            x2={gatePos.sx}
+            y2={gatePos.sy - 4}
+            stroke={signalColor}
+            strokeWidth={4}
+            strokeDasharray="4 3"
+            opacity={0.9}
+          />
+        )}
 
         {/* Expression plaque */}
         <g transform={`translate(${gatePos.sx}, ${gatePos.sy - 102})`}>
@@ -276,31 +356,162 @@ export function renderBranchingScene({
         </g>
       </g>
 
-      {/* Compact variable snapshot */}
-      {vars.slice(0, 3).map((v, idx) => (
-        <g key={v.name} transform={`translate(${110 + idx * 116}, 318)`}>
-          <rect
-            x={-52}
-            y={-11}
-            width={104}
-            height={22}
-            rx={8}
-            fill="var(--bg-elevated)"
-            stroke="var(--border-subtle)"
-          />
-          <text
-            x={0}
-            y={3.5}
-            textAnchor="middle"
-            fill="var(--text-muted)"
-            fontSize="10.5"
-            fontWeight="600"
-            className="font-mono"
+      {/* Travelling 2.5D Variable Cube gliding from Input -> Gate -> True/False Branch */}
+      {travellingVar && (() => {
+        const style = getTypeStyle(travellingVar.value);
+        const valText = formatPyValue(travellingVar.value);
+        const isChanged = changedSet.has(travellingVar.name);
+        return (
+          <g
+            data-testid="branch-travelling-var"
+            data-phase={ctx.phase}
+            {...interactiveProps({
+              id: `branch-token-${travellingVar.name}`,
+              title: `Biến ${travellingVar.name}`,
+              badge: style.typeName,
+              badgeTone: style.badgeTone,
+              valueText: valText,
+              detail:
+                ctx.phase === 'routed'
+                  ? `Khối biến '${travellingVar.name} = ${valText}' đã đi qua máy kiểm duyệt và rẽ sang nhánh ${isTrue ? 'Đúng' : 'Sai'}.`
+                  : ctx.phase === 'evaluating'
+                    ? `Khối biến '${travellingVar.name} = ${valText}' đang được máy kiểm duyệt quét điều kiện.`
+                    : `Khối biến '${travellingVar.name} = ${valText}' đang chuẩn bị đi vào máy kiểm duyệt.`,
+            })}
+            style={{
+              cursor: 'pointer',
+              transform: `translate(${tokenTarget.sx}px, ${tokenTarget.sy - 20}px)`,
+              transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
           >
-            {truncateText(`${v.name}=${formatPyValue(v.value)}`, 14)}
-          </text>
+            <ShadedCube
+              cx={0}
+              cy={0}
+              w={40}
+              h={20}
+              depth={24}
+              fill={style.fill}
+              stroke={isChanged ? 'var(--accent-emerald)' : '#ffffff'}
+              strokeWidth={1.5}
+              glowFilter={`url(#${softGlowId})`}
+            />
+            <rect
+              x={-28}
+              y={-30}
+              width={56}
+              height={18}
+              rx={9}
+              fill="var(--bg-elevated)"
+              stroke={style.fill}
+              strokeWidth={1.4}
+            />
+            <text
+              x={0}
+              y={-18}
+              textAnchor="middle"
+              fontSize="10.5"
+              fontWeight="800"
+              className="font-mono"
+              fill="var(--text-ink)"
+            >
+              {truncateText(valText, 8)}
+            </text>
+            <rect
+              x={-34}
+              y={22}
+              width={68}
+              height={16}
+              rx={6}
+              fill="var(--bg-elevated)"
+              stroke="var(--border-strong)"
+              strokeWidth={1}
+            />
+            <text
+              x={0}
+              y={33}
+              textAnchor="middle"
+              fontSize="9.5"
+              fontWeight="700"
+              className="font-mono"
+              fill="var(--text-muted)"
+            >
+              {truncateText(travellingVar.name, 10)}
+            </text>
+          </g>
+        );
+      })()}
+
+      {/* 2.5D Variable Shelf for other variables (e.g. rank/ket_qua created inside branch) */}
+      {shelfVars.length > 0 && (
+        <g data-testid="branch-var-shelf">
+          {shelfVars.map((v, idx) => {
+            const style = getTypeStyle(v.value);
+            const valText = formatPyValue(v.value);
+            const isChanged = changedSet.has(v.name);
+            const sx = 66 + idx * 102;
+            const sy = 304;
+            return (
+              <g
+                key={v.name}
+                data-testid={`branch-var-cube-${v.name}`}
+                transform={`translate(${sx}, ${sy})`}
+                {...interactiveProps({
+                  id: `branch-var-${v.name}`,
+                  title: `Biến ${v.name}`,
+                  badge: style.typeName,
+                  badgeTone: style.badgeTone,
+                  valueText: valText,
+                  detail: `Khối biến '${v.name}' đang mang giá trị ${valText} (${style.labelVi}).`,
+                })}
+              >
+                <ShadedCube
+                  cx={0}
+                  cy={-6}
+                  w={36}
+                  h={18}
+                  depth={18}
+                  fill={style.fill}
+                  stroke={isChanged ? 'var(--accent-emerald)' : 'var(--bg-elevated)'}
+                  strokeWidth={isChanged ? 1.8 : 1}
+                  glowFilter={isChanged ? `url(#${softGlowId})` : undefined}
+                />
+                <rect
+                  x={-32}
+                  y={-32}
+                  width={64}
+                  height={17}
+                  rx={8.5}
+                  fill="var(--bg-elevated)"
+                  stroke={isChanged ? 'var(--accent-emerald)' : style.fill}
+                  strokeWidth={1.2}
+                />
+                <text
+                  x={0}
+                  y={-20.5}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="800"
+                  className="font-mono"
+                  fill="var(--text-ink)"
+                >
+                  {truncateText(valText, 9)}
+                </text>
+                <text
+                  x={0}
+                  y={25}
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontWeight="700"
+                  className="font-mono"
+                  fill="var(--text-muted)"
+                >
+                  {truncateText(v.name, 11)}
+                </text>
+              </g>
+            );
+          })}
         </g>
-      ))}
+      )}
     </g>
   );
 }

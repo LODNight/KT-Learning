@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -12,8 +12,9 @@ import {
   FlaskConical,
   Gamepad2,
   Layers,
-  Lightbulb,
   Moon,
+  Pause,
+  Play,
   RotateCcw,
   Sparkles,
   Sun,
@@ -101,6 +102,38 @@ export function LearnWorkspace({
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
+
+  // Live 2.5D preview trace for Stage 1 (1. Kiến thức) so concepts are visual-first
+  const previewTrace = useMemo(() => runPython(lesson.starterCode).steps, [lesson.starterCode]);
+  const defaultPreviewIdx = useMemo(() => {
+    if (previewTrace.length === 0) return 0;
+    const branchIdx = previewTrace.findIndex((s) => s.conditionEval !== undefined);
+    if (branchIdx >= 0) return Math.min(branchIdx + 1, previewTrace.length - 1);
+    const loopIdx = previewTrace.findIndex((s) => s.loopInfo && s.loopInfo.iteration >= 2);
+    if (loopIdx >= 0) return loopIdx;
+    return Math.min(previewTrace.length - 1, Math.max(0, Math.floor(previewTrace.length / 2)));
+  }, [previewTrace]);
+  const [previewIdx, setPreviewIdx] = useState(defaultPreviewIdx);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!isPreviewPlaying || previewTrace.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setPreviewIdx((prev) => {
+        if (prev >= previewTrace.length - 1) {
+          setIsPreviewPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 750);
+    return () => window.clearInterval(timer);
+  }, [isPreviewPlaying, previewTrace.length]);
+
+  const previewStep =
+    previewTrace.length > 0
+      ? previewTrace[Math.min(Math.max(previewIdx, 0), previewTrace.length - 1)]
+      : null;
 
   const steps = execution?.steps ?? [];
   const totalSteps = steps.length;
@@ -332,102 +365,136 @@ export function LearnWorkspace({
         />
       </FocusLayerPopover>
 
-      {/* STAGE 1: Guided Core-Concept Mentor View */}
+      {/* STAGE 1: Visual-First Guided Concept View (Live 2.5D Model + Compact Syntax & Key Points) */}
       {stage === 'guide' && guide ? (
         <div
           data-testid="lesson-guide-view"
-          className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+          className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1.15fr_1fr] lg:overflow-hidden"
         >
-          <div className="mx-auto max-w-5xl space-y-5">
-            {/* Hero Goal Banner */}
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xs sm:p-6">
-              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-blue-soft)] px-3 py-1 text-xs font-bold text-[var(--accent-blue)]">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{lesson.subtitleVi}</span>
-              </div>
-              <p className="text-sm font-medium leading-relaxed text-[var(--text-ink)] sm:text-base">
-                <strong className="mr-1 text-[var(--accent-blue)]">Mục tiêu:</strong>
-                {lesson.goalVi}
-              </p>
-              <p className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm leading-relaxed text-[var(--text-muted)]">
-                <RichInlineText text={guide.analogyVi} />
-              </p>
-            </section>
+          {/* Left Column: Live 2.5D Concept Model Preview */}
+          <section className="flex min-h-[340px] min-w-0 flex-col gap-2.5 lg:min-h-0">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <IsoLabStage
+                sceneType={lesson.sceneType}
+                step={previewStep}
+                allSteps={previewTrace}
+              />
 
-            {/* 2-Column Core Knowledge & Syntax */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {/* Left: Key Points + Common Pitfall */}
-              <div className="flex flex-col gap-4">
-                <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xs">
-                  <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[var(--accent-blue)]">
-                    <BookOpen className="h-4 w-4" aria-hidden="true" />
-                    <span>Kiến thức trọng tâm cần nhớ</span>
-                  </div>
-                  <ul className="space-y-2.5">
-                    {guide.keyPointsVi.map((point, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-2.5 text-sm leading-relaxed text-[var(--text-ink)]"
-                      >
-                        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] font-mono text-xs font-bold text-[var(--accent-blue)]">
-                          {idx + 1}
-                        </span>
-                        <span>
-                          <RichInlineText text={point} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
-                <section className="rounded-2xl border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 p-4">
-                  <div className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-amber-800 [[data-theme=dark]_&]:text-[var(--accent-amber)]">
-                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Lỗi dễ gặp cần tránh</span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-[var(--text-ink)]">
-                    <RichInlineText text={guide.pitfallVi} />
-                  </p>
-                </section>
-              </div>
-
-              {/* Right: Syntax Card + Mini Try-It + Start Practice CTA */}
-              <div className="flex flex-col gap-4">
-                <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xs">
-                  <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[var(--accent-emerald)]">
-                    <Code2 className="h-4 w-4" aria-hidden="true" />
-                    <span>Cú pháp chuẩn: {guide.syntaxTitleVi}</span>
-                  </div>
-                  <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 font-mono text-xs leading-6 text-[var(--text-ink)] sm:text-[13px]">
-                    <code>{guide.syntaxCode}</code>
-                  </pre>
-                </section>
-
-                <section className="flex flex-1 flex-col justify-between gap-4 rounded-2xl border border-[var(--accent-emerald)]/35 bg-[var(--accent-emerald-soft)]/35 p-5">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-emerald-800 [[data-theme=dark]_&]:text-[var(--accent-emerald)]">
-                      <Lightbulb className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>Thử nghiệm nhanh trên mô hình 2.5D</span>
-                    </div>
-                    <p className="text-sm leading-relaxed text-[var(--text-ink)]">
-                      <RichInlineText text={guide.tryItVi} />
-                    </p>
-                  </div>
-
+              {/* Compact floating preview playback bar */}
+              {previewTrace.length > 0 && (
+                <div className="pointer-events-auto absolute inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/94 px-3 py-2 shadow-md backdrop-blur-md">
                   <button
                     type="button"
-                    data-testid="start-practice-btn"
-                    onClick={() => setStage('practice')}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-blue)] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+                    data-testid="guide-preview-play"
+                    onClick={() => {
+                      if (isPreviewPlaying) {
+                        setIsPreviewPlaying(false);
+                      } else {
+                        setPreviewIdx(0);
+                        setIsPreviewPlaying(true);
+                      }
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-blue)] px-2.5 py-1 text-xs font-bold text-white transition hover:brightness-110 cursor-pointer"
                   >
-                    <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                    <span>Bắt đầu thực hành trên mô hình 2.5D</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    {isPreviewPlaying ? (
+                      <>
+                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Tạm dừng</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Xem mô phỏng</span>
+                      </>
+                    )}
                   </button>
-                </section>
+                  <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--text-ink)]">
+                    {previewStep ? `Dòng ${previewStep.line}: ${previewStep.explanationVi}` : lesson.subtitleVi}
+                  </p>
+                  <span className="shrink-0 font-mono text-[11px] font-bold text-[var(--text-muted)]">
+                    {previewIdx + 1}/{previewTrace.length}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Single concise visual analogy strip */}
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+              <span className="mr-1.5 inline-flex items-center gap-1 font-bold text-[var(--accent-blue)]">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Hình dung:
+              </span>
+              <RichInlineText text={guide.analogyVi} />
+            </div>
+          </section>
+
+          {/* Right Column: Compact Syntax + Crisp Key Points + Pitfall + Primary CTA */}
+          <section className="flex min-h-0 min-w-0 flex-col justify-between gap-3 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-2xs sm:p-5">
+            <div className="space-y-3.5">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent-blue)]">
+                  {lesson.subtitleVi}
+                </p>
+                <p className="mt-1 text-sm font-medium text-[var(--text-ink)]">
+                  {lesson.goalVi}
+                </p>
+              </div>
+
+              {/* Syntax Card */}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent-emerald)]">
+                  <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cú pháp: {guide.syntaxTitleVi}</span>
+                </div>
+                <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 font-mono text-xs leading-5 text-[var(--text-ink)]">
+                  <code>{guide.syntaxCode}</code>
+                </pre>
+              </div>
+
+              {/* Compact Key Points */}
+              <ul className="space-y-1.5">
+                {guide.keyPointsVi.map((point, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-ink)] sm:text-[13px]"
+                  >
+                    <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] font-mono text-[10px] font-bold text-[var(--accent-blue)]">
+                      {idx + 1}
+                    </span>
+                    <span>
+                      <RichInlineText text={point} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Compact 1-line Pitfall */}
+              <div className="flex items-start gap-2 rounded-xl border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 px-3 py-2 text-xs leading-relaxed text-[var(--text-ink)]">
+                <AlertTriangle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="mr-1">Lưu ý:</strong>
+                  <RichInlineText text={guide.pitfallVi} />
+                </span>
               </div>
             </div>
-          </div>
+
+            <button
+              type="button"
+              data-testid="start-practice-btn"
+              onClick={() => {
+                setIsPreviewPlaying(false);
+                setStage('practice');
+              }}
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent-blue)] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+            >
+              <FlaskConical className="h-4 w-4" aria-hidden="true" />
+              <span>Bắt đầu thực hành trên mô hình 2.5D</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </section>
         </div>
       ) : (
         /* STAGE 2: Pure 2-Pane Interactive 2.5D Lab (Preloaded starterCode + Step History Select Layer) */

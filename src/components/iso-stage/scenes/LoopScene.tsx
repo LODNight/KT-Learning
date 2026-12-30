@@ -1,10 +1,13 @@
 import React from 'react';
+import { formatPyValue } from '@/engine/python/builtins';
 import type { TraceStep } from '@/types/trace';
 import { isoCubeFaces, projectIso, sortPainterOrder } from '../isoMath';
 import {
   type IsoTooltipInfo,
   type LabSceneHelpers,
+  type LabVarEntry,
   ShadedCube,
+  getTypeStyle,
   truncateText,
 } from './labShared';
 
@@ -21,12 +24,53 @@ const LOOP_TRACK_COORDS: Array<{ x: number; y: number }> = [
 
 export interface LoopSceneArgs {
   step: TraceStep | null;
+  allSteps?: TraceStep[];
+  vars: LabVarEntry[];
+  changedSet: Set<string>;
   helpers: LabSceneHelpers;
 }
 
-export function renderLoopScene({ step, helpers }: LoopSceneArgs): React.ReactNode {
+function resolveLoopInfo(step: TraceStep | null, allSteps?: TraceStep[]) {
+  if (!step) return undefined;
+  if (step.loopInfo) return step.loopInfo;
+  if (allSteps && allSteps.length > 0) {
+    for (let i = Math.min(step.stepIndex, allSteps.length - 1); i >= 0; i -= 1) {
+      if (allSteps[i].loopInfo) {
+        return allSteps[i].loopInfo;
+      }
+    }
+  }
+  return undefined;
+}
+
+function pickLoopRunnerVar(
+  vars: LabVarEntry[],
+  loopLabel?: string
+): LabVarEntry | null {
+  if (vars.length === 0) return null;
+  if (loopLabel) {
+    const forMatch = /^for\s+([a-zA-Z_]\w*)\s+in/.exec(loopLabel);
+    if (forMatch) {
+      const found = vars.find((v) => v.name === forMatch[1]);
+      if (found) return found;
+    }
+    for (const v of vars) {
+      const pattern = new RegExp(`\\b${v.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+      if (pattern.test(loopLabel)) return v;
+    }
+  }
+  return vars[0];
+}
+
+export function renderLoopScene({
+  step,
+  allSteps,
+  vars,
+  changedSet,
+  helpers,
+}: LoopSceneArgs): React.ReactNode {
   const { glowId, softGlowId, interactiveProps } = helpers;
-  const loopInfo = step?.loopInfo;
+  const loopInfo = resolveLoopInfo(step, allSteps);
   const iteration = loopInfo?.iteration ?? 0;
   const total = loopInfo?.total;
   const activeIdx = iteration > 0 ? (iteration - 1) % LOOP_TRACK_COORDS.length : -1;
@@ -36,9 +80,13 @@ export function renderLoopScene({ step, helpers }: LoopSceneArgs): React.ReactNo
       : `Lần ${iteration}`
     : 'Chờ';
 
+  const runnerVar = pickLoopRunnerVar(vars, loopInfo?.label);
+  const stateVars = vars.filter((v) => v.name !== runnerVar?.name).slice(0, 3);
+  const hasSideShelf = stateVars.length > 0;
+
   const centerProjected = projectIso(1, 1, 0);
-  const offsetX = 320 - centerProjected.sx;
-  const offsetY = 188 - centerProjected.sy;
+  const offsetX = (hasSideShelf ? 245 : 320) - centerProjected.sx;
+  const offsetY = 190 - centerProjected.sy;
 
   const trackItems = LOOP_TRACK_COORDS.map((coord, idx) => ({
     ...coord,
@@ -61,6 +109,13 @@ export function renderLoopScene({ step, helpers }: LoopSceneArgs): React.ReactNo
       ? `Đang thực hiện lần lặp ${iteration}${total !== undefined ? ` trên tổng ${total}` : ''}.`
       : 'Đường ray sẽ phát sáng theo từng lượt lặp khi code chạy vào for / while.',
   };
+
+  // Position for the travelling 2.5D loop variable cube
+  const runnerCoord =
+    activeIdx >= 0 ? LOOP_TRACK_COORDS[activeIdx] : LOOP_TRACK_COORDS[0];
+  const runnerProj = projectIso(runnerCoord.x, runnerCoord.y, 0);
+  const runnerX = offsetX + runnerProj.sx;
+  const runnerY = offsetY + runnerProj.sy;
 
   return (
     <g>
@@ -157,7 +212,6 @@ export function renderLoopScene({ step, helpers }: LoopSceneArgs): React.ReactNo
             <polygon points={slab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
             <polygon points={slab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
 
-            {/* Direction chevron */}
             <path
               d={`M ${cx - ux} ${cy - uy} L ${cx + ux} ${cy + uy}`}
               stroke={
@@ -183,27 +237,176 @@ export function renderLoopScene({ step, helpers }: LoopSceneArgs): React.ReactNo
                     : 'var(--text-subtle)'
               }
             />
-
-            {/* Active progress orb */}
-            {isCurrent && (
-              <g filter={`url(#${glowId})`}>
-                <circle
-                  cx={cx}
-                  cy={cy - 10}
-                  r={8}
-                  fill="var(--accent-amber)"
-                  stroke="var(--bg-elevated)"
-                  strokeWidth={2}
-                />
-              </g>
-            )}
           </g>
         );
       })}
 
+      {/* Travelling 2.5D Loop Variable Cube riding along the track */}
+      {runnerVar ? (
+        (() => {
+          const style = getTypeStyle(runnerVar.value);
+          const valText = formatPyValue(runnerVar.value);
+          const isChanged = changedSet.has(runnerVar.name);
+          return (
+            <g
+              data-testid="loop-runner-var"
+              {...interactiveProps({
+                id: `loop-runner-${runnerVar.name}`,
+                title: `Biến chạy ${runnerVar.name}`,
+                badge: style.typeName,
+                badgeTone: style.badgeTone,
+                valueText: valText,
+                detail: `Khối biến '${runnerVar.name} = ${valText}' đang di chuyển qua từng trạm trên đường ray vòng lặp.`,
+              })}
+              style={{
+                cursor: 'pointer',
+                transform: `translate(${runnerX}px, ${runnerY - 22}px)`,
+                transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              <ShadedCube
+                cx={0}
+                cy={0}
+                w={38}
+                h={19}
+                depth={22}
+                fill={style.fill}
+                stroke={isChanged ? 'var(--accent-amber)' : '#ffffff'}
+                strokeWidth={1.6}
+                glowFilter={`url(#${glowId})`}
+              />
+              <rect
+                x={-34}
+                y={-28}
+                width={68}
+                height={18}
+                rx={9}
+                fill="var(--bg-elevated)"
+                stroke={style.fill}
+                strokeWidth={1.4}
+              />
+              <text
+                x={0}
+                y={-16}
+                textAnchor="middle"
+                fontSize="10"
+                fontWeight="800"
+                className="font-mono"
+                fill="var(--text-ink)"
+              >
+                {truncateText(`${runnerVar.name}=${valText}`, 10)}
+              </text>
+            </g>
+          );
+        })()
+      ) : activeIdx >= 0 ? (
+        <g filter={`url(#${glowId})`}>
+          <circle
+            cx={runnerX}
+            cy={runnerY - 10}
+            r={8}
+            fill="var(--accent-amber)"
+            stroke="var(--bg-elevated)"
+            strokeWidth={2}
+          />
+        </g>
+      ) : null}
+
+      {/* Side 2.5D Accumulator / State Variable Pedestals */}
+      {hasSideShelf && (
+        <g data-testid="loop-var-shelf">
+          <rect
+            x={452}
+            y={84}
+            width={162}
+            height={210}
+            rx={16}
+            fill="var(--bg-elevated)"
+            fillOpacity={0.55}
+            stroke="var(--border-subtle)"
+            strokeDasharray="4 3"
+          />
+          <text
+            x={533}
+            y={104}
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="700"
+            fill="var(--text-muted)"
+          >
+            BIẾN CẬP NHẬT
+          </text>
+          {stateVars.map((v, idx) => {
+            const style = getTypeStyle(v.value);
+            const valText = formatPyValue(v.value);
+            const isChanged = changedSet.has(v.name);
+            const sy = 148 + idx * 62;
+            return (
+              <g
+                key={v.name}
+                data-testid={`loop-var-cube-${v.name}`}
+                transform={`translate(533, ${sy})`}
+                {...interactiveProps({
+                  id: `loop-state-${v.name}`,
+                  title: `Biến ${v.name}`,
+                  badge: style.typeName,
+                  badgeTone: style.badgeTone,
+                  valueText: valText,
+                  detail: `Biến '${v.name}' đang có giá trị ${valText} và được cập nhật qua các lượt lặp.`,
+                })}
+              >
+                <ShadedCube
+                  cx={-42}
+                  cy={-4}
+                  w={34}
+                  h={17}
+                  depth={18}
+                  fill={style.fill}
+                  stroke={isChanged ? 'var(--accent-emerald)' : '#ffffff'}
+                  strokeWidth={isChanged ? 1.8 : 1}
+                  glowFilter={isChanged ? `url(#${softGlowId})` : undefined}
+                />
+                <rect
+                  x={-16}
+                  y={-18}
+                  width={84}
+                  height={32}
+                  rx={10}
+                  fill="var(--bg-elevated)"
+                  stroke={isChanged ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
+                  strokeWidth={isChanged ? 1.6 : 1}
+                />
+                <text
+                  x={26}
+                  y={-5}
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontWeight="700"
+                  className="font-mono"
+                  fill="var(--text-muted)"
+                >
+                  {truncateText(v.name, 11)}
+                </text>
+                <text
+                  x={26}
+                  y={9}
+                  textAnchor="middle"
+                  fontSize="11.5"
+                  fontWeight="800"
+                  className="font-mono"
+                  fill="var(--text-ink)"
+                >
+                  {truncateText(valText, 10)}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      )}
+
       {/* Loop label banner */}
       {loopInfo && (
-        <g transform="translate(320, 48)">
+        <g transform="translate(320, 46)">
           <rect
             x={-Math.max(82, loopInfo.label.length * 4 + 24)}
             y={-13}

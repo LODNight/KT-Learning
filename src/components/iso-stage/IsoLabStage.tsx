@@ -200,12 +200,24 @@ export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
         });
       case 'branching':
         return {
-          content: renderBranchingScene({ step, vars, helpers: sceneHelpers }),
+          content: renderBranchingScene({
+            step,
+            allSteps,
+            vars,
+            changedSet,
+            helpers: sceneHelpers,
+          }),
           viewBox: DEFAULT_LAB_VIEWBOX,
         };
       case 'loop':
         return {
-          content: renderLoopScene({ step, helpers: sceneHelpers }),
+          content: renderLoopScene({
+            step,
+            allSteps,
+            vars,
+            changedSet,
+            helpers: sceneHelpers,
+          }),
           viewBox: DEFAULT_LAB_VIEWBOX,
         };
       case 'list':

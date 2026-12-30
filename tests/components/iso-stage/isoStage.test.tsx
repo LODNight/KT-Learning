@@ -390,6 +390,47 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('algo-bars')).toBeInTheDocument();
     expect(screen.getByTestId('algo-bar-1')).toBeInTheDocument();
   });
+
+  it('routes travelling 2.5D variable cube through logic gate and retains branch inside body', () => {
+    const evalStep = makeStep({
+      stepIndex: 1,
+      line: 2,
+      event: 'branch',
+      conditionEval: { expr: 'pin >= 50', result: true },
+      variables: { global: { pin: 80 } },
+    });
+    const bodyStep = makeStep({
+      stepIndex: 2,
+      line: 3,
+      event: 'assign',
+      variables: { global: { pin: 80, trang_thai: 'OK' } },
+      changedVars: ['trang_thai'],
+    });
+    render(
+      <IsoLabStage
+        sceneType="branching"
+        step={bodyStep}
+        allSteps={[makeStep({ stepIndex: 0 }), evalStep, bodyStep]}
+      />
+    );
+    expect(screen.getByTestId('lab-logic-gate')).toHaveAttribute('data-result', 'true');
+    expect(screen.getByTestId('branch-travelling-var')).toHaveAttribute('data-phase', 'routed');
+    expect(screen.getByTestId('branch-var-cube-trang_thai')).toBeInTheDocument();
+  });
+
+  it('renders travelling loop runner variable cube and accumulator shelf in loop scene', () => {
+    const loopStep = makeStep({
+      stepIndex: 1,
+      line: 2,
+      event: 'loop',
+      loopInfo: { label: 'for i in range(4)', iteration: 2, total: 4 },
+      variables: { global: { i: 1, tong: 10 } },
+      changedVars: ['i'],
+    });
+    render(<IsoLabStage sceneType="loop" step={loopStep} allSteps={[loopStep]} />);
+    expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
+    expect(screen.getByTestId('loop-var-cube-tong')).toBeInTheDocument();
+  });
 });
 
 describe('IsoPuzzleStage', () => {
