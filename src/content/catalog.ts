@@ -47,6 +47,10 @@ export const LESSON_CATALOG: LessonCatalogItem[] = [
   { id: 'ch8-l1', chapterId: 'ch8', order: 1, title: 'Tham số mặc định và Phạm vi biến', subtitleVi: 'Thiết kế hàm linh hoạt với param=default và phân biệt biến cục bộ', sceneType: 'function' },
   { id: 'ch8-l2', chapterId: 'ch8', order: 2, title: 'Đệ quy là gì? Điểm dừng (Base Case)', subtitleVi: 'Hàm tự gọi chính nó trên bài toán nhỏ hơn cho đến khi chạm đáy', sceneType: 'function' },
   { id: 'ch8-l3', chapterId: 'ch8', order: 3, title: 'Đệ quy trên dãy số và Fibonacci', subtitleVi: 'Quan sát tháp Call Stack nở ra và thu gọn khi tách hai nhánh', sceneType: 'function' },
+  { id: 'ch9-l1', chapterId: 'ch9', order: 1, title: 'class là bản thiết kế, object là sản phẩm', subtitleVi: 'Định nghĩa lớp với __init__(self, ...) và tạo nhiều đối tượng độc lập', sceneType: 'oop' },
+  { id: 'ch9-l2', chapterId: 'ch9', order: 2, title: 'Phương thức (Method) và từ khóa self', subtitleVi: 'Gắn hành động cho đối tượng để tự cập nhật trạng thái bên trong', sceneType: 'oop' },
+  { id: 'ch9-l3', chapterId: 'ch9', order: 3, title: 'Quản lý danh sách nhiều đối tượng', subtitleVi: 'Kết hợp list + class để điều phối cả đội Robot cùng lúc', sceneType: 'oop' },
+  { id: 'ch9-l4', chapterId: 'ch9', order: 4, title: 'Kế thừa (class Con(Cha)) cơ bản', subtitleVi: 'Tái sử dụng bản thiết kế cũ và nâng cấp năng lực mới', sceneType: 'oop' },
 ];
 
 export const LEVEL_CATALOG: LevelCatalogItem[] = [
@@ -80,6 +84,11 @@ export const LEVEL_CATALOG: LevelCatalogItem[] = [
   { id: 'ch8-lv2', chapterId: 'ch8', order: 2, title: 'Đệ quy quên điểm dừng!', descriptionVi: 'Hàm giai_thua(n) dùng để tính mật mã 4! = 24 mở cổng nhưng đang bị tràn ngăn xếp (MAX_CALL_DEPTH). Hãy chạy thử, đọc lỗi rồi bổ sung điểm dừng cho hàm!', editorMode: 'debug' },
   { id: 'ch8-lv3', chapterId: 'ch8', order: 3, title: 'Tính tổng đệ quy tong_den(n)', descriptionVi: 'Quét số n từ trạm dữ liệu (n = 5). Tự viết hàm đệ quy tong_den(n) tính tổng 1 + 2 + ... + n (kết quả 15), gửi mã mở cổng rồi đưa Robot về đích!', editorMode: 'free' },
   { id: 'ch8-lv4', chapterId: 'ch8', order: 4, title: '🏆 Boss Chương 8: Tháp mật mã Fibonacci', descriptionVi: 'Thử thách Boss! Trạm dữ liệu gửi số n = 6. Hãy viết hàm đệ quy fibo(n) tính số Fibonacci thứ n (fibo(6) = 8), gửi mã mở cổng, nhặt pha lê và chạm đích!', editorMode: 'free' },
+  { id: 'ch9-lv1', chapterId: 'ch9', order: 1, title: 'Lắp ráp đối tượng Pin năng lượng', descriptionVi: 'Lớp Pin đang thiếu dòng lưu tham số muc_pin vào self.muc_pin trong __init__. Hãy điền đúng dòng gán để đọc pin.muc_pin mở cổng!', editorMode: 'fill-blank' },
+  { id: 'ch9-lv2', chapterId: 'ch9', order: 2, title: 'Quên self trong phương thức', descriptionVi: 'Phương thức tang(self, them) trong lớp BoDem đang báo lỗi khi chạy vì truy cập biến không đúng cách. Hãy chạy thử, đọc lỗi rồi sửa lại cho đúng!', editorMode: 'debug' },
+  { id: 'ch9-lv3', chapterId: 'ch9', order: 3, title: 'Xây lớp KhoPhaLe', descriptionVi: 'Tự viết lớp KhoPhaLe có thuộc tính self.tong = 0, phương thức them(self, x) cộng dồn x vào self.tong. Đọc danh sách kiện hàng get_crates(), thêm từng số vào đối tượng kho, gửi kho.tong mở cổng và về đích!', editorMode: 'free' },
+  { id: 'ch9-lv4', chapterId: 'ch9', order: 4, title: 'Kế thừa RobotVip(Robot)', descriptionVi: 'Lớp cha Robot đã có sẵn. Hãy viết lớp con RobotVip(Robot) ghi đè phương thức tinh_ma(self) trả về self.diem * 2. Quét điểm từ trạm (25), tạo RobotVip(diem), gửi kết quả (50) mở cổng và về đích!', editorMode: 'free' },
+  { id: 'ch9-lv5', chapterId: 'ch9', order: 5, title: '🏆 Boss Chương 9: Chỉ huy đội Robot OOP', descriptionVi: 'Thử thách Boss OOP! Thiết kế lớp TramNangLuong(cong_suat) có phương thức san_luong(self) trả về self.cong_suat * 10. Đọc danh sách công suất từ get_crates(), tạo danh sách đối tượng TramNangLuong, tính tổng sản lượng (120) mở cổng, nhặt pha lê và chạm đích!', editorMode: 'free' },
 ];
 
 export function getLessonCatalogByChapter(chapterId: string): LessonCatalogItem[] {

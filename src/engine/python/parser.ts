@@ -4,6 +4,7 @@ import { tokenize, type Token, type TokenType } from './lexer';
 export type AssignTarget =
   | { type: 'IdentifierTarget'; name: string; line: number }
   | { type: 'IndexTarget'; object: ExprNode; index: ExprNode; line: number }
+  | { type: 'AttributeTarget'; object: ExprNode; attribute: string; line: number }
   | { type: 'TupleTarget'; names: string[]; line: number };
 
 export interface ElifBranch {
@@ -50,6 +51,13 @@ export type StmtNode =
       params: string[];
       defaults?: Array<ExprNode | null>;
       body: StmtNode[];
+      line: number;
+    }
+  | {
+      type: 'ClassStmt';
+      name: string;
+      baseName?: string;
+      methods: Array<Extract<StmtNode, { type: 'DefStmt' }>>;
       line: number;
     }
   | { type: 'ReturnStmt'; value?: ExprNode; line: number }
@@ -239,6 +247,8 @@ class Parser {
         return this.parseWhile();
       case 'DEF':
         return this.parseDef();
+      case 'CLASS':
+        return this.parseClass();
       case 'RETURN':
       case 'BREAK':
       case 'CONTINUE':
@@ -340,6 +350,13 @@ class Parser {
           type: 'IndexTarget',
           object: expr.object,
           index: expr.index,
+          line: expr.line,
+        };
+      } else if (expr.type === 'AttributeExpr') {
+        target = {
+          type: 'AttributeTarget',
+          object: expr.object,
+          attribute: expr.attribute,
           line: expr.line,
         };
       } else {
@@ -601,6 +618,68 @@ class Parser {
       defaults,
       body,
       line: defTok.line,
+    };
+  }
+
+  private parseClass(): StmtNode {
+    const classTok = this.advance();
+    const nameTok = this.peek();
+
+    if (!this.match('IDENT')) {
+      throw createFriendlyError(
+        'INVALID_CLASS_NAME',
+        classTok.line,
+        `Thiếu tên lớp (class) hợp lệ ở dòng ${classTok.line}.`,
+        'Ví dụ đúng: class Robot:'
+      );
+    }
+
+    let baseName: string | undefined;
+    if (this.match('LPAREN')) {
+      if (!this.check('RPAREN')) {
+        const baseTok = this.peek();
+        if (!this.match('IDENT')) {
+          throw createFriendlyError(
+            'INVALID_CLASS_NAME',
+            baseTok.line,
+            `Tên lớp cha không hợp lệ trong 'class ${nameTok.value}(...)' ở dòng ${baseTok.line}.`,
+            'Ví dụ đúng: class RobotVip(Robot):'
+          );
+        }
+        baseName = baseTok.value;
+      }
+      if (!this.match('RPAREN')) {
+        throw createFriendlyError(
+          'MISSING_RPAREN',
+          classTok.line,
+          `Thiếu dấu đóng ngoặc ')' trong khai báo 'class ${nameTok.value}' ở dòng ${classTok.line}.`
+        );
+      }
+    }
+
+    const body = this.parseBlock('class', classTok.line);
+    const methods: Array<Extract<StmtNode, { type: 'DefStmt' }>> = [];
+    for (const stmt of body) {
+      if (stmt.type === 'DefStmt') {
+        methods.push(stmt);
+      } else if (stmt.type === 'PassStmt') {
+        continue;
+      } else {
+        throw createFriendlyError(
+          'UNSUPPORTED_CLASS_BODY',
+          stmt.line,
+          `Trong thân 'class ${nameTok.value}' chỉ hỗ trợ định nghĩa phương thức 'def' hoặc 'pass' (dòng ${stmt.line}).`,
+          'Hãy khai báo thuộc tính bên trong phương thức def __init__(self, ...):.'
+        );
+      }
+    }
+
+    return {
+      type: 'ClassStmt',
+      name: nameTok.value,
+      baseName,
+      methods,
+      line: classTok.line,
     };
   }
 

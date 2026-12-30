@@ -31,8 +31,8 @@ rules_version = '2';
 // Fields:
 //   - displayName: string (required, 1..80 chars) - Public display name
 //   - photoURL: string | null (optional, <= 500 chars, http(s) URL or empty) - Public avatar URL
-//   - totalStars: int (required, 0..90, and <= completedLevels * 3) - Total stars earned
-//   - completedLevels: int (required, 0..30) - Total levels completed
+//   - totalStars: int (required, 0..105, and <= completedLevels * 3) - Total stars earned
+//   - completedLevels: int (required, 0..35) - Total levels completed
 //   - updatedAt: int | timestamp (required) - Last leaderboard update time
 //
 // ===============================================================
@@ -133,10 +133,10 @@ service cloud.firestore {
         isValidPhotoURL(data) &&
         data.totalStars is int &&
         data.totalStars >= 0 &&
-        data.totalStars <= 90 &&
+        data.totalStars <= 105 &&
         data.completedLevels is int &&
         data.completedLevels >= 0 &&
-        data.completedLevels <= 30 &&
+        data.completedLevels <= 35 &&
         data.totalStars <= data.completedLevels * 3 &&
         isValidTimestampOrMillis(data.updatedAt);
     }

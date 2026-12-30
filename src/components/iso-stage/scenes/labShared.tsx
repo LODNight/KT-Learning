@@ -92,6 +92,11 @@ export const SCENE_META: Record<
     subtitleVi: 'Từ điển (dict), Tuple & Set',
     emptyVi: 'Nhấn Chạy hoặc Từng bước để xem các ngăn khóa Key → Value và tập hợp.',
   },
+  oop: {
+    titleVi: 'Xưởng Bản thiết kế OOP',
+    subtitleVi: 'class, self & đối tượng',
+    emptyVi: 'Nhấn Chạy hoặc Từng bước để xem bản thiết kế class sinh ra các đối tượng độc lập.',
+  },
 };
 
 export const TYPE_STYLE: Record<
@@ -106,6 +111,7 @@ export const TYPE_STYLE: Record<
   dict: { fill: '#6366F1', labelVi: 'Từ điển (dict)', badgeTone: 'violet' },
   tuple: { fill: '#06B6D4', labelVi: 'Bộ bất biến (tuple)', badgeTone: 'blue' },
   set: { fill: '#14B8A6', labelVi: 'Tập hợp (set)', badgeTone: 'emerald' },
+  object: { fill: '#8B5CF6', labelVi: 'Đối tượng (class)', badgeTone: 'violet' },
   None: { fill: 'var(--iso-wall-top)', labelVi: 'Giá trị rỗng (None)', badgeTone: 'slate' },
 };
 

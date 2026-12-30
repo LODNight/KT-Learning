@@ -7,7 +7,8 @@ export type LabSceneType =
   | 'list'
   | 'function'
   | 'string'
-  | 'dict';
+  | 'dict'
+  | 'oop';
 
 export type EditorMode = 'fill-blank' | 'debug' | 'free';
 

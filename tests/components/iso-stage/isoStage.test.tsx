@@ -365,6 +365,20 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('dict-entry-0')).toBeInTheDocument();
     expect(screen.getByTestId('scene-tuple-shelf')).toBeInTheDocument();
   });
+
+  it('renders 2.5D object platforms in oop scene', () => {
+    const step = makeStep({
+      variables: {
+        global: {
+          r1: { __pyType: 'instance', className: 'Robot', fields: { ten: 'Tí Hon', pin: 80 } },
+        },
+      },
+      changedVars: ['r1'],
+    });
+    render(<IsoLabStage sceneType="oop" step={step} />);
+    expect(screen.getByTestId('scene-oop')).toBeInTheDocument();
+    expect(screen.getByTestId('oop-instance-0')).toBeInTheDocument();
+  });
 });
 
 describe('IsoPuzzleStage', () => {

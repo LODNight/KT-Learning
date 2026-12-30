@@ -8,6 +8,7 @@ import { CH5_LESSONS } from './lessons/ch5';
 import { CH6_LESSONS } from './lessons/ch6';
 import { CH7_LESSONS } from './lessons/ch7';
 import { CH8_LESSONS } from './lessons/ch8';
+import { CH9_LESSONS } from './lessons/ch9';
 import { CH1_LEVELS } from './levels/ch1';
 import { CH2_LEVELS } from './levels/ch2';
 import { CH3_LEVELS } from './levels/ch3';
@@ -16,6 +17,7 @@ import { CH5_LEVELS } from './levels/ch5';
 import { CH6_LEVELS } from './levels/ch6';
 import { CH7_LEVELS } from './levels/ch7';
 import { CH8_LEVELS } from './levels/ch8';
+import { CH9_LEVELS } from './levels/ch9';
 
 export { CHAPTERS };
 
@@ -28,6 +30,7 @@ export const LESSONS: LessonSpec[] = [
   ...CH6_LESSONS,
   ...CH7_LESSONS,
   ...CH8_LESSONS,
+  ...CH9_LESSONS,
 ];
 
 export const LEVELS: LevelSpec[] = [
@@ -39,6 +42,7 @@ export const LEVELS: LevelSpec[] = [
   ...CH6_LEVELS,
   ...CH7_LEVELS,
   ...CH8_LEVELS,
+  ...CH9_LEVELS,
 ];
 
 export function getChapter(chapterId: string): ChapterMeta | undefined {

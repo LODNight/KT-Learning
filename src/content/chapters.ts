@@ -81,4 +81,14 @@ export const CHAPTERS: ChapterMeta[] = [
     accentColor: '#f43f5e',
     concepts: ['Tham số mặc định', 'Local vs Global', 'Đệ quy (Recursion)', 'Base Case', 'Call Stack'],
   },
+  {
+    id: 'ch9',
+    order: 9,
+    title: 'Lập trình Hướng đối tượng (OOP)',
+    subtitleVi: 'Thiết kế bản vẽ class, tạo đối tượng và kế thừa thông minh',
+    descriptionVi:
+      'Đóng gói dữ liệu và hành động vào lớp class với __init__, từ khóa self, phương thức đối tượng và kế thừa class Con(Cha).',
+    accentColor: '#8b5cf6',
+    concepts: ['class & object', '__init__(self)', 'Thuộc tính & Method', 'Kế thừa class Con(Cha)'],
+  },
 ];

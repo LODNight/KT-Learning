@@ -35,6 +35,7 @@ type PyTypeLabel =
   | 'dict'
   | 'tuple'
   | 'set'
+  | 'object'
   | 'None';
 
 const TYPE_BADGE_STYLES: Record<PyTypeLabel, string> = {
@@ -47,6 +48,7 @@ const TYPE_BADGE_STYLES: Record<PyTypeLabel, string> = {
   dict: 'bg-[#6366F1]/15 text-[#4338CA] [[data-theme=dark]_&]:text-[#818CF8] border-[#6366F1]/30',
   tuple: 'bg-[#06B6D4]/15 text-[#0E7490] [[data-theme=dark]_&]:text-[#22D3EE] border-[#06B6D4]/30',
   set: 'bg-[#14B8A6]/15 text-[#0F766E] [[data-theme=dark]_&]:text-[#2DD4BF] border-[#14B8A6]/30',
+  object: 'bg-[#A855F7]/15 text-[#7E22CE] [[data-theme=dark]_&]:text-[#C084FC] border-[#A855F7]/30',
   None: 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border-[var(--border-subtle)]',
 };
 

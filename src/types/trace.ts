@@ -18,6 +18,12 @@ export interface PySet {
   items: PyValue[];
 }
 
+export interface PyInstance {
+  __pyType: 'instance';
+  className: string;
+  fields: Record<string, PyValue>;
+}
+
 export type PyValue =
   | number
   | string
@@ -26,7 +32,8 @@ export type PyValue =
   | PyValue[]
   | PyDict
   | PyTuple
-  | PySet;
+  | PySet
+  | PyInstance;
 
 export function isPyDict(value: PyValue): value is PyDict {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && value.__pyType === 'dict';
@@ -38,6 +45,10 @@ export function isPyTuple(value: PyValue): value is PyTuple {
 
 export function isPySet(value: PyValue): value is PySet {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && value.__pyType === 'set';
+}
+
+export function isPyInstance(value: PyValue): value is PyInstance {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && value.__pyType === 'instance';
 }
 
 export type TraceEvent =

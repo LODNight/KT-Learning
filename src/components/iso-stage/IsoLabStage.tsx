@@ -18,6 +18,7 @@ import {
 } from './scenes/labShared';
 import { renderListScene } from './scenes/ListScene';
 import { renderLoopScene } from './scenes/LoopScene';
+import { renderOopScene } from './scenes/OopScene';
 import { renderStringScene } from './scenes/StringScene';
 import { renderVariablesScene } from './scenes/VariablesScene';
 
@@ -221,6 +222,11 @@ export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
       case 'dict':
         return {
           content: renderDictScene(step, sceneHelpers),
+          viewBox: DEFAULT_LAB_VIEWBOX,
+        };
+      case 'oop':
+        return {
+          content: renderOopScene(step, sceneHelpers),
           viewBox: DEFAULT_LAB_VIEWBOX,
         };
     }

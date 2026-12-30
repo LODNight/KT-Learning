@@ -1,5 +1,6 @@
 import {
   isPyDict,
+  isPyInstance,
   isPySet,
   isPyTuple,
   type PyDict,
@@ -96,6 +97,15 @@ export function clonePyValue(value: PyValue, line = 1): PyValue {
       }
       return { __pyType: 'dict', entries };
     }
+    if (isPyInstance(current)) {
+      checkLimit(depth);
+      const fields: Record<string, PyValue> = {};
+      for (const key of Object.keys(current.fields)) {
+        bumpNode();
+        fields[key] = cloneInner(current.fields[key], depth + 1);
+      }
+      return { __pyType: 'instance', className: current.className, fields };
+    }
     return current;
   };
   return cloneInner(value, 0);
@@ -130,6 +140,17 @@ export function pyValuesEqual(left: PyValue, right: PyValue): boolean {
       return match !== undefined && pyValuesEqual(lv, match[1]);
     });
   }
+  if (isPyInstance(left) && isPyInstance(right)) {
+    if (left.className !== right.className) return false;
+    const leftKeys = Object.keys(left.fields);
+    const rightKeys = Object.keys(right.fields);
+    if (leftKeys.length !== rightKeys.length) return false;
+    return leftKeys.every(
+      (k) =>
+        Object.prototype.hasOwnProperty.call(right.fields, k) &&
+        pyValuesEqual(left.fields[k], right.fields[k])
+    );
+  }
   if (
     typeof left === 'object' ||
     typeof right === 'object'
@@ -150,6 +171,7 @@ export function isTruthy(value: PyValue): boolean {
   if (Array.isArray(value)) return value.length > 0;
   if (isPyDict(value)) return value.entries.length > 0;
   if (isPyTuple(value) || isPySet(value)) return value.items.length > 0;
+  if (isPyInstance(value)) return true;
   return false;
 }
 
@@ -188,6 +210,12 @@ export function formatPyValue(value: PyValue): string {
     );
     return `{${pairs.join(', ')}}`;
   }
+  if (isPyInstance(value)) {
+    const fields = Object.entries(value.fields)
+      .map(([k, v]) => `${k}=${formatPyRepr(v)}`)
+      .join(', ');
+    return `${value.className}(${fields})`;
+  }
   return 'None';
 }
 
@@ -200,11 +228,12 @@ export function pyTypeName(value: PyValue): string {
   if (isPyDict(value)) return 'dict';
   if (isPyTuple(value)) return 'tuple';
   if (isPySet(value)) return 'set';
+  if (isPyInstance(value)) return 'object';
   return 'None';
 }
 
 export function ensureHashableKey(key: PyValue, line: number, context: 'dict' | 'set'): void {
-  if (Array.isArray(key) || isPyDict(key) || isPySet(key)) {
+  if (Array.isArray(key) || isPyDict(key) || isPySet(key) || isPyInstance(key)) {
     const label = context === 'dict' ? 'Khóa (key) của từ điển' : 'Phần tử của tập hợp (set)';
     throw createFriendlyError(
       'TYPE_ERROR',

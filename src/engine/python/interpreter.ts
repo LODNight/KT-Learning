@@ -1,11 +1,13 @@
 import {
   createEmptyWorldState,
   isPyDict,
+  isPyInstance,
   isPySet,
   isPyTuple,
   type CallFrameSnapshot,
   type ExecutionResult,
   type PyDict,
+  type PyInstance,
   type PyValue,
   type TraceEvent,
   type TraceStep,
@@ -50,6 +52,13 @@ interface UserFunction {
   params: string[];
   defaults: Array<PyValue | undefined>;
   body: StmtNode[];
+  line: number;
+}
+
+interface UserClass {
+  name: string;
+  baseName?: string;
+  methods: Map<string, UserFunction>;
   line: number;
 }
 
@@ -126,6 +135,7 @@ class Interpreter {
   private readonly maxCallDepth: number;
   private readonly globals: Record<string, PyValue> = {};
   private readonly functions = new Map<string, UserFunction>();
+  private readonly classes = new Map<string, UserClass>();
   private readonly callStack: ActiveFrame[] = [];
   private readonly output: string[] = [];
   private readonly steps: TraceStep[] = [];
@@ -265,6 +275,44 @@ class Interpreter {
           'assign',
           stmt.line,
           `Định nghĩa hàm '${stmt.name}(${sig})'.`
+        );
+        return;
+      }
+
+      case 'ClassStmt': {
+        if (stmt.baseName && !this.classes.has(stmt.baseName)) {
+          throw createFriendlyError(
+            'NAME_ERROR',
+            stmt.line,
+            `Không tìm thấy lớp cha '${stmt.baseName}' khi khai báo 'class ${stmt.name}(${stmt.baseName})' ở dòng ${stmt.line}.`,
+            `Hãy khai báo 'class ${stmt.baseName}:' phía trên trước khi kế thừa.`
+          );
+        }
+        const methods = new Map<string, UserFunction>();
+        for (const m of stmt.methods) {
+          const evaluatedDefaults: Array<PyValue | undefined> = (m.defaults ?? []).map(
+            (defaultExpr) =>
+              defaultExpr ? clonePyValue(this.evalExpr(defaultExpr), m.line) : undefined
+          );
+          methods.set(m.name, {
+            name: m.name,
+            params: [...m.params],
+            defaults: evaluatedDefaults,
+            body: m.body,
+            line: m.line,
+          });
+        }
+        this.classes.set(stmt.name, {
+          name: stmt.name,
+          baseName: stmt.baseName,
+          methods,
+          line: stmt.line,
+        });
+        const inheritNote = stmt.baseName ? ` (kế thừa từ ${stmt.baseName})` : '';
+        this.recordStep(
+          'assign',
+          stmt.line,
+          `Định nghĩa lớp 'class ${stmt.name}'${inheritNote} với ${methods.size} phương thức.`
         );
         return;
       }
@@ -583,6 +631,48 @@ class Interpreter {
         stmt.line,
         `Tách giá trị (unpack): ${pairs.join(', ')}.`,
         { changedVars: [...stmt.target.names] }
+      );
+      return;
+    }
+
+    if (stmt.target.type === 'AttributeTarget') {
+      const targetObj = this.evalExpr(stmt.target.object);
+      if (!isPyInstance(targetObj)) {
+        throw createFriendlyError(
+          'ATTRIBUTE_ERROR',
+          stmt.line,
+          `Không thể gán thuộc tính '.${stmt.target.attribute}' cho kiểu ${pyTypeName(targetObj)} (dòng ${stmt.line}).`,
+          'Chỉ đối tượng tạo từ class (ví dụ: self.pin = 100) mới hỗ trợ gán thuộc tính.'
+        );
+      }
+      const attr = stmt.target.attribute;
+      const rhsValue = this.evalExpr(stmt.value);
+      let nextValue: PyValue;
+      if (stmt.operator === '=') {
+        nextValue = rhsValue;
+      } else {
+        if (!hasOwn(targetObj.fields, attr)) {
+          throw createFriendlyError(
+            'ATTRIBUTE_ERROR',
+            stmt.line,
+            `Đối tượng '${targetObj.className}' chưa có thuộc tính '.${attr}' để cập nhật '${stmt.operator}' (dòng ${stmt.line}).`,
+            `Hãy khởi tạo self.${attr} trong __init__ trước khi dùng '${stmt.operator}'.`
+          );
+        }
+        nextValue =
+          stmt.operator === '+='
+            ? this.applyBinaryOp('+', targetObj.fields[attr], rhsValue, stmt.line)
+            : this.applyBinaryOp('-', targetObj.fields[attr], rhsValue, stmt.line);
+      }
+      targetObj.fields[attr] = clonePyValue(nextValue, stmt.line);
+      const targetLabel = exprToSource(stmt.target.object);
+      const changedVars =
+        stmt.target.object.type === 'IdentifierExpr' ? [stmt.target.object.name] : [];
+      this.recordStep(
+        'assign',
+        stmt.line,
+        `Gán thuộc tính ${targetLabel}.${attr} = ${formatPyValue(nextValue)}.`,
+        { changedVars }
       );
       return;
     }
@@ -1050,13 +1140,26 @@ class Interpreter {
         }
         return isPyTuple(obj) ? { __pyType: 'tuple', items: outItems } : outItems;
       }
-      case 'AttributeExpr':
+      case 'AttributeExpr': {
+        const obj = this.evalExpr(expr.object);
+        if (isPyInstance(obj)) {
+          if (hasOwn(obj.fields, expr.attribute)) {
+            return obj.fields[expr.attribute];
+          }
+          throw createFriendlyError(
+            'ATTRIBUTE_ERROR',
+            expr.line,
+            `Đối tượng '${obj.className}' không có thuộc tính '.${expr.attribute}' (dòng ${expr.line}).`,
+            `Hãy kiểm tra đã gán self.${expr.attribute} trong __init__ hoặc đúng chính tả tên thuộc tính chưa.`
+          );
+        }
         throw createFriendlyError(
           'ATTRIBUTE_ERROR',
           expr.line,
-          `Thuộc tính '.${expr.attribute}' không thể truy cập trực tiếp (dòng ${expr.line}).`,
-          'Chỉ hỗ trợ gọi phương thức danh sách như .append(x) hoặc .pop().'
+          `Thuộc tính '.${expr.attribute}' không thể truy cập trên kiểu ${pyTypeName(obj)} (dòng ${expr.line}).`,
+          'Chỉ đối tượng của class mới đọc được thuộc tính trực tiếp (ví dụ: r.pin).'
         );
+      }
       case 'CallExpr':
         return this.evalCall(expr);
     }
@@ -1094,6 +1197,24 @@ class Interpreter {
           this.recordStep('assign', expr.line, res.explanationVi, { changedVars });
         }
         return res.result;
+      }
+
+      if (isPyInstance(target)) {
+        const methodFn = this.lookupClassMethod(target.className, method);
+        if (!methodFn) {
+          throw createFriendlyError(
+            'ATTRIBUTE_ERROR',
+            expr.line,
+            `Lớp '${target.className}' không có phương thức '.${method}()' (dòng ${expr.line}).`,
+            `Hãy kiểm tra lại tên phương thức hoặc bổ sung 'def ${method}(self):' trong class ${target.className}.`
+          );
+        }
+        return this.callUserFunction(
+          methodFn,
+          [target, ...args],
+          expr.line,
+          `${target.className}.${method}`
+        );
       }
 
       if (!Array.isArray(target)) {
@@ -1140,6 +1261,31 @@ class Interpreter {
       return this.callUserFunction(userFn, args, expr.line);
     }
 
+    const userClass = this.classes.get(name);
+    if (userClass) {
+      const instance: PyInstance = {
+        __pyType: 'instance',
+        className: userClass.name,
+        fields: {},
+      };
+      const initFn = this.lookupClassMethod(userClass.name, '__init__');
+      if (initFn) {
+        this.callUserFunction(
+          initFn,
+          [instance, ...args],
+          expr.line,
+          `${userClass.name}.__init__`
+        );
+      } else if (args.length > 0) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          expr.line,
+          `Lớp '${userClass.name}' không có __init__ nhận đối số nhưng bạn truyền ${args.length} đối số (dòng ${expr.line}).`
+        );
+      }
+      return instance;
+    }
+
     if (isWorldAction(name)) {
       const actionRes = applyWorldAction(this.world, name, args, expr.line);
       this.world = actionRes.world;
@@ -1159,11 +1305,27 @@ class Interpreter {
     );
   }
 
+  private lookupClassMethod(className: string, methodName: string): UserFunction | null {
+    let currName: string | undefined = className;
+    let depth = 0;
+    while (currName && depth < 16) {
+      const cls = this.classes.get(currName);
+      if (!cls) return null;
+      const found = cls.methods.get(methodName);
+      if (found) return found;
+      currName = cls.baseName;
+      depth += 1;
+    }
+    return null;
+  }
+
   private callUserFunction(
     fn: UserFunction,
     args: PyValue[],
-    callLine: number
+    callLine: number,
+    displayName?: string
   ): PyValue {
+    const fnDisplayName = displayName ?? fn.name;
     const requiredCount = fn.params.reduce(
       (count, _, idx) => (fn.defaults[idx] === undefined ? count + 1 : count),
       0
@@ -1176,7 +1338,7 @@ class Interpreter {
       throw createFriendlyError(
         'ARITY_ERROR',
         callLine,
-        `Hàm '${fn.name}()' cần ${expectedText} tham số nhưng nhận được ${args.length} (dòng ${callLine}).`,
+        `Hàm '${fnDisplayName}()' cần ${expectedText} tham số nhưng nhận được ${args.length} (dòng ${callLine}).`,
         `Khai báo hàm: def ${fn.name}(${fn.params.join(', ')}):`
       );
     }
@@ -1202,7 +1364,7 @@ class Interpreter {
     });
 
     const frame: ActiveFrame = {
-      functionName: fn.name,
+      functionName: fnDisplayName,
       args: frameArgs,
       locals,
       callLine,
@@ -1219,13 +1381,13 @@ class Interpreter {
       this.recordStep(
         'call',
         callLine,
-        `Gọi hàm '${fn.name}(${formattedArgs})'.`
+        `Gọi hàm '${fnDisplayName}(${formattedArgs})'.`
       );
       this.execBlock(fn.body);
       this.recordStep(
         'return',
         fn.line,
-        `Hàm '${fn.name}()' kết thúc và trả về None.`
+        `Hàm '${fnDisplayName}()' kết thúc và trả về None.`
       );
       return null;
     } catch (signal) {

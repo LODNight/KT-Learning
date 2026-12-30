@@ -326,6 +326,30 @@ describe('runPython - core interpreter & trace recorder', () => {
     const badOrder = runPython('def bad(a=1, b):\n    return a + b');
     expect(badOrder.error?.code).toBe('SYNTAX_ERROR');
   });
+
+  it('supports OOP class, __init__, self mutations, and single inheritance', () => {
+    const code = [
+      'class Robot:',
+      '    def __init__(self, pin):',
+      '        self.pin = pin',
+      '    def sac(self, them):',
+      '        self.pin += them',
+      '    def diem(self):',
+      '        return self.pin',
+      'class RobotVip(Robot):',
+      '    def diem(self):',
+      '        return self.pin * 2',
+      'r = Robot(20)',
+      'r.sac(10)',
+      'v = RobotVip(15)',
+      'v.sac(5)',
+      'ket_qua = r.diem() + v.diem()',
+    ].join('\n');
+    const res = runPython(code);
+    expect(res.error).toBeUndefined();
+    const last = res.steps[res.steps.length - 1];
+    expect(last.variables.global.ket_qua).toBe(70);
+  });
 });
 
 describe('Robot World API & world helpers', () => {
