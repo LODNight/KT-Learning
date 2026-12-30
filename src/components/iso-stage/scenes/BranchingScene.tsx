@@ -21,23 +21,32 @@ export interface BranchingSceneArgs {
 
 interface BranchContext {
   phase: 'input' | 'evaluating' | 'routed';
+  keyword: 'if' | 'elif' | 'else' | null;
   result: boolean | null;
   expr: string;
 }
 
+function detectBranchKeyword(explanationVi: string): 'if' | 'elif' | 'else' | null {
+  if (explanationVi.includes('elif (')) return 'elif';
+  if (explanationVi.includes('if (')) return 'if';
+  if (explanationVi.includes('else')) return 'else';
+  return null;
+}
+
 function resolveBranchContext(step: TraceStep | null, allSteps?: TraceStep[]): BranchContext {
   if (!step) {
-    return { phase: 'input', result: null, expr: 'điều kiện' };
+    return { phase: 'input', keyword: null, result: null, expr: 'điều kiện' };
   }
   if (step.conditionEval) {
     return {
       phase: 'evaluating',
+      keyword: detectBranchKeyword(step.explanationVi) ?? 'if',
       result: step.conditionEval.result,
       expr: step.conditionEval.expr,
     };
   }
   if (step.event === 'branch' && step.explanationVi.includes('else')) {
-    return { phase: 'routed', result: false, expr: 'else' };
+    return { phase: 'routed', keyword: 'else', result: false, expr: 'else' };
   }
   if (allSteps && allSteps.length > 0) {
     for (let i = Math.min(step.stepIndex, allSteps.length - 1); i >= 0; i -= 1) {
@@ -45,16 +54,17 @@ function resolveBranchContext(step: TraceStep | null, allSteps?: TraceStep[]): B
       if (prev.conditionEval) {
         return {
           phase: 'routed',
+          keyword: detectBranchKeyword(prev.explanationVi) ?? 'if',
           result: prev.conditionEval.result,
           expr: prev.conditionEval.expr,
         };
       }
       if (prev.event === 'branch' && prev.explanationVi.includes('else')) {
-        return { phase: 'routed', result: false, expr: 'else' };
+        return { phase: 'routed', keyword: 'else', result: false, expr: 'else' };
       }
     }
   }
-  return { phase: 'input', result: null, expr: 'điều kiện' };
+  return { phase: 'input', keyword: null, result: null, expr: 'điều kiện' };
 }
 
 function pickTravellingVar(vars: LabVarEntry[], expr: string): LabVarEntry | null {
@@ -100,6 +110,10 @@ export function renderBranchingScene({
       ? 'var(--accent-rose)'
       : 'var(--accent-amber)';
   const signalText = isTrue ? 'True' : isFalse ? 'False' : 'Chờ';
+  const plaqueText =
+    ctx.keyword && ctx.keyword !== 'else'
+      ? `${ctx.keyword} ${exprLabel} → ${signalText}`
+      : `${exprLabel} → ${signalText}`;
 
   const travellingVar = pickTravellingVar(vars, ctx.expr);
   const shelfVars = vars.filter((v) => v.name !== travellingVar?.name).slice(0, 4);
@@ -333,9 +347,9 @@ export function renderBranchingScene({
         {/* Expression plaque */}
         <g transform={`translate(${gatePos.sx}, ${gatePos.sy - 102})`}>
           <rect
-            x={-Math.max(62, exprLabel.length * 4 + 34)}
+            x={-Math.max(66, plaqueText.length * 3.8 + 18)}
             y={-14}
-            width={Math.max(124, exprLabel.length * 8 + 68)}
+            width={Math.max(132, plaqueText.length * 7.6 + 36)}
             height={26}
             rx={13}
             fill="var(--bg-elevated)"
@@ -351,7 +365,7 @@ export function renderBranchingScene({
             fontWeight="700"
             className="font-mono"
           >
-            {exprLabel} → {signalText}
+            {plaqueText}
           </text>
         </g>
       </g>

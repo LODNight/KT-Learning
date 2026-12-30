@@ -41,18 +41,18 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
   // ── Chương 2: Điều kiện if / elif / else ──
   'ch2-l1': {
     analogyVi:
-      'Câu lệnh `if / else` giống một ngã rẽ có đèn tín hiệu: nếu điều kiện đúng (đèn xanh), Robot đi vào nhánh `if`; ngược lại (đèn đỏ), Robot tự động đi vào nhánh `else`.',
+      'Câu lệnh `if / elif / else` giống một ngã rẽ có đèn tín hiệu: nếu điều kiện đúng (đèn xanh), Robot đi vào nhánh `if`; nếu sai thì xét tiếp nhánh `elif` (nếu có); cuối cùng mới rẽ vào `else`.',
     keyPointsVi: [
-      'Dùng `==` (hai dấu bằng) để so sánh bằng nhau, `!=` để so sánh khác nhau, `>`, `<`, `>=`, `<=` cho số.',
-      'Cuối dòng `if` và `else` bắt buộc có dấu hai chấm `:`.',
-      'Các lệnh nằm bên trong nhánh phải thụt vào đầu dòng đúng 4 khoảng trắng.',
+      'Dùng `==` (hai dấu bằng) để so sánh bằng nhau, `!=` khác nhau, `>`, `<`, `>=`, `<=` cho số.',
+      'Thêm `elif` (*else if*) ở giữa `if` và `else` khi cần kiểm tra từ 3 điều kiện trở lên.',
+      'Cuối dòng `if`, `elif`, `else` bắt buộc có dấu `:` và lệnh bên trong thụt vào 4 khoảng trắng.',
     ],
-    syntaxTitleVi: 'Cấu trúc rẽ nhánh if / else',
-    syntaxCode: 'if pin >= 50:\n    print("Đủ năng lượng!")\nelse:\n    print("Cần sạc thêm pin!")',
+    syntaxTitleVi: 'Cấu trúc rẽ nhánh if / elif / else',
+    syntaxCode: 'if pin >= 50:\n    print("Đủ năng lượng!")\nelif pin >= 20:\n    print("Sắp hết pin!")\nelse:\n    print("Cần sạc thêm pin!")',
     pitfallVi:
       'Rất nhiều người mới viết nhầm `if pin = 50:` (1 dấu bằng) thay vì `if pin == 50:` (2 dấu bằng), hoặc quên dấu `:` ở cuối dòng.',
     tryItVi:
-      'Thử giảm giá trị `nang_luong` xuống dưới ngưỡng để xem cổng logic 2.5D chuyển từ đèn xanh sang đèn đỏ!',
+      'Thử giảm giá trị `pin` xuống dưới ngưỡng để xem cổng logic 2.5D chuyển từ đèn xanh sang đèn đỏ!',
   },
   'ch2-l2': {
     analogyVi:
