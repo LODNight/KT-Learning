@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Navbar />
       <div className="flex-1">{children}</div>
       <footer className="border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 py-6 text-xs text-[var(--text-muted)]">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-3 px-4 sm:flex-row sm:px-8">
           <p>
             <strong className="text-[var(--text-ink)]">KT-Learning</strong> — Phòng thí nghiệm Python 2.5D trực quan cho người mới bắt đầu.
           </p>

@@ -98,7 +98,7 @@ export default function LearnMapPage() {
     : '/play';
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+    <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 sm:py-8">
       {/* Compact Top Hero + 1-Click Resume CTA */}
       <section className="mb-6 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xs sm:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -192,7 +192,7 @@ export default function LearnMapPage() {
       </nav>
 
       {/* 2-Column Master-Detail Layout */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[324px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[350px_minmax(0,1fr)]">
         {/* Left Sidebar: 10 Chapters grouped into 3 Stages — unified calm palette */}
         <aside
           aria-label="Danh sách 10 chương Python"

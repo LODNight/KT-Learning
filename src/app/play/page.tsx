@@ -32,7 +32,7 @@ export default function PlayMapPage() {
   const { totalStars, completedLevels } = computeTotals(progress);
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
       <section className="mb-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-2xs sm:p-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="space-y-2">
