@@ -3,7 +3,42 @@
  * Intentionally framework-agnostic (zero React/DOM dependencies).
  */
 
-export type PyValue = number | string | boolean | null | PyValue[];
+export interface PyDict {
+  __pyType: 'dict';
+  entries: Array<[PyValue, PyValue]>;
+}
+
+export interface PyTuple {
+  __pyType: 'tuple';
+  items: PyValue[];
+}
+
+export interface PySet {
+  __pyType: 'set';
+  items: PyValue[];
+}
+
+export type PyValue =
+  | number
+  | string
+  | boolean
+  | null
+  | PyValue[]
+  | PyDict
+  | PyTuple
+  | PySet;
+
+export function isPyDict(value: PyValue): value is PyDict {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && value.__pyType === 'dict';
+}
+
+export function isPyTuple(value: PyValue): value is PyTuple {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && value.__pyType === 'tuple';
+}
+
+export function isPySet(value: PyValue): value is PySet {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && value.__pyType === 'set';
+}
 
 export type TraceEvent =
   | 'assign'

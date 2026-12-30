@@ -1,7 +1,11 @@
 import {
   createEmptyWorldState,
+  isPyDict,
+  isPySet,
+  isPyTuple,
   type CallFrameSnapshot,
   type ExecutionResult,
+  type PyDict,
   type PyValue,
   type TraceEvent,
   type TraceStep,
@@ -10,9 +14,13 @@ import {
 } from '@/types/trace';
 import {
   callBuiltin,
+  callDictMethod,
   callListMethod,
+  callSetMethod,
   callStringMethod,
   clonePyValue,
+  ensureHashableKey,
+  findDictEntryIndex,
   formatPyValue,
   isBuiltinFunction,
   isTruthy,
@@ -81,6 +89,14 @@ function exprToSource(expr: ExprNode): string {
       return 'None';
     case 'ListLiteral':
       return `[${expr.elements.map(exprToSource).join(', ')}]`;
+    case 'TupleLiteral':
+      return expr.elements.length === 1
+        ? `(${exprToSource(expr.elements[0])},)`
+        : `(${expr.elements.map(exprToSource).join(', ')})`;
+    case 'SetLiteral':
+      return `{${expr.elements.map(exprToSource).join(', ')}}`;
+    case 'DictLiteral':
+      return `{${expr.entries.map((e) => `${exprToSource(e.key)}: ${exprToSource(e.value)}`).join(', ')}}`;
     case 'IdentifierExpr':
       return expr.name;
     case 'UnaryExpr':
@@ -294,12 +310,16 @@ class Interpreter {
           items = iterableValue.map((item) => clonePyValue(item, stmt.line));
         } else if (typeof iterableValue === 'string') {
           items = Array.from(iterableValue);
+        } else if (isPyTuple(iterableValue) || isPySet(iterableValue)) {
+          items = iterableValue.items.map((item) => clonePyValue(item, stmt.line));
+        } else if (isPyDict(iterableValue)) {
+          items = iterableValue.entries.map(([k]) => clonePyValue(k, stmt.line));
         } else {
           throw createFriendlyError(
             'TYPE_ERROR',
             stmt.line,
             `Không thể lặp bằng 'for' trên giá trị kiểu ${pyTypeName(iterableValue)} (dòng ${stmt.line}).`,
-            'Hãy lặp trên một danh sách, chuỗi hoặc range(...).'
+            'Hãy lặp trên danh sách (list), chuỗi (str), dict, tuple, set hoặc range(...).'
           );
         }
 
@@ -437,6 +457,51 @@ class Interpreter {
         throw new ReturnSignal(returnValue);
       }
 
+      case 'DelStmt': {
+        const targetObj = this.evalExpr(stmt.object);
+        const rawKey = this.evalExpr(stmt.index);
+        const objLabel = exprToSource(stmt.object);
+        const changedVars =
+          stmt.object.type === 'IdentifierExpr' ? [stmt.object.name] : [];
+
+        if (isPyDict(targetObj)) {
+          ensureHashableKey(rawKey, stmt.line, 'dict');
+          const idx = findDictEntryIndex(targetObj, rawKey);
+          if (idx === -1) {
+            throw createFriendlyError(
+              'KEY_ERROR',
+              stmt.line,
+              `Không tìm thấy khóa ${formatPyValue(rawKey)} trong từ điển '${objLabel}' để xóa (dòng ${stmt.line}).`
+            );
+          }
+          targetObj.entries.splice(idx, 1);
+          this.recordStep(
+            'assign',
+            stmt.line,
+            `Xóa khóa ${formatPyValue(rawKey)} khỏi từ điển '${objLabel}'.`,
+            { changedVars }
+          );
+          return;
+        }
+        if (Array.isArray(targetObj)) {
+          const idx = this.resolveIndex(targetObj.length, rawKey, stmt.line);
+          targetObj.splice(idx, 1);
+          this.recordStep(
+            'assign',
+            stmt.line,
+            `Xóa phần tử tại vị trí ${formatPyValue(rawKey)} của '${objLabel}'.`,
+            { changedVars }
+          );
+          return;
+        }
+        throw createFriendlyError(
+          'TYPE_ERROR',
+          stmt.line,
+          `Không thể dùng 'del' trên kiểu ${pyTypeName(targetObj)} (dòng ${stmt.line}).`,
+          'Lệnh del dùng cho từ điển (del d[k]) hoặc danh sách (del arr[i]).'
+        );
+      }
+
       case 'ExprStmt': {
         this.evalExpr(stmt.expression);
         return;
@@ -471,14 +536,96 @@ class Interpreter {
       return;
     }
 
+    if (stmt.target.type === 'TupleTarget') {
+      const rhsValue = this.evalExpr(stmt.value);
+      let items: PyValue[];
+      if (isPyTuple(rhsValue)) {
+        items = rhsValue.items;
+      } else if (Array.isArray(rhsValue)) {
+        items = rhsValue;
+      } else {
+        throw createFriendlyError(
+          'TYPE_ERROR',
+          stmt.line,
+          `Không thể tách (unpack) kiểu ${pyTypeName(rhsValue)} vào ${stmt.target.names.length} biến (dòng ${stmt.line}).`,
+          'Hãy tách từ một tuple hoặc danh sách, ví dụ: x, y = (2, 3).'
+        );
+      }
+      if (items.length !== stmt.target.names.length) {
+        throw createFriendlyError(
+          'VALUE_ERROR',
+          stmt.line,
+          `Số biến tách (${stmt.target.names.length}) không khớp với số phần tử (${items.length}) ở dòng ${stmt.line}.`,
+          'Hãy đảm bảo số biến ở vế trái bằng đúng độ dài tuple/list ở vế phải.'
+        );
+      }
+      const pairs: string[] = [];
+      stmt.target.names.forEach((name, idx) => {
+        const val = clonePyValue(items[idx], stmt.line);
+        this.writeVariable(name, val);
+        pairs.push(`${name} = ${formatPyValue(val)}`);
+      });
+      this.recordStep(
+        'assign',
+        stmt.line,
+        `Tách giá trị (unpack): ${pairs.join(', ')}.`,
+        { changedVars: [...stmt.target.names] }
+      );
+      return;
+    }
+
     // IndexTarget assignment: obj[idx] = val
     const targetObj = this.evalExpr(stmt.target.object);
+    if (isPyDict(targetObj)) {
+      const rawKey = this.evalExpr(stmt.target.index);
+      ensureHashableKey(rawKey, stmt.line, 'dict');
+      const rhsValue = this.evalExpr(stmt.value);
+      const existingIdx = findDictEntryIndex(targetObj, rawKey);
+      let nextValue: PyValue;
+      if (stmt.operator === '=') {
+        nextValue = rhsValue;
+      } else {
+        if (existingIdx === -1) {
+          throw createFriendlyError(
+            'KEY_ERROR',
+            stmt.line,
+            `Khóa ${formatPyValue(rawKey)} chưa tồn tại trong từ điển để cập nhật '${stmt.operator}' (dòng ${stmt.line}).`,
+            'Hãy dùng d.get(k, 0) + giá_trị hoặc khởi tạo khóa trước.'
+          );
+        }
+        nextValue =
+          stmt.operator === '+='
+            ? this.applyBinaryOp('+', targetObj.entries[existingIdx][1], rhsValue, stmt.line)
+            : this.applyBinaryOp('-', targetObj.entries[existingIdx][1], rhsValue, stmt.line);
+      }
+      const clonedVal = clonePyValue(nextValue, stmt.line);
+      if (existingIdx === -1) {
+        targetObj.entries.push([clonePyValue(rawKey, stmt.line), clonedVal]);
+      } else {
+        targetObj.entries[existingIdx][1] = clonedVal;
+      }
+      const targetLabel = exprToSource(stmt.target.object);
+      const changedVars =
+        stmt.target.object.type === 'IdentifierExpr'
+          ? [stmt.target.object.name]
+          : [];
+      this.recordStep(
+        'assign',
+        stmt.line,
+        `${existingIdx === -1 ? 'Thêm' : 'Cập nhật'} ${targetLabel}[${formatPyValue(rawKey)}] = ${formatPyValue(nextValue)}.`,
+        { changedVars }
+      );
+      return;
+    }
     if (!Array.isArray(targetObj)) {
+      const hint = isPyTuple(targetObj)
+        ? 'Tuple là bất biến (immutable), không thể thay đổi phần tử sau khi tạo. Hãy dùng list nếu cần sửa.'
+        : 'Chỉ danh sách (list) hoặc từ điển (dict) mới hỗ trợ gán bằng cú pháp obj[k] = giá_trị.';
       throw createFriendlyError(
         'TYPE_ERROR',
         stmt.line,
         `Không thể gán phần tử theo chỉ số cho kiểu ${pyTypeName(targetObj)} (dòng ${stmt.line}).`,
-        'Chỉ danh sách (list) mới hỗ trợ thay đổi phần tử bằng cú pháp arr[i] = giá_trị.'
+        hint
       );
     }
     const rawIdx = this.evalExpr(stmt.target.index);
@@ -594,6 +741,10 @@ class Interpreter {
         let found = false;
         if (Array.isArray(right)) {
           found = right.some((item) => pyValuesEqual(item, left));
+        } else if (isPyTuple(right) || isPySet(right)) {
+          found = right.items.some((item) => pyValuesEqual(item, left));
+        } else if (isPyDict(right)) {
+          found = findDictEntryIndex(right, left) !== -1;
         } else if (typeof right === 'string') {
           if (typeof left !== 'string') {
             throw createFriendlyError(
@@ -726,6 +877,37 @@ class Interpreter {
         return null;
       case 'ListLiteral':
         return expr.elements.map((element) => this.evalExpr(element));
+      case 'TupleLiteral':
+        return {
+          __pyType: 'tuple',
+          items: expr.elements.map((element) => this.evalExpr(element)),
+        };
+      case 'SetLiteral': {
+        const items: PyValue[] = [];
+        for (const el of expr.elements) {
+          const val = this.evalExpr(el);
+          ensureHashableKey(val, expr.line, 'set');
+          if (!items.some((existing) => pyValuesEqual(existing, val))) {
+            items.push(clonePyValue(val, expr.line));
+          }
+        }
+        return { __pyType: 'set', items };
+      }
+      case 'DictLiteral': {
+        const dict: PyDict = { __pyType: 'dict', entries: [] };
+        for (const entry of expr.entries) {
+          const k = this.evalExpr(entry.key);
+          ensureHashableKey(k, expr.line, 'dict');
+          const v = this.evalExpr(entry.value);
+          const existingIdx = findDictEntryIndex(dict, k);
+          if (existingIdx === -1) {
+            dict.entries.push([clonePyValue(k, expr.line), clonePyValue(v, expr.line)]);
+          } else {
+            dict.entries[existingIdx][1] = clonePyValue(v, expr.line);
+          }
+        }
+        return dict;
+      }
       case 'IdentifierExpr':
         return this.readVariable(expr.name, expr.line);
       case 'UnaryExpr': {
@@ -760,9 +942,26 @@ class Interpreter {
           const idx = this.resolveIndex(obj.length, rawIdx, expr.line);
           return obj[idx];
         }
+        if (isPyTuple(obj)) {
+          const idx = this.resolveIndex(obj.items.length, rawIdx, expr.line);
+          return obj.items[idx];
+        }
         if (typeof obj === 'string') {
           const idx = this.resolveIndex(obj.length, rawIdx, expr.line);
           return obj[idx];
+        }
+        if (isPyDict(obj)) {
+          ensureHashableKey(rawIdx, expr.line, 'dict');
+          const idx = findDictEntryIndex(obj, rawIdx);
+          if (idx === -1) {
+            throw createFriendlyError(
+              'KEY_ERROR',
+              expr.line,
+              `Không tìm thấy khóa ${formatPyValue(rawIdx)} trong từ điển (dòng ${expr.line}).`,
+              'Hãy dùng d.get(khoa, gia_tri_mac_dinh) để tra cứu an toàn không bị lỗi KeyError.'
+            );
+          }
+          return obj.entries[idx][1];
         }
         throw createFriendlyError(
           'TYPE_ERROR',
@@ -772,11 +971,11 @@ class Interpreter {
       }
       case 'SliceExpr': {
         const obj = this.evalExpr(expr.object);
-        if (typeof obj !== 'string' && !Array.isArray(obj)) {
+        if (typeof obj !== 'string' && !Array.isArray(obj) && !isPyTuple(obj)) {
           throw createFriendlyError(
             'TYPE_ERROR',
             expr.line,
-            `Phép cắt lát [a:b] chỉ áp dụng cho chuỗi (str) hoặc danh sách (list), không hỗ trợ kiểu ${pyTypeName(obj)} (dòng ${expr.line}).`
+            `Phép cắt lát [a:b] chỉ áp dụng cho chuỗi (str), list hoặc tuple — không hỗ trợ kiểu ${pyTypeName(obj)} (dòng ${expr.line}).`
           );
         }
         const rawStart = expr.start ? this.evalExpr(expr.start) : null;
@@ -805,7 +1004,8 @@ class Interpreter {
           );
         }
 
-        const len = obj.length;
+        const seq = isPyTuple(obj) ? obj.items : obj;
+        const len = seq.length;
         const startInput = parseSliceInt(rawStart, 'bắt đầu');
         const endInput = parseSliceInt(rawEnd, 'kết thúc');
 
@@ -829,13 +1029,13 @@ class Interpreter {
           return out;
         }
 
-        const outList: PyValue[] = [];
+        const outItems: PyValue[] = [];
         if (step > 0) {
-          for (let i = start; i < end; i += step) outList.push(clonePyValue(obj[i], expr.line));
+          for (let i = start; i < end; i += step) outItems.push(clonePyValue(seq[i], expr.line));
         } else {
-          for (let i = start; i > end; i += step) outList.push(clonePyValue(obj[i], expr.line));
+          for (let i = start; i > end; i += step) outItems.push(clonePyValue(seq[i], expr.line));
         }
-        return outList;
+        return isPyTuple(obj) ? { __pyType: 'tuple', items: outItems } : outItems;
       }
       case 'AttributeExpr':
         throw createFriendlyError(
@@ -857,6 +1057,30 @@ class Interpreter {
 
       if (typeof target === 'string') {
         return callStringMethod(target, method, args, expr.line);
+      }
+
+      if (isPyDict(target)) {
+        const res = callDictMethod(target, method, args, expr.line);
+        if (res.mutated && res.explanationVi) {
+          const changedVars =
+            expr.callee.object.type === 'IdentifierExpr'
+              ? [expr.callee.object.name]
+              : [];
+          this.recordStep('assign', expr.line, res.explanationVi, { changedVars });
+        }
+        return res.result;
+      }
+
+      if (isPySet(target)) {
+        const res = callSetMethod(target, method, args, expr.line);
+        if (res.mutated && res.explanationVi) {
+          const changedVars =
+            expr.callee.object.type === 'IdentifierExpr'
+              ? [expr.callee.object.name]
+              : [];
+          this.recordStep('assign', expr.line, res.explanationVi, { changedVars });
+        }
+        return res.result;
       }
 
       if (!Array.isArray(target)) {

@@ -5,6 +5,7 @@ import type { LabSceneType } from '@/types/content';
 import type { PyValue, TraceStep } from '@/types/trace';
 import { isoCubeFaces, isoDiamondPoints } from './isoMath';
 import { renderBranchingScene } from './scenes/BranchingScene';
+import { renderDictScene } from './scenes/DictScene';
 import { renderFunctionScene } from './scenes/FunctionScene';
 import {
   BADGE_CLASS,
@@ -217,6 +218,11 @@ export function IsoLabStage({ sceneType, step, allSteps }: IsoLabStageProps) {
         };
       case 'string':
         return renderStringScene({ vars, changedSet, helpers: sceneHelpers });
+      case 'dict':
+        return {
+          content: renderDictScene(step, sceneHelpers),
+          viewBox: DEFAULT_LAB_VIEWBOX,
+        };
     }
   };
 

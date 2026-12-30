@@ -1,4 +1,12 @@
-import type { PyValue } from '@/types/trace';
+import {
+  isPyDict,
+  isPySet,
+  isPyTuple,
+  type PyDict,
+  type PySet,
+  type PyTuple,
+  type PyValue,
+} from '@/types/trace';
 import { createFriendlyError } from './errors';
 
 const MAX_RANGE_LENGTH = 10_000;
@@ -14,6 +22,9 @@ export const BUILTIN_NAMES = new Set<string>([
   'abs',
   'min',
   'max',
+  'set',
+  'tuple',
+  'list',
 ]);
 
 export function isBuiltinFunction(name: string): boolean {
@@ -26,32 +37,66 @@ export function isBuiltinFunction(name: string): boolean {
  */
 export function clonePyValue(value: PyValue, line = 1): PyValue {
   let nodes = 0;
-  const cloneInner = (current: PyValue, depth: number): PyValue => {
-    if (!Array.isArray(current)) {
-      return current;
-    }
+  const checkLimit = (depth: number) => {
     if (depth >= MAX_CLONE_DEPTH) {
       throw createFriendlyError(
         'VALUE_ERROR',
         line,
-        `Danh sách lồng nhau quá sâu (tối đa ${MAX_CLONE_DEPTH} cấp) ở dòng ${line}.`,
-        'Hãy giảm độ sâu lồng nhau của danh sách để tránh làm treo trình duyệt.'
+        `Cấu trúc dữ liệu lồng nhau quá sâu (tối đa ${MAX_CLONE_DEPTH} cấp) ở dòng ${line}.`,
+        'Hãy giảm độ sâu lồng nhau để tránh làm treo trình duyệt.'
       );
     }
-    const copy: PyValue[] = [];
-    for (let i = 0; i < current.length; i += 1) {
-      nodes += 1;
-      if (nodes > MAX_CLONE_NODES) {
-        throw createFriendlyError(
-          'VALUE_ERROR',
-          line,
-          `Dữ liệu danh sách quá lớn (vượt quá ${MAX_CLONE_NODES} phần tử/nút) ở dòng ${line}.`,
-          'Hãy giảm kích thước danh sách hoặc số lần lồng nhau để tránh làm treo trình duyệt.'
-        );
-      }
-      copy.push(cloneInner(current[i], depth + 1));
+  };
+  const bumpNode = () => {
+    nodes += 1;
+    if (nodes > MAX_CLONE_NODES) {
+      throw createFriendlyError(
+        'VALUE_ERROR',
+        line,
+        `Dữ liệu quá lớn (vượt quá ${MAX_CLONE_NODES} phần tử/nút) ở dòng ${line}.`,
+        'Hãy giảm kích thước cấu trúc dữ liệu để tránh làm treo trình duyệt.'
+      );
     }
-    return copy;
+  };
+  const cloneInner = (current: PyValue, depth: number): PyValue => {
+    if (Array.isArray(current)) {
+      checkLimit(depth);
+      const copy: PyValue[] = [];
+      for (let i = 0; i < current.length; i += 1) {
+        bumpNode();
+        copy.push(cloneInner(current[i], depth + 1));
+      }
+      return copy;
+    }
+    if (isPyTuple(current)) {
+      checkLimit(depth);
+      const items: PyValue[] = [];
+      for (let i = 0; i < current.items.length; i += 1) {
+        bumpNode();
+        items.push(cloneInner(current.items[i], depth + 1));
+      }
+      return { __pyType: 'tuple', items };
+    }
+    if (isPySet(current)) {
+      checkLimit(depth);
+      const items: PyValue[] = [];
+      for (let i = 0; i < current.items.length; i += 1) {
+        bumpNode();
+        items.push(cloneInner(current.items[i], depth + 1));
+      }
+      return { __pyType: 'set', items };
+    }
+    if (isPyDict(current)) {
+      checkLimit(depth);
+      const entries: Array<[PyValue, PyValue]> = [];
+      for (let i = 0; i < current.entries.length; i += 1) {
+        bumpNode();
+        const [k, v] = current.entries[i];
+        entries.push([cloneInner(k, depth + 1), cloneInner(v, depth + 1)]);
+      }
+      return { __pyType: 'dict', entries };
+    }
+    return current;
   };
   return cloneInner(value, 0);
 }
@@ -67,8 +112,29 @@ export function pyValuesEqual(left: PyValue, right: PyValue): boolean {
     }
     return true;
   }
-  if (Array.isArray(left) || Array.isArray(right)) {
-    return false;
+  if (isPyTuple(left) && isPyTuple(right)) {
+    if (left.items.length !== right.items.length) return false;
+    for (let i = 0; i < left.items.length; i += 1) {
+      if (!pyValuesEqual(left.items[i], right.items[i])) return false;
+    }
+    return true;
+  }
+  if (isPySet(left) && isPySet(right)) {
+    if (left.items.length !== right.items.length) return false;
+    return left.items.every((item) => right.items.some((r) => pyValuesEqual(item, r)));
+  }
+  if (isPyDict(left) && isPyDict(right)) {
+    if (left.entries.length !== right.entries.length) return false;
+    return left.entries.every(([lk, lv]) => {
+      const match = right.entries.find(([rk]) => pyValuesEqual(lk, rk));
+      return match !== undefined && pyValuesEqual(lv, match[1]);
+    });
+  }
+  if (
+    typeof left === 'object' ||
+    typeof right === 'object'
+  ) {
+    return left === right;
   }
   return left === right;
 }
@@ -81,7 +147,10 @@ export function isTruthy(value: PyValue): boolean {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return value !== 0 && !Number.isNaN(value);
   if (typeof value === 'string') return value.length > 0;
-  return value.length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (isPyDict(value)) return value.entries.length > 0;
+  if (isPyTuple(value) || isPySet(value)) return value.items.length > 0;
+  return false;
 }
 
 function formatPyRepr(value: PyValue): string {
@@ -100,7 +169,26 @@ export function formatPyValue(value: PyValue): string {
   if (typeof value === 'boolean') return value ? 'True' : 'False';
   if (typeof value === 'number') return Object.is(value, -0) ? '0' : String(value);
   if (typeof value === 'string') return value;
-  return `[${value.map((item) => formatPyRepr(item)).join(', ')}]`;
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => formatPyRepr(item)).join(', ')}]`;
+  }
+  if (isPyTuple(value)) {
+    if (value.items.length === 1) {
+      return `(${formatPyRepr(value.items[0])},)`;
+    }
+    return `(${value.items.map((item) => formatPyRepr(item)).join(', ')})`;
+  }
+  if (isPySet(value)) {
+    if (value.items.length === 0) return 'set()';
+    return `{${value.items.map((item) => formatPyRepr(item)).join(', ')}}`;
+  }
+  if (isPyDict(value)) {
+    const pairs = value.entries.map(
+      ([k, v]) => `${formatPyRepr(k)}: ${formatPyRepr(v)}`
+    );
+    return `{${pairs.join(', ')}}`;
+  }
+  return 'None';
 }
 
 export function pyTypeName(value: PyValue): string {
@@ -108,7 +196,27 @@ export function pyTypeName(value: PyValue): string {
   if (typeof value === 'boolean') return 'bool';
   if (typeof value === 'number') return Number.isInteger(value) ? 'int' : 'float';
   if (typeof value === 'string') return 'str';
-  return 'list';
+  if (Array.isArray(value)) return 'list';
+  if (isPyDict(value)) return 'dict';
+  if (isPyTuple(value)) return 'tuple';
+  if (isPySet(value)) return 'set';
+  return 'None';
+}
+
+export function ensureHashableKey(key: PyValue, line: number, context: 'dict' | 'set'): void {
+  if (Array.isArray(key) || isPyDict(key) || isPySet(key)) {
+    const label = context === 'dict' ? 'Khóa (key) của từ điển' : 'Phần tử của tập hợp (set)';
+    throw createFriendlyError(
+      'TYPE_ERROR',
+      line,
+      `${label} không thể có kiểu ${pyTypeName(key)} (dòng ${line}).`,
+      'Hãy dùng chuỗi (str), số (int/float), bool hoặc tuple làm khóa/phần tử.'
+    );
+  }
+}
+
+export function findDictEntryIndex(dict: PyDict, key: PyValue): number {
+  return dict.entries.findIndex(([k]) => pyValuesEqual(k, key));
 }
 
 function requireArity(
@@ -224,21 +332,27 @@ function selectExtreme(
 
   let items: PyValue[];
   if (args.length === 1) {
-    if (!Array.isArray(args[0])) {
+    const single = args[0];
+    if (Array.isArray(single)) {
+      items = single;
+    } else if (isPyTuple(single) || isPySet(single)) {
+      items = single.items;
+    } else if (isPyDict(single)) {
+      items = single.entries.map(([k]) => k);
+    } else {
       throw createFriendlyError(
         'TYPE_ERROR',
         line,
-        `Khi truyền 1 đối số cho '${name}()', đối số phải là danh sách (dòng ${line}).`,
+        `Khi truyền 1 đối số cho '${name}()', đối số phải là danh sách, tuple, set hoặc dict (dòng ${line}).`,
         `Ví dụ: ${name}([1, 2, 3]) hoặc ${name}(1, 2).`
       );
     }
-    items = args[0];
     if (items.length === 0) {
       throw createFriendlyError(
         'VALUE_ERROR',
         line,
-        `Không thể tìm '${name}()' của một danh sách rỗng (dòng ${line}).`,
-        'Hãy kiểm tra danh sách có ít nhất 1 phần tử trước khi gọi.'
+        `Không thể tìm '${name}()' của một tập dữ liệu rỗng (dòng ${line}).`,
+        'Hãy kiểm tra có ít nhất 1 phần tử trước khi gọi.'
       );
     }
   } else {
@@ -291,11 +405,70 @@ export function callBuiltin(
       if (typeof target === 'string' || Array.isArray(target)) {
         return target.length;
       }
+      if (isPyDict(target)) {
+        return target.entries.length;
+      }
+      if (isPyTuple(target) || isPySet(target)) {
+        return target.items.length;
+      }
       throw createFriendlyError(
         'TYPE_ERROR',
         line,
-        `Hàm 'len()' chỉ áp dụng cho chuỗi hoặc danh sách, không dùng được cho ${pyTypeName(target)} (dòng ${line}).`
+        `Hàm 'len()' chỉ áp dụng cho chuỗi, list, tuple, set hoặc dict — không dùng được cho ${pyTypeName(target)} (dòng ${line}).`
       );
+    }
+
+    case 'set': {
+      if (args.length > 1) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Hàm 'set()' nhận tối đa 1 đối số nhưng nhận được ${args.length} (dòng ${line}).`
+        );
+      }
+      if (args.length === 0) {
+        return { __pyType: 'set', items: [] };
+      }
+      const rawItems = extractIterable(args[0], 'set', line);
+      const unique: PyValue[] = [];
+      for (const item of rawItems) {
+        ensureHashableKey(item, line, 'set');
+        if (!unique.some((existing) => pyValuesEqual(existing, item))) {
+          unique.push(clonePyValue(item, line));
+        }
+      }
+      return { __pyType: 'set', items: unique };
+    }
+
+    case 'tuple': {
+      if (args.length > 1) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Hàm 'tuple()' nhận tối đa 1 đối số nhưng nhận được ${args.length} (dòng ${line}).`
+        );
+      }
+      if (args.length === 0) {
+        return { __pyType: 'tuple', items: [] };
+      }
+      return {
+        __pyType: 'tuple',
+        items: extractIterable(args[0], 'tuple', line).map((item) => clonePyValue(item, line)),
+      };
+    }
+
+    case 'list': {
+      if (args.length > 1) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Hàm 'list()' nhận tối đa 1 đối số nhưng nhận được ${args.length} (dòng ${line}).`
+        );
+      }
+      if (args.length === 0) {
+        return [];
+      }
+      return extractIterable(args[0], 'list', line).map((item) => clonePyValue(item, line));
     }
 
     case 'range':
@@ -585,6 +758,179 @@ export function callStringMethod(
         line,
         `Chuỗi (str) không hỗ trợ phương thức '.${method}()' (dòng ${line}).`,
         'Các phương thức chuỗi được hỗ trợ: .upper(), .lower(), .strip(), .split(), .replace(), .join().'
+      );
+  }
+}
+
+function extractIterable(value: PyValue, fnName: string, line: number): PyValue[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') return Array.from(value);
+  if (isPyTuple(value) || isPySet(value)) return value.items;
+  if (isPyDict(value)) return value.entries.map(([k]) => k);
+  throw createFriendlyError(
+    'TYPE_ERROR',
+    line,
+    `Hàm '${fnName}()' không thể chuyển từ kiểu ${pyTypeName(value)} (dòng ${line}).`,
+    'Hãy truyền danh sách (list), chuỗi (str), tuple, set hoặc dict.'
+  );
+}
+
+/**
+ * Executes supported Python dict methods (.get, .keys, .values, .items, .pop).
+ */
+export function callDictMethod(
+  dict: PyDict,
+  method: string,
+  args: PyValue[],
+  line: number
+): { result: PyValue; mutated: boolean; explanationVi?: string } {
+  switch (method) {
+    case 'get': {
+      if (args.length < 1 || args.length > 2) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Phương thức '.get()' nhận 1 hoặc 2 đối số nhưng nhận được ${args.length} (dòng ${line}).`,
+          'Ví dụ: d.get("khoa", 0).'
+        );
+      }
+      const key = args[0];
+      ensureHashableKey(key, line, 'dict');
+      const idx = findDictEntryIndex(dict, key);
+      if (idx === -1) {
+        return { result: args.length === 2 ? args[1] : null, mutated: false };
+      }
+      return { result: dict.entries[idx][1], mutated: false };
+    }
+
+    case 'keys':
+      requireArity('keys', args, 0, line);
+      return {
+        result: dict.entries.map(([k]) => clonePyValue(k, line)),
+        mutated: false,
+      };
+
+    case 'values':
+      requireArity('values', args, 0, line);
+      return {
+        result: dict.entries.map(([, v]) => clonePyValue(v, line)),
+        mutated: false,
+      };
+
+    case 'items':
+      requireArity('items', args, 0, line);
+      return {
+        result: dict.entries.map(
+          ([k, v]): PyTuple => ({
+            __pyType: 'tuple',
+            items: [clonePyValue(k, line), clonePyValue(v, line)],
+          })
+        ),
+        mutated: false,
+      };
+
+    case 'pop': {
+      if (args.length < 1 || args.length > 2) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Phương thức '.pop()' của dict nhận 1 hoặc 2 đối số (dòng ${line}).`
+        );
+      }
+      const key = args[0];
+      ensureHashableKey(key, line, 'dict');
+      const idx = findDictEntryIndex(dict, key);
+      if (idx === -1) {
+        if (args.length === 2) {
+          return { result: args[1], mutated: false };
+        }
+        throw createFriendlyError(
+          'KEY_ERROR',
+          line,
+          `Không tìm thấy khóa ${formatPyValue(key)} để xóa bằng '.pop()' (dòng ${line}).`,
+          'Hãy kiểm tra khóa tồn tại trước hoặc truyền giá trị mặc định: d.pop(k, None).'
+        );
+      }
+      const [[, removed]] = dict.entries.splice(idx, 1);
+      return {
+        result: removed,
+        mutated: true,
+        explanationVi: `Xóa khóa ${formatPyValue(key)} khỏi từ điển (giá trị ${formatPyValue(removed)}).`,
+      };
+    }
+
+    default:
+      throw createFriendlyError(
+        'ATTRIBUTE_ERROR',
+        line,
+        `Từ điển (dict) không hỗ trợ phương thức '.${method}()' (dòng ${line}).`,
+        'Các phương thức từ điển được hỗ trợ: .get(), .keys(), .values(), .items(), .pop().'
+      );
+  }
+}
+
+/**
+ * Executes supported Python set methods (.add, .remove, .discard).
+ */
+export function callSetMethod(
+  setObj: PySet,
+  method: string,
+  args: PyValue[],
+  line: number
+): { result: PyValue; mutated: boolean; explanationVi?: string } {
+  switch (method) {
+    case 'add': {
+      requireArity('add', args, 1, line);
+      const item = args[0];
+      ensureHashableKey(item, line, 'set');
+      const exists = setObj.items.some((existing) => pyValuesEqual(existing, item));
+      if (!exists) {
+        setObj.items.push(clonePyValue(item, line));
+      }
+      return {
+        result: null,
+        mutated: true,
+        explanationVi: exists
+          ? `Phần tử ${formatPyValue(item)} đã có sẵn trong tập hợp (set không lưu trùng).`
+          : `Thêm phần tử ${formatPyValue(item)} vào tập hợp.`,
+      };
+    }
+
+    case 'remove':
+    case 'discard': {
+      requireArity(method, args, 1, line);
+      const item = args[0];
+      ensureHashableKey(item, line, 'set');
+      const idx = setObj.items.findIndex((existing) => pyValuesEqual(existing, item));
+      if (idx === -1) {
+        if (method === 'remove') {
+          throw createFriendlyError(
+            'KEY_ERROR',
+            line,
+            `Không tìm thấy phần tử ${formatPyValue(item)} trong tập hợp để xóa (dòng ${line}).`,
+            'Hãy dùng .discard(x) nếu muốn bỏ qua khi phần tử không tồn tại.'
+          );
+        }
+        return {
+          result: null,
+          mutated: false,
+          explanationVi: `Phần tử ${formatPyValue(item)} không có trong tập hợp.`,
+        };
+      }
+      setObj.items.splice(idx, 1);
+      return {
+        result: null,
+        mutated: true,
+        explanationVi: `Xóa phần tử ${formatPyValue(item)} khỏi tập hợp.`,
+      };
+    }
+
+    default:
+      throw createFriendlyError(
+        'ATTRIBUTE_ERROR',
+        line,
+        `Tập hợp (set) không hỗ trợ phương thức '.${method}()' (dòng ${line}).`,
+        'Các phương thức tập hợp được hỗ trợ: .add(x), .remove(x), .discard(x).'
       );
   }
 }

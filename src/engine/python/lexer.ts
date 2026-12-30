@@ -21,6 +21,7 @@ export type TokenType =
   | 'PASS'
   | 'DEF'
   | 'RETURN'
+  | 'DEL'
   | 'PLUS'
   | 'MINUS'
   | 'STAR'
@@ -40,6 +41,8 @@ export type TokenType =
   | 'RPAREN'
   | 'LBRACKET'
   | 'RBRACKET'
+  | 'LBRACE'
+  | 'RBRACE'
   | 'COMMA'
   | 'COLON'
   | 'DOT'
@@ -73,6 +76,7 @@ const KEYWORDS: Record<string, TokenType> = {
   pass: 'PASS',
   def: 'DEF',
   return: 'RETURN',
+  del: 'DEL',
 };
 
 const TAB_WIDTH = 4;
@@ -97,7 +101,7 @@ export function tokenize(source: string): Token[] {
   const normalized = source.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const tokens: Token[] = [];
   const indentStack: number[] = [0];
-  const bracketStack: Array<{ char: '(' | '['; line: number }> = [];
+  const bracketStack: Array<{ char: '(' | '[' | '{'; line: number }> = [];
 
   let pos = 0;
   let line = 1;
@@ -456,6 +460,25 @@ export function tokenize(source: string): Token[] {
         pos += 1;
         break;
       }
+      case '{':
+        bracketStack.push({ char: '{', line });
+        emit('LBRACE', '{', line, col);
+        pos += 1;
+        break;
+      case '}': {
+        const top = bracketStack.pop();
+        if (!top || top.char !== '{') {
+          throw createFriendlyError(
+            'UNMATCHED_BRACKET',
+            line,
+            `Dấu đóng ngoặc nhọn '}' dư thừa hoặc không khớp ở dòng ${line}.`,
+            'Hãy kiểm tra lại các cặp dấu ngoặc nhọn {...} cho từ điển (dict) hoặc tập hợp (set).'
+          );
+        }
+        emit('RBRACE', '}', line, col);
+        pos += 1;
+        break;
+      }
       case ',':
         emit('COMMA', ',', line, col);
         pos += 1;
@@ -487,9 +510,15 @@ export function tokenize(source: string): Token[] {
 
   if (bracketStack.length > 0) {
     const unclosed = bracketStack[bracketStack.length - 1];
-    const closing = unclosed.char === '(' ? ')' : ']';
+    const closing = unclosed.char === '(' ? ')' : unclosed.char === '[' ? ']' : '}';
+    const errCode =
+      unclosed.char === '('
+        ? 'UNCLOSED_PAREN'
+        : unclosed.char === '['
+          ? 'UNCLOSED_BRACKET'
+          : 'UNCLOSED_BRACE';
     throw createFriendlyError(
-      unclosed.char === '(' ? 'UNCLOSED_PAREN' : 'UNCLOSED_BRACKET',
+      errCode,
       unclosed.line,
       `Dấu '${unclosed.char}' mở ở dòng ${unclosed.line} chưa được đóng bằng '${closing}'.`,
       `Hãy thêm dấu '${closing}' tương ứng.`

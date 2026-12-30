@@ -19,6 +19,7 @@ const SCENE_LABELS: Record<LabSceneType, string> = {
   list: 'Khay chỉ số List',
   function: 'Trạm hàm & Stack',
   string: 'Băng ký tự & Slicing',
+  dict: 'Tủ khóa Key–Value',
 };
 
 export default function LearnMapPage() {

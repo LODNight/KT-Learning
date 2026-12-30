@@ -349,6 +349,22 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('lab-str-char-0')).toHaveTextContent('K');
     expect(screen.getByTestId('lab-str-char-3')).toHaveTextContent('6');
   });
+
+  it('renders 2.5D key-value lockers in dict scene', () => {
+    const step = makeStep({
+      variables: {
+        global: {
+          kho: { __pyType: 'dict', entries: [['do', 10], ['xanh', 25]] },
+          vi_tri: { __pyType: 'tuple', items: [3, 5] },
+        },
+      },
+      changedVars: ['kho'],
+    });
+    render(<IsoLabStage sceneType="dict" step={step} />);
+    expect(screen.getByTestId('scene-dict')).toBeInTheDocument();
+    expect(screen.getByTestId('dict-entry-0')).toBeInTheDocument();
+    expect(screen.getByTestId('scene-tuple-shelf')).toBeInTheDocument();
+  });
 });
 
 describe('IsoPuzzleStage', () => {

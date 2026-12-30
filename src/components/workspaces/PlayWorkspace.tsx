@@ -64,6 +64,7 @@ const CHAPTER_COMMANDS: Record<string, string[]> = {
   ch4: ['move', 'turn_left', 'turn_right', 'pick', 'get_crates', 'send_code'],
   ch5: ['move', 'turn_left', 'turn_right', 'pick', 'scan_tile', 'send_code'],
   ch6: ['move', 'pick', 'scan_tile', 'send_code'],
+  ch7: ['move', 'pick', 'scan_tile', 'get_crates', 'send_code'],
 };
 
 export interface PlayWorkspaceProps {

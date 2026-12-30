@@ -226,7 +226,7 @@ describe('progressSync pure helpers & merge logic', () => {
     });
 
     const overMax: UserProgressMap = {};
-    for (let i = 1; i <= 25; i++) {
+    for (let i = 1; i <= MAX_MVP_LEVELS + 10; i++) {
       overMax[`lvl-${i}`] = {
         itemId: `lvl-${i}`,
         type: 'level',

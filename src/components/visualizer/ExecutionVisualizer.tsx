@@ -14,7 +14,7 @@ import {
   Terminal,
   XCircle,
 } from 'lucide-react';
-import { formatPyValue } from '@/engine/python';
+import { formatPyValue, pyTypeName } from '@/engine/python/builtins';
 import type { FriendlyError, PyValue, TraceStep } from '@/types/trace';
 
 export interface ExecutionVisualizerProps {
@@ -26,7 +26,16 @@ export interface ExecutionVisualizerProps {
   lessonNote?: string;
 }
 
-type PyTypeLabel = 'int' | 'float' | 'str' | 'bool' | 'list' | 'None';
+type PyTypeLabel =
+  | 'int'
+  | 'float'
+  | 'str'
+  | 'bool'
+  | 'list'
+  | 'dict'
+  | 'tuple'
+  | 'set'
+  | 'None';
 
 const TYPE_BADGE_STYLES: Record<PyTypeLabel, string> = {
   int: 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] border-[var(--accent-blue)]/25',
@@ -35,15 +44,15 @@ const TYPE_BADGE_STYLES: Record<PyTypeLabel, string> = {
   str: 'bg-[var(--accent-amber-soft)] text-amber-800 [[data-theme=dark]_&]:text-[var(--accent-amber)] border-[var(--accent-amber)]/30',
   bool: 'bg-[var(--accent-emerald-soft)] text-emerald-800 [[data-theme=dark]_&]:text-[var(--accent-emerald)] border-[var(--accent-emerald)]/30',
   list: 'bg-[#8B5CF6]/15 text-[#6D28D9] [[data-theme=dark]_&]:text-[#A78BFA] border-[#8B5CF6]/30',
+  dict: 'bg-[#6366F1]/15 text-[#4338CA] [[data-theme=dark]_&]:text-[#818CF8] border-[#6366F1]/30',
+  tuple: 'bg-[#06B6D4]/15 text-[#0E7490] [[data-theme=dark]_&]:text-[#22D3EE] border-[#06B6D4]/30',
+  set: 'bg-[#14B8A6]/15 text-[#0F766E] [[data-theme=dark]_&]:text-[#2DD4BF] border-[#14B8A6]/30',
   None: 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border-[var(--border-subtle)]',
 };
 
 function getPyTypeLabel(value: PyValue): PyTypeLabel {
-  if (value === null) return 'None';
-  if (typeof value === 'boolean') return 'bool';
-  if (typeof value === 'number') return Number.isInteger(value) ? 'int' : 'float';
-  if (typeof value === 'string') return 'str';
-  return 'list';
+  const name = pyTypeName(value);
+  return name in TYPE_BADGE_STYLES ? (name as PyTypeLabel) : 'None';
 }
 
 interface VariableGroupProps {

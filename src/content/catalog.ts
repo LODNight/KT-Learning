@@ -40,6 +40,10 @@ export const LESSON_CATALOG: LessonCatalogItem[] = [
   { id: 'ch6-l1', chapterId: 'ch6', order: 1, title: 'Truy cập ký tự & Cắt lát Slicing', subtitleVi: 'Cắt lấy đoạn văn bản và đảo ngược chuỗi chỉ với 1 biểu thức', sceneType: 'string' },
   { id: 'ch6-l2', chapterId: 'ch6', order: 2, title: 'Làm sạch & biến đổi văn bản', subtitleVi: 'Chuẩn hóa tín hiệu nhiễu bằng strip(), upper() và replace()', sceneType: 'string' },
   { id: 'ch6-l3', chapterId: 'ch6', order: 3, title: 'Tách chuỗi split() và ghép chuỗi join()', subtitleVi: 'Chuyển qua lại linh hoạt giữa chuỗi (str) và danh sách (list)', sceneType: 'string' },
+  { id: 'ch7-l1', chapterId: 'ch7', order: 1, title: 'Từ điển dict: Khóa và Giá trị', subtitleVi: 'Lưu dữ liệu theo cặp key: value giống tủ khóa có nhãn', sceneType: 'dict' },
+  { id: 'ch7-l2', chapterId: 'ch7', order: 2, title: 'Tra cứu an toàn .get() và duyệt dict', subtitleVi: 'Tránh lỗi KeyError và đếm tần suất phần tử', sceneType: 'dict' },
+  { id: 'ch7-l3', chapterId: 'ch7', order: 3, title: 'Tuple bất biến và Unpacking tọa độ', subtitleVi: 'Đóng gói dữ liệu cố định (x, y) và tách biến siêu gọn', sceneType: 'dict' },
+  { id: 'ch7-l4', chapterId: 'ch7', order: 4, title: 'Tập hợp set — Lọc trùng siêu tốc', subtitleVi: 'Mỗi phần tử chỉ xuất hiện đúng một lần', sceneType: 'dict' },
 ];
 
 export const LEVEL_CATALOG: LevelCatalogItem[] = [
@@ -64,6 +68,11 @@ export const LEVEL_CATALOG: LevelCatalogItem[] = [
   { id: 'ch6-lv2', chapterId: 'ch6', order: 2, title: 'Gỡ lỗi chuỗi bất biến & dấu cách thừa', descriptionVi: 'Trạm gửi tín hiệu "  mo-cua  ", cổng yêu cầu chữ in hoa "MO-CUA". Hãy chạy thử đoạn code, đọc lỗi Python báo về chuỗi bất biến rồi sửa lại cho đúng!', editorMode: 'debug' },
   { id: 'ch6-lv3', chapterId: 'ch6', order: 3, title: 'Tách bản tin số với split()', descriptionVi: 'Trạm dữ liệu phát chuỗi "10,25,15". Hãy tách chuỗi theo dấu phẩy bằng .split(","), chuyển từng phần tử sang số nguyên bằng int() để tính tổng (50), gửi mở cổng rồi về đích!', editorMode: 'free' },
   { id: 'ch6-lv4', chapterId: 'ch6', order: 4, title: 'Boss Chương 6: Giải mật thư đảo ngược', descriptionVi: 'Thử thách Boss! Trạm phát bản tin bị nhiễu và đảo ngược "  6202-tobOR  ". Hãy làm sạch khoảng trắng, đảo ngược chuỗi, đổi sang chữ IN HOA thành "ROBOT-2026" để mở cổng, nhặt cúp và về đích!', editorMode: 'free' },
+  { id: 'ch7-lv1', chapterId: 'ch7', order: 1, title: 'Tra cứu bảng mật mã màu', descriptionVi: 'Trạm cảm biến trả về tên một màu tinh thể. Hãy điền lệnh tra cứu đúng khóa trong từ điển bang_ma để lấy mật mã mở cổng!', editorMode: 'fill-blank' },
+  { id: 'ch7-lv2', chapterId: 'ch7', order: 2, title: 'Tránh sập vì thiếu khóa (KeyError)', descriptionVi: 'Kho hàng có một kiện màu lạ không nằm trong bảng điểm. Hãy chạy thử, quan sát lỗi KeyError rồi sửa cách tra cứu để tính đúng tổng điểm mở cổng!', editorMode: 'debug' },
+  { id: 'ch7-lv3', chapterId: 'ch7', order: 3, title: 'Đếm kho tinh thể bằng dict', descriptionVi: 'Đọc danh sách màu kiện hàng từ get_crates(). Dùng từ điển dict để đếm số lượng từng màu, sau đó gửi số lượng lớn nhất (max) qua send_code() để mở cổng và về đích!', editorMode: 'free' },
+  { id: 'ch7-lv4', chapterId: 'ch7', order: 4, title: 'Lọc mã trùng với set', descriptionVi: 'Kho hàng chứa nhiều mã kiện bị ghi lặp. Hãy dùng set() lọc ra các mã duy nhất, gửi số lượng mã khác nhau (len) cho cổng bảo mật rồi dẫn Robot về đích!', editorMode: 'free' },
+  { id: 'ch7-lv5', chapterId: 'ch7', order: 5, title: '🏆 Boss Chương 7: Kho báu đa trạm', descriptionVi: 'Thử thách tổng hợp Dict + Set + Tuple! Đọc kho báu bằng get_crates(), lọc loại không trùng bằng set(), tra bảng giá (bac: 10, vang: 25, kim_cuong: 50) để tính tổng giá trị các loại duy nhất, mở cổng, nhặt pha lê và về đích!', editorMode: 'free' },
 ];
 
 export function getLessonCatalogByChapter(chapterId: string): LessonCatalogItem[] {

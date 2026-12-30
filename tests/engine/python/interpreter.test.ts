@@ -276,6 +276,33 @@ describe('runPython - core interpreter & trace recorder', () => {
     const badStep = runPython('x = "abc"[::0]');
     expect(badStep.error?.code).toBe('VALUE_ERROR');
   });
+
+  it('supports dict, tuple (with unpacking & immutability), set, and del', () => {
+    const code = [
+      'd = {"do": 10, "xanh": 20}',
+      'd["vang"] = 30',
+      'd["do"] += 5',
+      'missing = d.get("tim", 0)',
+      'del d["xanh"]',
+      'pos = (3, 5)',
+      'x, y = pos',
+      's = set(["A", "B", "A"])',
+      's.add("C")',
+      'has_c = "C" in s',
+      'total = len(s) + d["do"] + x + y + missing',
+    ].join('\n');
+    const result = runPython(code);
+    expect(result.error).toBeUndefined();
+    const last = result.steps[result.steps.length - 1];
+    expect(last.variables.global.has_c).toBe(true);
+    expect(last.variables.global.total).toBe(26);
+
+    const keyErr = runPython('d = {"a": 1}\nx = d["b"]');
+    expect(keyErr.error?.code).toBe('KEY_ERROR');
+
+    const immutErr = runPython('t = (1, 2)\nt[0] = 9');
+    expect(immutErr.error?.code).toBe('TYPE_ERROR');
+  });
 });
 
 describe('Robot World API & world helpers', () => {

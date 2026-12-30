@@ -3,7 +3,8 @@ import { tokenize, type Token, type TokenType } from './lexer';
 
 export type AssignTarget =
   | { type: 'IdentifierTarget'; name: string; line: number }
-  | { type: 'IndexTarget'; object: ExprNode; index: ExprNode; line: number };
+  | { type: 'IndexTarget'; object: ExprNode; index: ExprNode; line: number }
+  | { type: 'TupleTarget'; names: string[]; line: number };
 
 export interface ElifBranch {
   condition: ExprNode;
@@ -51,6 +52,7 @@ export type StmtNode =
       line: number;
     }
   | { type: 'ReturnStmt'; value?: ExprNode; line: number }
+  | { type: 'DelStmt'; object: ExprNode; index: ExprNode; line: number }
   | { type: 'ExprStmt'; expression: ExprNode; line: number };
 
 export type BinaryOp =
@@ -77,6 +79,13 @@ export type ExprNode =
   | { type: 'BooleanLiteral'; value: boolean; line: number }
   | { type: 'NoneLiteral'; line: number }
   | { type: 'ListLiteral'; elements: ExprNode[]; line: number }
+  | { type: 'TupleLiteral'; elements: ExprNode[]; line: number }
+  | { type: 'SetLiteral'; elements: ExprNode[]; line: number }
+  | {
+      type: 'DictLiteral';
+      entries: Array<{ key: ExprNode; value: ExprNode }>;
+      line: number;
+    }
   | { type: 'IdentifierExpr'; name: string; line: number }
   | {
       type: 'UnaryExpr';
@@ -264,8 +273,59 @@ class Parser {
       const value = this.parseExpression();
       return { type: 'ReturnStmt', value, line: tok.line };
     }
+    if (this.match('DEL')) {
+      const targetExpr = this.parseExpression();
+      if (targetExpr.type !== 'IndexExpr') {
+        throw createFriendlyError(
+          'INVALID_DEL_TARGET',
+          tok.line,
+          `Lệnh 'del' ở dòng ${tok.line} cần chỉ định khóa hoặc chỉ số cần xóa.`,
+          'Ví dụ đúng: del diem["an"] hoặc del arr[0].'
+        );
+      }
+      return {
+        type: 'DelStmt',
+        object: targetExpr.object,
+        index: targetExpr.index,
+        line: tok.line,
+      };
+    }
 
     const expr = this.parseExpression();
+
+    // Tuple unpacking assignment: a, b = expr
+    if (expr.type === 'IdentifierExpr' && this.match('COMMA')) {
+      const names: string[] = [expr.name];
+      while (true) {
+        const nextTok = this.peek();
+        if (!this.match('IDENT')) {
+          throw createFriendlyError(
+            'INVALID_ASSIGN_TARGET',
+            nextTok.line,
+            `Tên biến không hợp lệ khi tách tuple ở dòng ${nextTok.line}.`,
+            'Ví dụ đúng: x, y = vi_tri'
+          );
+        }
+        names.push(nextTok.value);
+        if (!this.match('COMMA')) break;
+      }
+      if (!this.match('EQ')) {
+        throw createFriendlyError(
+          'UNEXPECTED_TOKEN',
+          expr.line,
+          `Thiếu dấu '=' sau danh sách biến tách tuple ở dòng ${expr.line}.`,
+          'Ví dụ đúng: x, y = (2, 3)'
+        );
+      }
+      const value = this.parseExpression();
+      return {
+        type: 'AssignStmt',
+        target: { type: 'TupleTarget', names, line: expr.line },
+        operator: '=',
+        value,
+        line: expr.line,
+      };
+    }
 
     if (this.match('EQ', 'PLUS_EQ', 'MINUS_EQ')) {
       const opTok = this.previous();
@@ -807,7 +867,29 @@ class Parser {
     }
 
     if (this.match('LPAREN')) {
-      const inner = this.parseExpression();
+      if (this.match('RPAREN')) {
+        return { type: 'TupleLiteral', elements: [], line: tok.line };
+      }
+      const first = this.parseExpression();
+      if (this.match('COMMA')) {
+        const elements: ExprNode[] = [first];
+        if (!this.check('RPAREN')) {
+          while (true) {
+            elements.push(this.parseExpression());
+            if (!this.match('COMMA')) break;
+            if (this.check('RPAREN')) break;
+          }
+        }
+        if (!this.match('RPAREN')) {
+          throw createFriendlyError(
+            'MISSING_RPAREN',
+            tok.line,
+            `Thiếu dấu đóng ngoặc ')' cho tuple ở dòng ${tok.line}.`,
+            'Hãy kiểm tra lại cặp dấu ngoặc tròn (...).'
+          );
+        }
+        return { type: 'TupleLiteral', elements, line: tok.line };
+      }
       if (!this.match('RPAREN')) {
         throw createFriendlyError(
           'MISSING_RPAREN',
@@ -816,7 +898,59 @@ class Parser {
           'Hãy kiểm tra lại cặp dấu ngoặc tròn (...).'
         );
       }
-      return inner;
+      return first;
+    }
+
+    if (this.match('LBRACE')) {
+      if (this.match('RBRACE')) {
+        return { type: 'DictLiteral', entries: [], line: tok.line };
+      }
+      const firstExpr = this.parseExpression();
+      if (this.match('COLON')) {
+        const firstValue = this.parseExpression();
+        const entries: Array<{ key: ExprNode; value: ExprNode }> = [
+          { key: firstExpr, value: firstValue },
+        ];
+        while (this.match('COMMA')) {
+          if (this.check('RBRACE')) break;
+          const key = this.parseExpression();
+          if (!this.match('COLON')) {
+            const errTok = this.peek();
+            throw createFriendlyError(
+              'MISSING_COLON',
+              errTok.line,
+              `Thiếu dấu hai chấm ':' giữa khóa và giá trị trong từ điển (dòng ${errTok.line}).`,
+              'Ví dụ đúng: {"do": 10, "xanh": 20}'
+            );
+          }
+          const value = this.parseExpression();
+          entries.push({ key, value });
+        }
+        if (!this.match('RBRACE')) {
+          throw createFriendlyError(
+            'MISSING_RBRACE',
+            tok.line,
+            `Thiếu dấu đóng ngoặc nhọn '}' cho từ điển ở dòng ${tok.line}.`,
+            'Hãy đóng từ điển bằng dấu }.'
+          );
+        }
+        return { type: 'DictLiteral', entries, line: tok.line };
+      }
+
+      const elements: ExprNode[] = [firstExpr];
+      while (this.match('COMMA')) {
+        if (this.check('RBRACE')) break;
+        elements.push(this.parseExpression());
+      }
+      if (!this.match('RBRACE')) {
+        throw createFriendlyError(
+          'MISSING_RBRACE',
+          tok.line,
+          `Thiếu dấu đóng ngoặc nhọn '}' cho tập hợp (set) ở dòng ${tok.line}.`,
+          'Hãy đóng tập hợp bằng dấu }.'
+        );
+      }
+      return { type: 'SetLiteral', elements, line: tok.line };
     }
 
     if (this.match('LBRACKET')) {

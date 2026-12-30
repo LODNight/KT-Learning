@@ -61,4 +61,14 @@ export const CHAPTERS: ChapterMeta[] = [
     accentColor: '#06b6d4',
     concepts: ['Slicing [a:b], [::-1]', 'strip() / upper() / replace()', 'split() & join()', 'Chuỗi bất biến'],
   },
+  {
+    id: 'ch7',
+    order: 7,
+    title: 'Từ điển dict, Tuple & Set',
+    subtitleVi: 'Tra cứu siêu tốc theo khóa và lọc trùng thông minh',
+    descriptionVi:
+      'Làm chủ 3 cấu trúc dữ liệu cốt lõi của Python: từ điển Key–Value (dict), bộ tọa độ bất biến (tuple) và tập hợp không trùng (set).',
+    accentColor: '#6366f1',
+    concepts: ['dict {k: v}', '.get()', 'tuple (x, y)', 'unpacking', 'set()', '.add()'],
+  },
 ];

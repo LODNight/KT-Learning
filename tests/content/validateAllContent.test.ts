@@ -15,7 +15,7 @@ import { runPython } from '@/engine/python';
 import type { EditorMode, LabSceneType } from '@/types/content';
 import { MAX_MVP_LEVELS } from '@/types/progress';
 
-const EXPECTED_CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6'] as const;
+const EXPECTED_CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7'] as const;
 
 const EXPECTED_LESSON_COUNTS: Record<string, number> = {
   ch1: 2,
@@ -24,6 +24,7 @@ const EXPECTED_LESSON_COUNTS: Record<string, number> = {
   ch4: 2,
   ch5: 2,
   ch6: 3,
+  ch7: 4,
 };
 
 const EXPECTED_SCENE_TYPES: Record<string, LabSceneType> = {
@@ -33,6 +34,7 @@ const EXPECTED_SCENE_TYPES: Record<string, LabSceneType> = {
   ch4: 'list',
   ch5: 'function',
   ch6: 'string',
+  ch7: 'dict',
 };
 
 const EXPECTED_LEVEL_MODES: Record<string, EditorMode[]> = {
@@ -42,6 +44,7 @@ const EXPECTED_LEVEL_MODES: Record<string, EditorMode[]> = {
   ch4: ['fill-blank', 'debug', 'free'],
   ch5: ['fill-blank', 'debug', 'free'],
   ch6: ['fill-blank', 'debug', 'free', 'free'],
+  ch7: ['fill-blank', 'debug', 'free', 'free', 'free'],
 };
 
 describe('KT-Learning 5-chapter curriculum content validation', () => {
@@ -68,10 +71,12 @@ describe('KT-Learning 5-chapter curriculum content validation', () => {
     );
   });
 
-  it('exposes all 6 chapters, 15 lessons, and MAX_MVP_LEVELS (21) levels with unique IDs', () => {
-    expect(CHAPTERS).toHaveLength(6);
+  it('exposes all chapters, lessons, and MAX_MVP_LEVELS levels with unique IDs', () => {
+    expect(CHAPTERS).toHaveLength(EXPECTED_CHAPTER_IDS.length);
     expect(CHAPTERS.map((c) => c.id)).toEqual([...EXPECTED_CHAPTER_IDS]);
-    expect(CHAPTERS.map((c) => c.order)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(CHAPTERS.map((c) => c.order)).toEqual(
+      EXPECTED_CHAPTER_IDS.map((_, idx) => idx + 1)
+    );
 
     for (const chapter of CHAPTERS) {
       expect(chapter.title.trim().length).toBeGreaterThan(0);
@@ -82,11 +87,14 @@ describe('KT-Learning 5-chapter curriculum content validation', () => {
       expect(getChapter(chapter.id)).toEqual(chapter);
     }
 
-    expect(LESSONS).toHaveLength(15);
+    const expectedTotalLessons = Object.values(EXPECTED_LESSON_COUNTS).reduce(
+      (sum, count) => sum + count,
+      0
+    );
+    expect(LESSONS).toHaveLength(expectedTotalLessons);
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
 
     expect(LEVELS).toHaveLength(MAX_MVP_LEVELS);
-    expect(LEVELS).toHaveLength(21);
     expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
 
     for (const chapterId of EXPECTED_CHAPTER_IDS) {

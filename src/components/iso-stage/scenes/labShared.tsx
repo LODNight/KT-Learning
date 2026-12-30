@@ -87,6 +87,11 @@ export const SCENE_META: Record<
     subtitleVi: 'Chuỗi (str) & chỉ số',
     emptyVi: 'Nhấn Chạy hoặc Từng bước để xem từng ô ký tự 0, 1, 2… và lát cắt chuỗi.',
   },
+  dict: {
+    titleVi: 'Tủ khóa Key–Value',
+    subtitleVi: 'Từ điển (dict), Tuple & Set',
+    emptyVi: 'Nhấn Chạy hoặc Từng bước để xem các ngăn khóa Key → Value và tập hợp.',
+  },
 };
 
 export const TYPE_STYLE: Record<
@@ -98,6 +103,9 @@ export const TYPE_STYLE: Record<
   str: { fill: 'var(--accent-amber)', labelVi: 'Chuỗi chữ (str)', badgeTone: 'amber' },
   bool: { fill: 'var(--accent-emerald)', labelVi: 'Logic (bool)', badgeTone: 'emerald' },
   list: { fill: '#8B5CF6', labelVi: 'Danh sách (list)', badgeTone: 'violet' },
+  dict: { fill: '#6366F1', labelVi: 'Từ điển (dict)', badgeTone: 'violet' },
+  tuple: { fill: '#06B6D4', labelVi: 'Bộ bất biến (tuple)', badgeTone: 'blue' },
+  set: { fill: '#14B8A6', labelVi: 'Tập hợp (set)', badgeTone: 'emerald' },
   None: { fill: 'var(--iso-wall-top)', labelVi: 'Giá trị rỗng (None)', badgeTone: 'slate' },
 };
 
