@@ -23,6 +23,15 @@ export interface ChapterMeta {
   concepts: string[];
 }
 
+export interface LessonGuide {
+  analogyVi: string;
+  keyPointsVi: string[];
+  syntaxTitleVi: string;
+  syntaxCode: string;
+  pitfallVi: string;
+  tryItVi: string;
+}
+
 export interface LessonSpec {
   id: string;
   chapterId: string;

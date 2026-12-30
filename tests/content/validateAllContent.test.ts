@@ -10,6 +10,7 @@ import {
   getLevelsByChapter,
 } from '@/content';
 import { LESSON_CATALOG, LEVEL_CATALOG } from '@/content/catalog';
+import { getLessonGuide } from '@/content/lessonGuides';
 import { evaluateLevel } from '@/engine/evaluator';
 import { runPython } from '@/engine/python';
 import type { EditorMode, LabSceneType } from '@/types/content';
@@ -162,6 +163,13 @@ describe('KT-Learning 5-chapter curriculum content validation', () => {
       expect(lesson.title.trim().length, `${lesson.id} title`).toBeGreaterThan(0);
       expect(lesson.subtitleVi.trim().length, `${lesson.id} subtitleVi`).toBeGreaterThan(0);
       expect(lesson.goalVi.trim().length, `${lesson.id} goalVi`).toBeGreaterThan(0);
+      const guide = getLessonGuide(lesson.id);
+      expect(guide, `Missing LessonGuide for ${lesson.id}`).toBeDefined();
+      expect(guide!.analogyVi.trim().length, `${lesson.id} analogyVi`).toBeGreaterThan(0);
+      expect(guide!.keyPointsVi.length, `${lesson.id} keyPointsVi`).toBeGreaterThanOrEqual(2);
+      expect(guide!.syntaxCode.trim().length, `${lesson.id} syntaxCode`).toBeGreaterThan(0);
+      expect(guide!.pitfallVi.trim().length, `${lesson.id} pitfallVi`).toBeGreaterThan(0);
+      expect(guide!.tryItVi.trim().length, `${lesson.id} tryItVi`).toBeGreaterThan(0);
 
       const totalLines = lesson.starterCode.split(/\r?\n/).length;
       const explanationEntries = Object.entries(lesson.lineExplanationsVi);

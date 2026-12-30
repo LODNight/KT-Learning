@@ -6,6 +6,7 @@ import {
   getLesson,
   getLessonsByChapter,
 } from '@/content';
+import { getLessonGuide } from '@/content/lessonGuides';
 import { LearnWorkspace } from '@/components/workspaces/LearnWorkspace';
 
 interface LearnLessonPageProps {
@@ -41,11 +42,14 @@ export default async function LearnLessonPage({ params }: LearnLessonPageProps) 
     : undefined;
   const nextLevelHref = targetLevel ? `/play/${targetLevel.chapterId}/${targetLevel.id}` : null;
 
+  const guide = getLessonGuide(lesson.id);
+
   return (
     <LearnWorkspace
       key={lesson.id}
       lesson={lesson}
       chapter={chapter}
+      guide={guide}
       nextLessonHref={nextLessonHref}
       nextLevelHref={nextLevelHref}
     />

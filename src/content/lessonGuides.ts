@@ -1,0 +1,467 @@
+import type { LessonGuide } from '@/types/content';
+
+/**
+ * Pedagogical mentor guides for all 29 lessons (Chapters 1-10).
+ * Imported only on individual lesson pages (/learn/[chapter]/[lessonId])
+ * so map/catalog client bundles remain zero-overhead.
+ */
+export const LESSON_GUIDES: Record<string, LessonGuide> = {
+  // ── Chương 1: Biến & Kiểu dữ liệu ──
+  'ch1-l1': {
+    analogyVi:
+      'Hãy tưởng tượng mỗi biến là một chiếc hộp có dán nhãn tên bên ngoài. Khi bạn viết `nang_luong = 100`, Python đặt giá trị 100 vào chiếc hộp tên `nang_luong` để dùng lại bất cứ lúc nào.',
+    keyPointsVi: [
+      'Dấu `=` trong Python là lệnh gán (đặt giá trị vào hộp), không phải phép so sánh bằng.',
+      'Khi gán lại cho cùng tên biến (ví dụ `nang_luong = nang_luong - 20`), Python tính vế phải trước rồi ghi đè giá trị mới vào hộp.',
+      'Hàm `print(...)` chỉ in giá trị ra màn hình Console để bạn xem, không làm thay đổi dữ liệu trong hộp.',
+    ],
+    syntaxTitleVi: 'Tạo, cập nhật và in biến',
+    syntaxCode: 'ten_robot = "Tí Hon"\nnang_luong = 100\nnang_luong = nang_luong - 20\nprint(nang_luong)  # Kết quả: 80',
+    pitfallVi:
+      'Tên biến không được chứa dấu cách và không bắt đầu bằng số (viết `ten_robot`, không viết `ten robot` hay `1robot`). Văn bản luôn cần bọc trong dấu nháy `"..."`.',
+    tryItVi:
+      'Sau khi chạy mẫu, thử đổi `nang_luong = 100` thành `250` và trừ đi `50` xem khối năng lượng 2.5D đổi số thế nào!',
+  },
+  'ch1-l2': {
+    analogyVi:
+      'Trên sân khấu 2.5D, mỗi kiểu dữ liệu có một màu năng lượng riêng: Số (`int`/`float`) màu xanh dương để tính toán, Chuỗi (`str`) màu vàng hổ phách cho văn bản, và Logic (`bool`) màu xanh ngọc cho Đúng/Sai.',
+    keyPointsVi: [
+      '4 kiểu dữ liệu nền tảng: `int` (số nguyên `3`), `float` (số thực `1.5`), `str` (chuỗi `"Xin chào"`), `bool` (`True` / `False`).',
+      'Khi nhân/chia `int` với `float`, Python tự giữ phần thập phân dưới dạng `float`.',
+      'Muốn ghép chuỗi với số bằng dấu `+`, bắt buộc đổi số sang chuỗi bằng `str(so)`.',
+    ],
+    syntaxTitleVi: 'Phân biệt 4 kiểu dữ liệu & ghép chuỗi',
+    syntaxCode: 'so_luong = 3          # int\ndon_gia = 1.5         # float\nsan_sang = True       # bool\nchu = "Tổng: " + str(so_luong * don_gia)',
+    pitfallVi:
+      'Viết `"Điểm: " + 4.5` sẽ báo lỗi `TypeError` vì Python không cộng trực tiếp chữ với số. Hãy nhớ bọc `str(4.5)`! Ngoài ra `True` / `False` phải viết hoa chữ cái đầu.',
+    tryItVi:
+      'Thử đổi `da_san_sang = False` hoặc bỏ hàm `str(...)` ở dòng 5 để xem thông báo lỗi tiếng Việt hướng dẫn cách sửa.',
+  },
+
+  // ── Chương 2: Điều kiện if / elif / else ──
+  'ch2-l1': {
+    analogyVi:
+      'Câu lệnh `if / else` giống một ngã rẽ có đèn tín hiệu: nếu điều kiện đúng (đèn xanh), Robot đi vào nhánh `if`; ngược lại (đèn đỏ), Robot tự động đi vào nhánh `else`.',
+    keyPointsVi: [
+      'Dùng `==` (hai dấu bằng) để so sánh bằng nhau, `!=` để so sánh khác nhau, `>`, `<`, `>=`, `<=` cho số.',
+      'Cuối dòng `if` và `else` bắt buộc có dấu hai chấm `:`.',
+      'Các lệnh nằm bên trong nhánh phải thụt vào đầu dòng đúng 4 khoảng trắng.',
+    ],
+    syntaxTitleVi: 'Cấu trúc rẽ nhánh if / else',
+    syntaxCode: 'if pin >= 50:\n    print("Đủ năng lượng!")\nelse:\n    print("Cần sạc thêm pin!")',
+    pitfallVi:
+      'Rất nhiều người mới viết nhầm `if pin = 50:` (1 dấu bằng) thay vì `if pin == 50:` (2 dấu bằng), hoặc quên dấu `:` ở cuối dòng.',
+    tryItVi:
+      'Thử giảm giá trị `nang_luong` xuống dưới ngưỡng để xem cổng logic 2.5D chuyển từ đèn xanh sang đèn đỏ!',
+  },
+  'ch2-l2': {
+    analogyVi:
+      'Khi có từ 3 mức lựa chọn trở lên (như xếp hạng Vàng / Bạc / Đồng), `elif` (viết tắt của *else if*) giúp bạn kiểm tra lần lượt từng bậc từ trên xuống dưới.',
+    keyPointsVi: [
+      'Python kiểm tra điều kiện theo thứ tự từ trên xuống: nhánh nào Đúng đầu tiên sẽ được chạy, các nhánh dưới bị bỏ qua.',
+      'Bạn có thể có bao nhiêu nhánh `elif` tùy thích giữa `if` và `else`.',
+      'Nhánh `else` ở cuối là phương án dự phòng khi mọi điều kiện phía trên đều Sai.',
+    ],
+    syntaxTitleVi: 'Nhiều bậc điều kiện với elif',
+    syntaxCode: 'if diem >= 90:\n    hang = "Vàng"\nelif diem >= 70:\n    hang = "Bạc"\nelse:\n    hang = "Đồng"',
+    pitfallVi:
+      'Thứ tự kiểm tra rất quan trọng! Nếu đặt `diem >= 70` lên trước `diem >= 90`, điểm 95 sẽ rơi nhầm vào hạng Bạc trước khi kịp kiểm tra 90.',
+    tryItVi:
+      'Thử thay đổi giá trị điểm ban đầu sang 3 mức khác nhau để quan sát đường đi qua từng cổng `if` / `elif` / `else`.',
+  },
+  'ch2-l3': {
+    analogyVi:
+      'Ba toán tử `and`, `or`, `not` giống công tắc bảo mật kép: `and` đòi hỏi cả hai khóa đều mở, `or` chỉ cần một trong hai, còn `not` đảo ngược Đúng thành Sai.',
+    keyPointsVi: [
+      '`A and B` chỉ Đúng khi cả A và B cùng Đúng.',
+      '`A or B` Đúng khi ít nhất một trong hai (A hoặc B) Đúng.',
+      '`not A` đảo ngược kết quả logic (`not False` thành `True`).',
+    ],
+    syntaxTitleVi: 'Kết hợp nhiều điều kiện logic',
+    syntaxCode: 'if co_the and pin >= 20:\n    print("Mở cửa bảo mật!")\nif not bi_chan:\n    print("Đường thông thoáng")',
+    pitfallVi:
+      'Trong Python không dùng `&&`, `||`, `!` như C/JavaScript — hãy luôn viết bằng chữ tiếng Anh `and`, `or`, `not`.',
+    tryItVi:
+      'Thử đổi một trong hai điều kiện thành `False` rồi chạy lại để xem kết quả `and` thay đổi ra sao.',
+  },
+
+  // ── Chương 3: Vòng lặp for / while ──
+  'ch3-l1': {
+    analogyVi:
+      'Vòng lặp `for` với `range(n)` giống đường ray tự động lặp lại cùng một hành động đúng `n` lần mà bạn không cần copy-paste code.',
+    keyPointsVi: [
+      '`range(4)` tạo dãy 4 số bắt đầu từ 0: `0, 1, 2, 3` (không bao gồm số 4).',
+      '`range(1, 5)` tạo dãy từ 1 đến 4; `range(0, 10, 2)` nhảy bước 2.',
+      'Biến chạy (ví dụ `i`) tự động nhận giá trị kế tiếp sau mỗi lượt lặp.',
+    ],
+    syntaxTitleVi: 'Vòng lặp for với range()',
+    syntaxCode: 'for i in range(4):\n    print("Bước thứ:", i)\n# In ra: 0, 1, 2, 3',
+    pitfallVi:
+      'Nhớ rằng `range(5)` dừng ở 4 chứ không chạm tới 5! Nếu muốn đếm từ 1 đến 5, hãy viết `range(1, 6)`.',
+    tryItVi:
+      'Thử đổi tham số trong `range(...)` từ 4 lên 6 để quan sát số nhịp đếm trên đường ray 2.5D.',
+  },
+  'ch3-l2': {
+    analogyVi:
+      'Nếu `for` dùng khi biết trước số lần lặp, thì `while` giống lời dặn *"Chừng nào chưa tới đích thì cứ bước tiếp"* — lặp theo điều kiện thay đổi theo thời gian.',
+    keyPointsVi: [
+      'Trước mỗi lượt, Python kiểm tra điều kiện sau `while`: còn Đúng thì chạy tiếp, Sai thì dừng.',
+      'Bên trong thân `while` PHẢI có câu lệnh làm thay đổi biến điều kiện (như `nang_luong -= 20`).',
+      'Khi điều kiện luôn Đúng mãi mãi, chương trình sẽ rơi vào vòng lặp vô hạn.',
+    ],
+    syntaxTitleVi: 'Vòng lặp while theo điều kiện',
+    syntaxCode: 'buoc = 0\nwhile buoc < 3:\n    print("Đi bước", buoc)\n    buoc = buoc + 1',
+    pitfallVi:
+      'Lỗi phổ biến nhất là quên cập nhật biến đếm (như quên `buoc += 1`), khiến vòng lặp chạy mãi cho đến khi chạm giới hạn an toàn.',
+    tryItVi:
+      'Thử đổi bước cập nhật trong vòng lặp (ví dụ trừ ít hơn mỗi lượt) để xem số lượt lặp thay đổi ra sao.',
+  },
+  'ch3-l3': {
+    analogyVi:
+      '`continue` giống nút "Bỏ qua bài này, sang bài kế tiếp", còn `break` giống nút "Dừng khẩn cấp" thoát hẳn khỏi vòng lặp ngay lập tức.',
+    keyPointsVi: [
+      '`continue` bỏ qua phần code còn lại của lượt hiện tại và nhảy thẳng sang lượt lặp tiếp theo.',
+      '`break` chấm dứt vòng lặp ngay tại chỗ dù vẫn còn các lượt phía sau.',
+      'Cả hai lệnh chỉ dùng được bên trong `for` hoặc `while`.',
+    ],
+    syntaxTitleVi: 'Điều khiển luồng lặp với continue & break',
+    syntaxCode: 'for so in range(1, 6):\n    if so == 2:\n        continue   # Bỏ qua số 2\n    if so == 5:\n        break      # Dừng hẳn ở 5\n    print(so)',
+    pitfallVi:
+      'Đừng nhầm giữa `continue` (chỉ bỏ 1 lượt) và `break` (thoát cả vòng lặp). Hãy chú ý vị trí lệnh `print()` nằm sau hay trước chúng.',
+    tryItVi:
+      'Thử đổi điều kiện `break` sang giá trị khác để quan sát vòng lặp dừng sớm hơn hoặc muộn hơn.',
+  },
+
+  // ── Chương 4: Danh sách list ──
+  'ch4-l1': {
+    analogyVi:
+      'Danh sách (`list`) giống một khay đựng đồ có đánh số ngăn từ `0, 1, 2...`. Thay vì tạo 10 biến rời rạc, bạn gom tất cả vào một khay duy nhất.',
+    keyPointsVi: [
+      'Tạo danh sách bằng ngoặc vuông `[...]`, các phần tử cách nhau bằng dấu phẩy.',
+      'Chỉ số (index) luôn bắt đầu từ `0`: phần tử đầu tiên là `ds[0]`, phần tử cuối là `ds[-1]`.',
+      'Dùng `ds.append(gia_tri)` để thêm phần tử mới vào cuối khay, và `len(ds)` để đếm số phần tử.',
+    ],
+    syntaxTitleVi: 'Tạo list, truy cập chỉ số & thêm phần tử',
+    syntaxCode: 'kho = [10, 20, 30]\nprint(kho[0])      # 10 (ngăn đầu tiên)\nkho.append(40)     # [10, 20, 30, 40]\nprint(len(kho))    # 4',
+    pitfallVi:
+      'Danh sách có 3 phần tử thì chỉ số hợp lệ là `0, 1, 2` — truy cập `kho[3]` sẽ gây lỗi vượt chỉ số `IndexError`!',
+    tryItVi:
+      'Thử gọi thêm một lệnh `.append(...)` và in phần tử cuối bằng chỉ số âm `[-1]` trên sân khấu khay 2.5D.',
+  },
+  'ch4-l2': {
+    analogyVi:
+      'Bạn có thể đi dọc từng ngăn khay bằng `for x in ds:` để tính tổng, hoặc dùng `.pop()` như gắp món đồ trên cùng ra khỏi khay để dùng.',
+    keyPointsVi: [
+      '`for phan_tu in ds:` duyệt trực tiếp từng giá trị trong danh sách cực kỳ gọn gàng.',
+      '`ds.pop()` vừa lấy giá trị phần tử cuối ra trả về, vừa xóa nó khỏi danh sách.',
+      'Có thể dùng `min(ds)` và `max(ds)` để tìm nhanh giá trị nhỏ nhất / lớn nhất.',
+    ],
+    syntaxTitleVi: 'Duyệt list và lấy phần tử bằng .pop()',
+    syntaxCode: 'diem = [10, 25, 15]\ntong = 0\nfor d in diem:\n    tong += d\ncuoi = diem.pop()  # Lấy 15 ra khỏi list',
+    pitfallVi:
+      'Gọi `.pop()` trên danh sách đang rỗng `[]` sẽ báo lỗi `IndexError`. Hãy chắc chắn danh sách còn ít nhất 1 phần tử.',
+    tryItVi:
+      'Thử gọi thêm một lần `.pop()` nữa và quan sát khay 2.5D co ngắn lại sau mỗi bước!',
+  },
+
+  // ── Chương 5: Hàm def & return ──
+  'ch5-l1': {
+    analogyVi:
+      'Hàm (`def`) giống một nút công thức chế tạo: bạn định nghĩa các bước một lần duy nhất, sau đó chỉ cần gọi tên hàm kèm nguyên liệu (tham số) để tái sử dụng nhiều lần.',
+    keyPointsVi: [
+      'Khai báo hàm bằng `def ten_ham(tham_so):` — phần thân hàm phải thụt lề 4 khoảng trắng.',
+      'Định nghĩa hàm (`def`) chưa chạy các lệnh bên trong ngay; chúng chỉ chạy khi bạn gọi `ten_ham(...)`.',
+      'Tham số giúp cùng một hàm xử lý được nhiều dữ liệu đầu vào khác nhau.',
+    ],
+    syntaxTitleVi: 'Định nghĩa và gọi hàm cơ bản',
+    syntaxCode: 'def chao_robot(ten):\n    print("Xin chào,", ten)\n\nchao_robot("Tí Hon")\nchao_robot("Bão Tố")',
+    pitfallVi:
+      'Nhớ khai báo `def` ở phía trên trước khi gọi hàm, và truyền đúng số lượng đối số mà hàm yêu cầu.',
+    tryItVi:
+      'Thử gọi hàm thêm một lần nữa với tham số mới và xem Trạm Hàm 2.5D nhận đầu vào mới.',
+  },
+  'ch5-l2': {
+    analogyVi:
+      '`print()` chỉ chiếu kết quả lên màn hình cho người xem, còn `return` giao hẳn sản phẩm về cho chương trình để cất vào biến hoặc tính tiếp.',
+    keyPointsVi: [
+      'Lệnh `return gia_tri` trả kết quả về nơi gọi hàm và kết thúc hàm ngay lập tức.',
+      'Nếu hàm không có `return`, giá trị trả về mặc định là `None`.',
+      'Ta có thể lưu kết quả trả về vào biến: `kq = tinh_diem(4, 5)`.',
+    ],
+    syntaxTitleVi: 'Trả giá trị về bằng return',
+    syntaxCode: 'def tinh_tong(a, b):\n    return a + b\n\nket_qua = tinh_tong(6, 9)  # ket_qua = 15\nprint(ket_qua)',
+    pitfallVi:
+      'Lỗi kinh điển: viết `print(a + b)` bên trong hàm thay vì `return a + b`, khiến biến nhận được giá trị `None`!',
+    tryItVi:
+      'Thử thay `return` bằng `print(...)` rồi chạy để thấy bệ đầu ra `return` 2.5D và biến nhận về `None`.',
+  },
+
+  // ── Chương 6: Chuỗi nâng cao & Slicing ──
+  'ch6-l1': {
+    analogyVi:
+      'Chuỗi (`str`) giống một băng chữ cái đánh số từ `0`. Phép cắt lát `s[a:b]` giống chiếc kéo cắt lấy đúng đoạn từ vị trí `a` đến sát trước `b`.',
+    keyPointsVi: [
+      '`s[start:end]` lấy các ký tự từ `start` đến `end - 1` (không bao gồm `end`).',
+      'Bỏ trống đầu `s[:3]` nghĩa là lấy từ đầu; bỏ trống cuối `s[2:]` là lấy tới hết chuỗi.',
+      'Cú pháp `s[::-1]` (bước nhảy `-1`) đảo ngược toàn bộ chuỗi chỉ trong 1 biểu thức!',
+    ],
+    syntaxTitleVi: 'Cắt lát Slicing & đảo ngược chuỗi',
+    syntaxCode: 'ma = "KT-2026-OK"\nnam = ma[3:7]     # "2026"\ndao = "ROBOT"[::-1]  # "TOBOR"',
+    pitfallVi:
+      'Chuỗi trong Python là bất biến (immutable): không thể sửa từng ký tự bằng `s[0] = "A"`, mà phải tạo chuỗi mới.',
+    tryItVi:
+      'Thử đổi chỉ số cắt lát `[start:end]` trong code mẫu và quan sát các ô ký tự nổi sáng trên băng 2.5D.',
+  },
+  'ch6-l2': {
+    analogyVi:
+      'Dữ liệu ngoài thực tế thường bị nhiễu (dư khoảng trắng, lẫn chữ hoa/thường). Các phương thức `.strip()`, `.upper()`, `.replace()` giống dây chuyền làm sạch bản tin.',
+    keyPointsVi: [
+      '`.strip()` cắt sạch khoảng trắng thừa ở hai đầu chuỗi.',
+      '`.upper()` đổi toàn bộ sang CHỮ IN HOA; `.lower()` đổi sang chữ thường.',
+      '`.replace(cu, moi)` thay thế toàn bộ đoạn chữ cũ bằng đoạn mới — và có thể nối chuỗi lệnh: `s.strip().upper()`.',
+    ],
+    syntaxTitleVi: 'Chuẩn hóa văn bản nhiễu',
+    syntaxCode: 'tho = "  robot-xanh  "\nsach = tho.strip().upper()\nmoi = sach.replace("XANH", "VIP")\n# Kết quả: "ROBOT-VIP"',
+    pitfallVi:
+      'Gọi `s.upper()` mà không gán lại (`s = s.upper()`) sẽ không làm thay đổi biến `s` gốc vì chuỗi là bất biến!',
+    tryItVi:
+      'Thử nối thêm `.replace(...)` vào chuỗi mẫu để đổi một từ khác trong bản tin.',
+  },
+  'ch6-l3': {
+    analogyVi:
+      '`.split(",")` chặt một chuỗi dài thành danh sách (`list`) các mảnh nhỏ, còn `"-".join(ds)` dán các mảnh trong danh sách lại thành một chuỗi hoàn chỉnh.',
+    keyPointsVi: [
+      '`"10,20,30".split(",")` trả về danh sách chuỗi `["10", "20", "30"]`.',
+      'Khi muốn tính toán trên các mảnh số tách ra, nhớ chuyển từng phần tử bằng `int(x)`.',
+      '`"-".join(["A", "B", "C"])` ghép danh sách chuỗi thành `"A-B-C"`.',
+    ],
+    syntaxTitleVi: 'Chuyển đổi qua lại str ↔ list',
+    syntaxCode: 'ban_tin = "10,25,15"\ncac_so = ban_tin.split(",")   # ["10", "25", "15"]\nghep = " + ".join(cac_so)     # "10 + 25 + 15"',
+    pitfallVi:
+      'Hàm `.join()` chỉ ghép được danh sách chứa chuỗi (`str`) — nếu danh sách có số nguyên `int`, phải đổi bằng `str()` trước.',
+    tryItVi:
+      'Thử đổi dấu phân tách trong `.join(...)` thành `" | "` và chạy lại xem kết quả in ra.',
+  },
+
+  // ── Chương 7: Từ điển dict, Tuple & Set ──
+  'ch7-l1': {
+    analogyVi:
+      'Từ điển (`dict`) giống một tủ khóa thông minh: thay vì tìm theo số thứ tự `0, 1, 2`, bạn mở trực tiếp ngăn tủ bằng tên khóa (`key`), ví dụ `kho["xanh"]`.',
+    keyPointsVi: [
+      'Cú pháp tạo từ điển: `{"khoa": gia_tri, ...}` nằm trong ngoặc nhọn `{}`.',
+      'Tra cứu nhanh theo khóa bằng `d[khoa]`; gán `d[khoa] = moi` để thêm mới hoặc cập nhật.',
+      'Mỗi khóa trong một từ điển là duy nhất.',
+    ],
+    syntaxTitleVi: 'Tạo, tra cứu và cập nhật dict',
+    syntaxCode: 'gia = {"do": 10, "xanh": 25}\nprint(gia["xanh"])   # 25\ngia["vang"] = 40     # Thêm khóa mới\ngia["do"] = 15       # Cập nhật khóa cũ',
+    pitfallVi:
+      'Truy cập `gia["tim"]` khi khóa `"tim"` không tồn tại sẽ gây lỗi `KeyError` làm dừng chương trình!',
+    tryItVi:
+      'Thử thêm một màu tinh thể mới vào từ điển mẫu và xem ngăn tủ khóa 2.5D tự mở thêm ô mới.',
+  },
+  'ch7-l2': {
+    analogyVi:
+      'Phương thức `.get(khoa, mac_dinh)` giống bảo vệ lịch sự: nếu ngăn khóa có sẵn thì lấy giá trị ra, nếu chưa có thì trả về giá trị mặc định (như `0`) thay vì báo lỗi.',
+    keyPointsVi: [
+      '`d.get(k, 0)` an toàn tuyệt đối, không bao giờ gây `KeyError`.',
+      'Mẫu đếm tần suất kinh điển: `dem[x] = dem.get(x, 0) + 1`.',
+      'Dùng `for k in d:` để duyệt qua tất cả các khóa, hoặc `d.values()` để lấy danh sách giá trị.',
+    ],
+    syntaxTitleVi: 'Đếm tần suất an toàn với .get()',
+    syntaxCode: 'dem = {}\nfor mau in ["do", "xanh", "do"]:\n    dem[mau] = dem.get(mau, 0) + 1\n# dem = {"do": 2, "xanh": 1}',
+    pitfallVi:
+      'Viết `dem[mau] = dem[mau] + 1` khi `mau` xuất hiện lần đầu sẽ báo `KeyError`. Luôn dùng `dem.get(mau, 0) + 1`!',
+    tryItVi:
+      'Thử thêm vài màu trùng lặp vào danh sách đầu vào để xem bảng tần suất 2.5D tự tăng đếm.',
+  },
+  'ch7-l3': {
+    analogyVi:
+      'Tuple `(x, y)` giống một chiếc hộp niêm phong khóa cứng tọa độ: không thể sửa nhầm phần tử bên trong, và có thể mở hộp gán nhanh cho nhiều biến cùng lúc (Unpacking).',
+    keyPointsVi: [
+      'Tuple viết bằng ngoặc tròn `(...)`, dùng cho dữ liệu cố định như tọa độ `(cot, hang)` hay màu RGB.',
+      'Tuple là bất biến (immutable) — gán `t[0] = 9` sẽ báo lỗi `TypeError`.',
+      'Unpacking cực gọn: `cot, hang = vi_tri` tách ngay 2 giá trị vào 2 biến trong 1 dòng.',
+    ],
+    syntaxTitleVi: 'Tuple bất biến & Unpacking',
+    syntaxCode: 'vi_tri = (3, 5)\ncot, hang = vi_tri   # cot = 3, hang = 5\ndich = (cot + 2, hang)',
+    pitfallVi:
+      'Khi unpack, số lượng biến ở vế trái phải bằng đúng số phần tử của tuple ở vế phải, nếu không sẽ báo `ValueError`.',
+    tryItVi:
+      'Thử viết thêm dòng `vi_tri[0] = 9` rồi chạy để thấy Python bảo vệ tính bất biến của tuple như thế nào.',
+  },
+  'ch7-l4': {
+    analogyVi:
+      'Tập hợp (`set`) giống bộ lọc trùng siêu tốc: thả 100 thẻ bài có nhiều bản sao vào `set()`, nó tự động giữ lại đúng mỗi loại 1 thẻ duy nhất.',
+    keyPointsVi: [
+      'Dùng `set(danh_sach)` để loại bỏ toàn bộ phần tử trùng lặp chỉ trong 1 dòng.',
+      'Dùng `.add(x)` để thêm phần tử mới (nếu đã có rồi thì `set` bỏ qua, không nhân bản).',
+      'Kiểm tra tồn tại `x in tap_hop` và đếm số phần tử duy nhất bằng `len(tap_hop)`.',
+    ],
+    syntaxTitleVi: 'Lọc trùng bằng set()',
+    syntaxCode: 'ma = ["A1", "B2", "A1", "C3"]\nduy_nhat = set(ma)   # {"A1", "B2", "C3"}\nduy_nhat.add("D4")\nprint(len(duy_nhat)) # 4',
+    pitfallVi:
+      'Tập hợp rỗng phải tạo bằng `set()` chứ không phải `{}` (vì `{}` là từ điển `dict` rỗng!).',
+    tryItVi:
+      'Thử gọi `.add()` với một mã đã có sẵn và một mã mới để quan sát kệ `set` trên sân khấu 2.5D.',
+  },
+
+  // ── Chương 8: Hàm nâng cao & Đệ quy ──
+  'ch8-l1': {
+    analogyVi:
+      'Tham số mặc định giống chế độ "tự động": nếu người gọi không truyền giá trị, hàm tự dùng mức chuẩn cài sẵn; còn nếu có truyền thì dùng giá trị mới.',
+    keyPointsVi: [
+      'Gán mặc định ngay trong khai báo: `def tinh_diem(so_vien, thuong=5):`.',
+      'Biến tạo bên trong hàm là biến cục bộ (local), chỉ sống khi hàm đang chạy.',
+      'Hàm có thể đọc biến toàn cục (global) khai báo bên ngoài.',
+    ],
+    syntaxTitleVi: 'Tham số mặc định & phạm vi biến',
+    syntaxCode: 'def tinh_diem(so_vien, thuong=5):\n    return so_vien * 10 + thuong\n\nprint(tinh_diem(3))      # 35 (thuong=5)\nprint(tinh_diem(3, 20))  # 50 (thuong=20)',
+    pitfallVi:
+      'Tham số có giá trị mặc định luôn phải đặt ở cuối danh sách tham số (không được viết `def f(a=1, b):`).',
+    tryItVi:
+      'Thử đổi giá trị mặc định `thuong=5` thành `thuong=10` và xem sự thay đổi giữa hai lần gọi hàm.',
+  },
+  'ch8-l2': {
+    analogyVi:
+      'Đệ quy giống chuỗi búp bê Nga lồng nhau: mỗi hàm mở ra một bài toán nhỏ hơn (`n - 1`) chồng tầng lên tháp Call Stack, cho tới khi chạm con búp bê nhỏ nhất (Base Case) thì trả kết quả ngược lên.',
+    keyPointsVi: [
+      'Mọi hàm đệ quy bắt buộc có 2 phần: **Điểm dừng (Base Case)** và **Bước gọi đệ quy** tiến gần về điểm dừng.',
+      'Mỗi lần tự gọi chính nó, tháp Call Stack tăng thêm 1 tầng để ghi nhớ giá trị `n` riêng của tầng đó.',
+      'Khi chạm `if n <= 1: return 1`, tháp bắt đầu thu gọn dần và nhân ngược kết quả lên.',
+    ],
+    syntaxTitleVi: 'Hàm đệ quy tính giai thừa n!',
+    syntaxCode: 'def giai_thua(n):\n    if n <= 1:             # Điểm dừng\n        return 1\n    return n * giai_thua(n - 1)',
+    pitfallVi:
+      'Quên điểm dừng (`if n <= 1: return 1`) sẽ làm hàm tự gọi vô tận và nổ lỗi `MAX_CALL_DEPTH`!',
+    tryItVi:
+      'Bấm từng bước trên code mẫu để xem thanh Call Stack 2.5D leo từ `giai_thua(4)` → `(3)` → `(2)` → `(1)` rồi thu gọn lại!',
+  },
+  'ch8-l3': {
+    analogyVi:
+      'Dãy Fibonacci chia mỗi bài toán thành 2 nhánh con (`fibo(n-1)` và `fibo(n-2)`). Quan sát tháp Call Stack nở ra rồi thu lại giúp bạn hiểu cách máy tính giải bài toán phân nhánh.',
+    keyPointsVi: [
+      'Quy luật Fibonacci: `f(0) = 0`, `f(1) = 1`, và `f(n) = f(n-1) + f(n-2)`.',
+      'Python luôn tính trọn nhánh trái `fibo(n - 1)` trước rồi mới tính tiếp nhánh phải `fibo(n - 2)`.',
+      'Với `n` nhỏ, đệ quy cực kỳ trực quan và dễ kiểm chứng từng bước.',
+    ],
+    syntaxTitleVi: 'Đệ quy 2 nhánh Fibonacci',
+    syntaxCode: 'def fibo(n):\n    if n <= 1:\n        return n\n    return fibo(n - 1) + fibo(n - 2)\nprint(fibo(4))  # 3',
+    pitfallVi:
+      'Nếu quên `return` trước `fibo(n - 1) + fibo(n - 2)`, hàm sẽ trả về `None` và gây lỗi khi cộng!',
+    tryItVi:
+      'Thử đổi `fibo(4)` thành `fibo(5)` để thấy số bước và chiều cao tháp Call Stack tăng lên thế nào.',
+  },
+
+  // ── Chương 9: OOP class ──
+  'ch9-l1': {
+    analogyVi:
+      '`class` là **bản thiết kế** trên giấy (chưa có Robot nào chạy), còn `object` là từng **Robot thật** được lắp ráp từ bản thiết kế đó với tên và mức pin hoàn toàn riêng biệt.',
+    keyPointsVi: [
+      'Khai báo lớp bằng `class TenLop:` (quy ước viết hoa chữ cái đầu).',
+      'Phương thức `__init__(self, ...)` tự động chạy khi tạo đối tượng mới để gắn thuộc tính ban đầu.',
+      'Từ khóa `self` đại diện cho chính đối tượng đang được tạo (`self.ten = ten`).',
+    ],
+    syntaxTitleVi: 'Bản thiết kế class & tạo đối tượng',
+    syntaxCode: 'class Robot:\n    def __init__(self, ten, pin):\n        self.ten = ten\n        self.pin = pin\n\nr1 = Robot("Tí Hon", 80)',
+    pitfallVi:
+      'Tên hàm khởi tạo có **hai** dấu gạch dưới ở mỗi đầu: `__init__` (không phải `_init_`), và tham số đầu tiên luôn là `self`.',
+    tryItVi:
+      'Thử tạo thêm đối tượng `r3 = Robot("Sao Băng", 60)` để thấy xưởng OOP 2.5D xuất hiện thực thể thứ 3!',
+  },
+  'ch9-l2': {
+    analogyVi:
+      'Thuộc tính là những gì đối tượng **có** (`self.muc`), còn Phương thức (Method) là những gì đối tượng **làm được** (`p.sac(35)`).',
+    keyPointsVi: [
+      'Phương thức là hàm viết bên trong `class`, luôn nhận `self` làm tham số đầu tiên.',
+      'Khi gọi `p.sac(35)`, Python tự động truyền `p` vào `self`, bạn chỉ cần truyền `35`.',
+      'Sửa `self.muc += them` sẽ cập nhật trực tiếp trạng thái bên trong của đối tượng đó.',
+    ],
+    syntaxTitleVi: 'Viết phương thức cập nhật trạng thái',
+    syntaxCode: 'class Pin:\n    def __init__(self, muc):\n        self.muc = muc\n    def sac(self, them):\n        self.muc += them',
+    pitfallVi:
+      'Viết `muc += them` thay vì `self.muc += them` sẽ báo lỗi `NameError` vì thiếu `self.` trước tên thuộc tính!',
+    tryItVi:
+      'Thử gọi `p.sac(10)` thêm lần nữa rồi in `p.muc` để thấy thuộc tính thay đổi liên tục.',
+  },
+  'ch9-l3': {
+    analogyVi:
+      'Khi bạn cần quản lý cả một đội Robot hay nhiều trạm năng lượng, chỉ cần đặt các đối tượng vào một `list` rồi dùng vòng lặp `for` điều phối hàng loạt.',
+    keyPointsVi: [
+      'Đối tượng (`object`) có thể lưu trong danh sách giống hệt số hay chuỗi: `[Tram("A", 15), Tram("B", 25)]`.',
+      'Trong vòng lặp `for t in doi:`, biến `t` lần lượt đại diện cho từng đối tượng để đọc `t.nang_luong`.',
+      'Cách gom `list` + `class` là nền tảng của hầu hết ứng dụng và game thực tế.',
+    ],
+    syntaxTitleVi: 'Duyệt danh sách đối tượng',
+    syntaxCode: 'doi = [Tram("A", 15), Tram("B", 25)]\ntong = 0\nfor t in doi:\n    tong += t.nang_luong',
+    pitfallVi:
+      'Đừng cộng trực tiếp `tong += t` (cộng số với đối tượng) — hãy đọc đúng thuộc tính số `t.nang_luong`!',
+    tryItVi:
+      'Thử thêm `Tram("C", 30)` vào danh sách `doi` và kiểm tra tổng mới trên sân khấu 2.5D.',
+  },
+  'ch9-l4': {
+    analogyVi:
+      'Kế thừa `class RobotVip(Robot):` giống nâng cấp từ bản thiết kế cũ: `RobotVip` thừa hưởng miễn phí mọi thuộc tính của `Robot` và chỉ cần viết lại phần năng lực mới.',
+    keyPointsVi: [
+      'Đặt tên lớp cha trong ngoặc tròn: `class LopCon(LopCha):`.',
+      'Lớp con tự động dùng lại `__init__` và các phương thức của lớp cha nếu không viết lại.',
+      'Ghi đè (Override): định nghĩa phương thức cùng tên ở lớp con để thay đổi cách tính riêng.',
+    ],
+    syntaxTitleVi: 'Kế thừa đơn & ghi đè phương thức',
+    syntaxCode: 'class Robot:\n    def __init__(self, diem):\n        self.diem = diem\n    def tinh_thuong(self):\n        return self.diem\n\nclass RobotVip(Robot):\n    def tinh_thuong(self):\n        return self.diem * 2',
+    pitfallVi:
+      'Lớp cha phải được khai báo phía trên lớp con trước khi kế thừa, nếu không Python sẽ báo `NameError`.',
+    tryItVi:
+      'Thử đổi hệ số nhân trong `RobotVip.tinh_thuong` thành `* 3` và so sánh hai kết quả in ra.',
+  },
+
+  // ── Chương 10: try/except & Thuật toán ──
+  'ch10-l1': {
+    analogyVi:
+      'Khối `try / except` giống **cầu chì an toàn** trong nhà: nếu câu lệnh trong `try` gặp sự cố (như đổi `"???"` sang số), cầu chì `except` ngắt lỗi êm ái để cả chương trình không bị sập.',
+    keyPointsVi: [
+      'Đặt đoạn code có nguy cơ lỗi (như `int(x)` hoặc phép chia `a / b`) vào trong khối `try:`.',
+      'Chỉ rõ loại lỗi cần bắt (`except ValueError:`, `except ZeroDivisionError:`) để xử lý đúng tình huống.',
+      'Khi không có lỗi, nhánh `except` được bỏ qua hoàn toàn.',
+    ],
+    syntaxTitleVi: 'Bắt lỗi an toàn với try / except',
+    syntaxCode: 'try:\n    so = int(du_lieu)\nexcept ValueError:\n    print("Dữ liệu không phải số!")',
+    pitfallVi:
+      'Bắt nhầm loại lỗi (ví dụ gặp `ValueError` nhưng lại viết `except KeyError:`) sẽ không hứng được lỗi và chương trình vẫn dừng.',
+    tryItVi:
+      'Thử thêm một chuỗi hỏng nữa vào `du_lieu` và quan sát cầu chì 2.5D bật sáng mỗi khi hứng lỗi!',
+  },
+  'ch10-l2': {
+    analogyVi:
+      'Tìm kiếm nhị phân (Binary Search) giống cách bạn tra từ điển giấy: mở ngay trang giữa, thấy nhỏ hơn thì bỏ hẳn nửa bên trái, chỉ tìm nửa bên phải — nhanh hơn dò từng trang gấp nhiều lần!',
+    keyPointsVi: [
+      'Điều kiện tiên quyết: danh sách **phải được sắp xếp tăng dần sẵn**.',
+      'Mỗi bước tính `giua = (trai + phai) // 2` và loại bỏ ngay một nửa không gian tìm kiếm.',
+      'Vòng lặp chạy khi `while trai <= phai:` (nhớ dấu `<=` để không bỏ sót phần tử cuối cùng!).',
+    ],
+    syntaxTitleVi: 'Khung thuật toán Tìm kiếm nhị phân',
+    syntaxCode: 'trai = 0\nphai = len(mang) - 1\nwhile trai <= phai:\n    giua = (trai + phai) // 2\n    if mang[giua] == muc_tieu:\n        break\n    elif mang[giua] < muc_tieu:\n        trai = giua + 1\n    else:\n        phai = giua - 1',
+    pitfallVi:
+      'Viết `while trai < phai:` (thiếu dấu `=`) là lỗi kinh điển khiến thuật toán tìm trượt khi mục tiêu nằm ở biên!',
+    tryItVi:
+      'Thử đổi `can_tim = 50` thành `10` hoặc `60` và xem con trỏ `trai / giua / phai` co hẹp trên sàn cột 2.5D.',
+  },
+  'ch10-l3': {
+    analogyVi:
+      'Sắp xếp nổi bọt (Bubble Sort) so sánh từng cặp cột năng lượng đứng cạnh nhau: cột bên trái cao hơn thì đổi chỗ sang phải, cứ thế cột cao nhất sẽ "nổi" dần về cuối hàng.',
+    keyPointsVi: [
+      'Dùng 2 vòng lặp lồng nhau: vòng ngoài `i` đếm lượt, vòng trong `j` quét từng cặp liền kề `j` và `j + 1`.',
+      'Khi `mang[j] > mang[j + 1]`, hoán đổi hai phần tử qua biến trung gian `tam`.',
+      'Sau mỗi lượt `i`, phần tử lớn nhất còn lại đã đứng đúng vị trí cuối nên vòng trong chỉ cần chạy đến `n - 1 - i`.',
+    ],
+    syntaxTitleVi: 'Hoán đổi trong Bubble Sort',
+    syntaxCode: 'if mang[j] > mang[j + 1]:\n    tam = mang[j]\n    mang[j] = mang[j + 1]\n    mang[j + 1] = tam',
+    pitfallVi:
+      'Nếu không dùng biến `tam` mà viết thẳng `mang[j] = mang[j + 1]`, giá trị cũ của `mang[j]` sẽ bị ghi đè mất ngay lập tức!',
+    tryItVi:
+      'Thử đổi dấu `>` thành `<` ở dòng 5 để xem các cột năng lượng 2.5D tự sắp xếp giảm dần!',
+  },
+};
+
+export function getLessonGuide(lessonId: string): LessonGuide | undefined {
+  return LESSON_GUIDES[lessonId];
+}

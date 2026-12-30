@@ -64,22 +64,22 @@ afterEach(() => {
 });
 
 describe('LearnWorkspace', () => {
-  it('starts empty for self-coding, loads sample on Nạp code mẫu, runs with step-history select layer, and marks lesson completed', () => {
+  it('opens on ① Kiến thức trọng tâm first, transitions to ② Thực hành 2.5D with starterCode preloaded, runs with step-history select layer, and marks lesson completed', () => {
     const lesson = LESSONS[0];
     const { container } = render(<LearnWorkspace lesson={lesson} />);
 
     expect(screen.getByRole('heading', { name: lesson.title })).toBeInTheDocument();
+    expect(screen.getByTestId('lesson-guide-view')).toBeInTheDocument();
     expect(screen.getByText(lesson.goalVi)).toBeInTheDocument();
+
+    // Transition to ② Thực hành 2.5D
+    fireEvent.click(screen.getByTestId('start-practice-btn'));
     expect(screen.getByTestId('iso-lab-stage')).toHaveAttribute(
       'data-scene-type',
       lesson.sceneType
     );
 
-    // Starts empty so learners type from scratch
-    expect(getEditorView(container).state.doc.toString()).toBe('');
-
-    // Load sample code on demand and run
-    fireEvent.click(screen.getByRole('button', { name: /Nạp code mẫu/i }));
+    // Module 1 preloads starterCode so learners can immediately run and explore 2.5D
     expect(getEditorView(container).state.doc.toString()).toBe(lesson.starterCode);
 
     fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
@@ -105,7 +105,7 @@ describe('LearnWorkspace', () => {
     const lesson = LESSONS[0];
     render(<LearnWorkspace lesson={lesson} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Nạp code mẫu/i }));
+    fireEvent.click(screen.getByTestId('start-practice-btn'));
     fireEvent.click(screen.getByRole('button', { name: '2x' }));
     fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
 
@@ -128,12 +128,16 @@ describe('LearnWorkspace', () => {
     expect(screen.getByRole('button', { name: /Bước tiếp/i })).toBeDisabled();
   });
 
-  it('clears code on Xóa trắng and toggles mobile tabs', () => {
+  it('restores starter code on Khôi phục code mẫu, clears on Xóa trắng, and toggles mobile tabs', () => {
     const lesson = LESSONS[0];
     const { container } = render(<LearnWorkspace lesson={lesson} />);
 
+    fireEvent.click(screen.getByTestId('start-practice-btn'));
     const view = setEditorCode(container, 'x = 999');
     expect(view.state.doc.toString()).toBe('x = 999');
+
+    fireEvent.click(screen.getByRole('button', { name: /Khôi phục code mẫu/i }));
+    expect(view.state.doc.toString()).toBe(lesson.starterCode);
 
     fireEvent.click(screen.getByRole('button', { name: /Xóa trắng/i }));
     expect(view.state.doc.toString()).toBe('');
