@@ -824,7 +824,7 @@ export function IsoPuzzleStage({ world, lastActionVi }: IsoPuzzleStageProps) {
     <div
       data-testid="iso-puzzle-stage"
       onClick={() => setPinnedTipId(null)}
-      className="relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-stage)] shadow-sm select-none"
+      className="relative flex w-full flex-1 flex-col justify-center overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-stage)] shadow-sm select-none"
     >
       {/* Top-left compass matching world.ts axes */}
       <div className="pointer-events-none absolute top-3 left-3 z-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/90 px-2.5 py-1.5 backdrop-blur-sm">

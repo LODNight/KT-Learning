@@ -2,12 +2,15 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Navbar } from '@/components/layout/Navbar';
 import { isFirebaseConfigured } from '@/lib/firebase/env';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? '';
+  const isFocusWorkspace = /^\/(learn|play)\/[^/]+\/[^/]+/.test(pathname);
   const hydrateTheme = useThemeStore((state) => state.hydrateTheme);
   const hydrateFromLocal = useProgressStore((state) => state.hydrateFromLocal);
   const syncOnLogin = useProgressStore((state) => state.syncOnLogin);
@@ -41,6 +44,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       unsubscribe();
     };
   }, [clearUser, hydrateFromLocal, hydrateTheme, syncOnLogin]);
+
+  if (isFocusWorkspace) {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-surface)] text-[var(--text-ink)]">
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-surface)] text-[var(--text-ink)]">

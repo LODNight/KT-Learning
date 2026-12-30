@@ -7,8 +7,12 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  FileCode2,
   Gamepad2,
+  Layers,
+  Moon,
   RotateCcw,
+  Sun,
 } from 'lucide-react';
 import { CodeEditor } from '@/components/editor/CodeEditor';
 import {
@@ -17,6 +21,10 @@ import {
 } from '@/components/editor/PlaybackBar';
 import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
 import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
+import {
+  FocusLayerPopover,
+  StepHistoryBar,
+} from '@/components/workspaces/FocusOverlays';
 import { runPython } from '@/engine/python';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
@@ -30,6 +38,8 @@ export interface LearnWorkspaceProps {
   nextLevelHref?: string | null;
 }
 
+type ActiveLayer = 'goal' | 'inspector' | null;
+
 export function LearnWorkspace({
   lesson,
   chapter,
@@ -37,6 +47,7 @@ export function LearnWorkspace({
   nextLevelHref = null,
 }: LearnWorkspaceProps) {
   const theme = useThemeStore((state) => state.theme);
+  const toggleTheme = useThemeStore((state) => state.toggleTheme);
   const isCompleted = useProgressStore(
     (state) => Boolean(state.progress[lesson.id]?.completed)
   );
@@ -44,32 +55,30 @@ export function LearnWorkspace({
     (state) => state.markLessonCompleted
   );
 
-  const [code, setCode] = useState(lesson.starterCode);
+  // Start empty so learners type Python from scratch; they can click "Nạp code mẫu" anytime.
+  const [code, setCode] = useState('');
   const [execution, setExecution] = useState<ExecutionResult | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
+  const [activeLayer, setActiveLayer] = useState<ActiveLayer>('goal');
 
-  const totalSteps = execution?.steps.length ?? 0;
+  const steps = execution?.steps ?? [];
+  const totalSteps = steps.length;
   const clampedStepIndex =
     totalSteps > 0 ? Math.min(Math.max(currentStepIndex, 0), totalSteps - 1) : 0;
-  const currentStep =
-    execution && totalSteps > 0 ? execution.steps[clampedStepIndex] : null;
+  const currentStep = totalSteps > 0 ? steps[clampedStepIndex] : null;
   const lessonLineNote = currentStep
     ? lesson.lineExplanationsVi[currentStep.line]
     : undefined;
 
   useEffect(() => {
-    if (!isPlaying || totalSteps <= 1) {
-      return;
-    }
-
+    if (!isPlaying || totalSteps <= 1) return;
     const intervalMs = Math.round(800 / speed);
     const timer = window.setInterval(() => {
       setCurrentStepIndex((prev) => Math.min(prev + 1, totalSteps - 1));
     }, intervalMs);
-
     return () => window.clearInterval(timer);
   }, [isPlaying, totalSteps, speed]);
 
@@ -84,13 +93,21 @@ export function LearnWorkspace({
     setExecution(result);
     setCurrentStepIndex(0);
     setIsPlaying(result.steps.length > 1);
-    if (!result.error) {
+    setActiveLayer(null);
+    if (!result.error && result.steps.length > 0) {
       markLessonCompleted(lesson.id);
     }
   };
 
-  const handleRestoreStarter = () => {
+  const handleLoadSample = () => {
     setCode(lesson.starterCode);
+    setExecution(null);
+    setCurrentStepIndex(0);
+    setIsPlaying(false);
+  };
+
+  const handleClearCode = () => {
+    setCode('');
     setExecution(null);
     setCurrentStepIndex(0);
     setIsPlaying(false);
@@ -122,87 +139,179 @@ export function LearnWorkspace({
       handleRun();
       return;
     }
-    if (totalSteps === 0) {
-      return;
-    }
+    if (totalSteps === 0) return;
     if (isPlaying) {
       setIsPlaying(false);
     } else {
-      if (currentStepIndex >= totalSteps - 1) {
-        setCurrentStepIndex(0);
-      }
+      if (currentStepIndex >= totalSteps - 1) setCurrentStepIndex(0);
       setIsPlaying(true);
     }
   };
 
+  const toggleLayer = (layer: Exclude<ActiveLayer, null>) => {
+    setActiveLayer((curr) => (curr === layer ? null : layer));
+  };
+
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6">
-      {/* Compact Header */}
-      <header className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3.5 shadow-2xs sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/learn"
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]"
+    <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-surface)]">
+      {/* Slim 48px Focus Header */}
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            href="/learn"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Lộ trình</span>
+          </Link>
+
+          {chapter && (
+            <span
+              className="hidden shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white sm:inline-flex"
+              style={{ backgroundColor: chapter.accentColor }}
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Lộ trình học</span>
-            </Link>
-            {chapter && (
-              <span
-                className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold text-white"
-                style={{ backgroundColor: chapter.accentColor }}
-              >
-                Chương {chapter.order} • Bài {lesson.order}
-              </span>
-            )}
-            {isCompleted && (
-              <span
-                data-testid="lesson-status-completed"
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-emerald-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-emerald)]"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Đã hoàn thành</span>
-              </span>
-            )}
-          </div>
+              Ch.{chapter.order} • B.{lesson.order}
+            </span>
+          )}
 
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
-            <BookOpen className="h-3.5 w-3.5 text-[var(--accent-blue)]" aria-hidden="true" />
-            <span>{lesson.subtitleVi}</span>
-          </span>
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-lg font-extrabold tracking-tight text-[var(--text-ink)] sm:text-xl">
+          <h1 className="truncate text-sm font-bold text-[var(--text-ink)] sm:text-base">
             {lesson.title}
           </h1>
-          <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
-            <span className="mr-1 font-semibold text-[var(--text-ink)]">Mục tiêu:</span>
-            {lesson.goalVi}
-          </p>
+
+          {isCompleted && (
+            <span
+              title="Đã hoàn thành"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-emerald-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-emerald)]"
+            >
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              <span className="hidden md:inline">Hoàn thành</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => toggleLayer('goal')}
+            aria-expanded={activeLayer === 'goal'}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              activeLayer === 'goal'
+                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Mục tiêu</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleLayer('inspector')}
+            aria-expanded={activeLayer === 'inspector'}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              activeLayer === 'inspector'
+                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Biến &amp; Console</span>
+          </button>
+
+          {nextLevelHref && (
+            <Link
+              href={nextLevelHref}
+              className="hidden items-center gap-1 rounded-lg border border-[var(--accent-amber)]/40 bg-[var(--accent-amber-soft)] px-2.5 py-1 text-xs font-bold text-amber-800 transition hover:brightness-95 md:inline-flex [[data-theme=dark]_&]:text-[var(--accent-amber)]"
+            >
+              <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Thực chiến</span>
+            </Link>
+          )}
+
+          {nextLessonHref && (
+            <Link
+              href={nextLessonHref.href}
+              className="hidden items-center gap-1 rounded-lg bg-[var(--accent-blue)] px-2.5 py-1 text-xs font-bold text-white transition hover:brightness-110 lg:inline-flex"
+            >
+              <span>{nextLessonHref.label}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Chuyển giao diện Sáng / Tối"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:text-[var(--text-ink)] cursor-pointer"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </header>
 
-      {/* Top playback toolbar — directly above Code Editor & 2.5D Stage */}
-      <PlaybackBar
-        currentStep={clampedStepIndex}
-        totalSteps={totalSteps}
-        isPlaying={isPlaying}
-        speed={speed}
-        onRun={handleRun}
-        onReset={handleResetPlayback}
-        onStepBack={handleStepBack}
-        onStepForward={handleStepForward}
-        onTogglePlay={handleTogglePlay}
-        onSpeedChange={setSpeed}
-      />
+      {/* Floating Popover Layers (Mục tiêu / Biến & Console) */}
+      <FocusLayerPopover
+        isOpen={activeLayer === 'goal'}
+        title="Mục tiêu bài học"
+        onClose={() => setActiveLayer(null)}
+      >
+        <div className="space-y-3 text-sm">
+          <p className="text-xs font-semibold text-[var(--accent-blue)]">
+            {lesson.subtitleVi}
+          </p>
+          <p className="leading-relaxed text-[var(--text-ink)]">{lesson.goalVi}</p>
+          <p className="text-xs text-[var(--text-muted)]">
+            Tự gõ mã Python vào khung bên trái rồi nhấn <strong>Chạy</strong>, hoặc bấm{' '}
+            <strong>Nạp code mẫu</strong> để xem mô phỏng 2.5D từng dòng.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {nextLevelHref && (
+              <Link
+                href={nextLevelHref}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-amber)]/40 bg-[var(--accent-amber-soft)] px-3 py-1.5 text-xs font-bold text-amber-800 [[data-theme=dark]_&]:text-[var(--accent-amber)]"
+              >
+                <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Thử thách liên kết</span>
+              </Link>
+            )}
+            {nextLessonHref && (
+              <Link
+                href={nextLessonHref.href}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-blue)] px-3 py-1.5 text-xs font-bold text-white"
+              >
+                <span>{nextLessonHref.label}</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        </div>
+      </FocusLayerPopover>
 
-      {/* Mobile / Tablet tab switcher */}
+      <FocusLayerPopover
+        isOpen={activeLayer === 'inspector'}
+        title="Biến, Kết quả in & Ngăn xếp"
+        onClose={() => setActiveLayer(null)}
+        widthClass="w-[min(94vw,520px)]"
+      >
+        <ExecutionVisualizer
+          step={currentStep}
+          error={execution?.error}
+          totalSteps={totalSteps}
+          currentStepIndex={clampedStepIndex}
+          onJumpToStep={handleJumpToStep}
+          lessonNote={lessonLineNote}
+        />
+      </FocusLayerPopover>
+
+      {/* Mobile tab switcher */}
       <div
         role="tablist"
         aria-label="Chuyển đổi khung nhìn"
-        className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 lg:hidden"
+        className="grid shrink-0 grid-cols-2 gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 lg:hidden"
       >
         <button
           type="button"
@@ -210,13 +319,13 @@ export function LearnWorkspace({
           aria-selected={activeTab === 'code'}
           aria-controls="learn-pane-code"
           onClick={() => setActiveTab('code')}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold transition cursor-pointer ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
             activeTab === 'code'
-              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-2xs'
+              : 'text-[var(--text-muted)]'
           }`}
         >
-          Code &amp; Sơ đồ
+          Codebase
         </button>
         <button
           type="button"
@@ -224,39 +333,63 @@ export function LearnWorkspace({
           aria-selected={activeTab === 'stage'}
           aria-controls="learn-pane-stage"
           onClick={() => setActiveTab('stage')}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold transition cursor-pointer ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
             activeTab === 'stage'
-              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-2xs'
+              : 'text-[var(--text-muted)]'
           }`}
         >
           Mô hình 2.5D
         </button>
       </div>
 
-      {/* Responsive 2-column split screen */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Left column: Editor + Execution visualizer */}
-        <div
+      {/* Pure 2-Pane Split Screen: Codebase (Left) | 2.5D Model (Right) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-2">
+        {/* Left Pane: 100% Codebase + Compact Playback Toolbar */}
+        <section
           id="learn-pane-code"
           className={`${
             activeTab === 'code' ? 'flex' : 'hidden'
-          } min-w-0 flex-col gap-4 lg:flex`}
+          } min-h-0 min-w-0 flex-col gap-2.5 lg:flex`}
         >
-          <section className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
-                Mã Python tương tác
-              </h2>
+          <PlaybackBar
+            currentStep={clampedStepIndex}
+            totalSteps={totalSteps}
+            isPlaying={isPlaying}
+            speed={speed}
+            onRun={handleRun}
+            onReset={handleResetPlayback}
+            onStepBack={handleStepBack}
+            onStepForward={handleStepForward}
+            onTogglePlay={handleTogglePlay}
+            onSpeedChange={setSpeed}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <h2 className="text-[11px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+              Codebase Python (Tự gõ từ đầu)
+            </h2>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleRestoreStarter}
+                onClick={handleLoadSample}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--accent-blue)]/35 bg-[var(--accent-blue-soft)]/70 px-2.5 py-1 text-xs font-semibold text-[var(--accent-blue)] transition hover:brightness-95 cursor-pointer"
+              >
+                <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Nạp code mẫu</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleClearCode}
                 className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Khôi phục code mẫu</span>
+                <span>Xóa trắng</span>
               </button>
             </div>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <CodeEditor
               value={code}
               onChange={setCode}
@@ -265,64 +398,29 @@ export function LearnWorkspace({
               mode="free"
               theme={theme}
             />
-          </section>
+          </div>
+        </section>
 
-          <ExecutionVisualizer
-            step={currentStep}
-            error={execution?.error}
-            totalSteps={totalSteps}
-            currentStepIndex={clampedStepIndex}
-            onJumpToStep={handleJumpToStep}
-            lessonNote={lessonLineNote}
-          />
-        </div>
-
-        {/* Right column: Isometric lab stage + next CTA */}
-        <div
+        {/* Right Pane: 100% 2.5D Model + Floating Step History Select Layer */}
+        <section
           id="learn-pane-stage"
           className={`${
             activeTab === 'stage' ? 'flex' : 'hidden'
-          } min-w-0 flex-col gap-4 lg:flex`}
+          } relative min-h-0 min-w-0 flex-col lg:flex`}
         >
           <IsoLabStage
             sceneType={lesson.sceneType}
             step={currentStep}
-            allSteps={execution?.steps}
+            allSteps={steps}
           />
-
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-sm">
-            <div className="space-y-0.5">
-              <h2 className="text-sm font-bold text-[var(--text-ink)]">
-                Bước tiếp theo
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Nhấn Chạy để thử nghiệm code, sau đó tiếp tục bài mới hoặc thực chiến giải đố.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {nextLevelHref && (
-                <Link
-                  href={nextLevelHref}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-amber)]/40 bg-[var(--accent-amber-soft)] px-3.5 py-2 text-xs font-bold text-amber-900 transition hover:brightness-95 [[data-theme=dark]_&]:text-[var(--accent-amber)]"
-                >
-                  <Gamepad2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Thử thách liên kết</span>
-                </Link>
-              )}
-
-              {nextLessonHref && (
-                <Link
-                  href={nextLessonHref.href}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-blue)] px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-105"
-                >
-                  <span>{nextLessonHref.label}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              )}
-            </div>
-          </section>
-        </div>
+          <StepHistoryBar
+            steps={steps}
+            currentStepIndex={clampedStepIndex}
+            onJumpToStep={handleJumpToStep}
+            error={execution?.error}
+            lessonNote={lessonLineNote}
+          />
+        </section>
       </div>
     </main>
   );

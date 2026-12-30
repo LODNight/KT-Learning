@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { EditorView } from '@codemirror/view';
 import { LESSONS, LEVELS } from '@/content';
 import { useProgressStore } from '@/store/useProgressStore';
@@ -34,6 +34,16 @@ function getEditorView(container: HTMLElement): EditorView {
   return view!;
 }
 
+function setEditorCode(container: HTMLElement, code: string) {
+  const view = getEditorView(container);
+  act(() => {
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: code },
+    });
+  });
+  return view;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   mockNotFound.mockClear();
@@ -54,9 +64,9 @@ afterEach(() => {
 });
 
 describe('LearnWorkspace', () => {
-  it('runs LESSONS[0] on clicking Chạy, renders iso-lab-stage, shows step & lesson explanation, and marks lesson completed', () => {
+  it('starts empty for self-coding, loads sample on Nạp code mẫu, runs with step-history select layer, and marks lesson completed', () => {
     const lesson = LESSONS[0];
-    render(<LearnWorkspace lesson={lesson} />);
+    const { container } = render(<LearnWorkspace lesson={lesson} />);
 
     expect(screen.getByRole('heading', { name: lesson.title })).toBeInTheDocument();
     expect(screen.getByText(lesson.goalVi)).toBeInTheDocument();
@@ -65,24 +75,37 @@ describe('LearnWorkspace', () => {
       lesson.sceneType
     );
 
-    const runBtn = screen.getByRole('button', { name: /^Chạy$/i });
-    fireEvent.click(runBtn);
+    // Starts empty so learners type from scratch
+    expect(getEditorView(container).state.doc.toString()).toBe('');
+
+    // Load sample code on demand and run
+    fireEvent.click(screen.getByRole('button', { name: /Nạp code mẫu/i }));
+    expect(getEditorView(container).state.doc.toString()).toBe(lesson.starterCode);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
 
     expect(screen.getByTestId('playback-step-indicator')).toHaveTextContent(
       /Bước\s+1\s*\/\s*[1-9]/i
     );
+    expect(screen.getByTestId('step-history-select')).toBeInTheDocument();
     expect(screen.getByTestId('step-explanation-banner')).toBeInTheDocument();
     expect(screen.getByTestId('lesson-line-explanation')).toHaveTextContent(
       lesson.lineExplanationsVi[1]
     );
     expect(useProgressStore.getState().progress[lesson.id]?.completed).toBe(true);
+
+    // Jumping via step history <select> layer updates the active step
+    fireEvent.change(screen.getByTestId('step-history-select'), { target: { value: '1' } });
+    expect(screen.getByTestId('playback-step-indicator')).toHaveTextContent(
+      /Bước\s+2\s*\//i
+    );
   });
 
   it('auto-plays steps at Math.round(800 / speed) ms and stops cleanly at the last step', () => {
     const lesson = LESSONS[0];
     render(<LearnWorkspace lesson={lesson} />);
 
-    // Select 2x speed (400ms per step)
+    fireEvent.click(screen.getByRole('button', { name: /Nạp code mẫu/i }));
     fireEvent.click(screen.getByRole('button', { name: '2x' }));
     fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
 
@@ -90,7 +113,6 @@ describe('LearnWorkspace', () => {
       /Bước\s+1\s*\//i
     );
 
-    // Advance one step interval at 2x speed
     act(() => {
       vi.advanceTimersByTime(400);
     });
@@ -98,34 +120,26 @@ describe('LearnWorkspace', () => {
       /Bước\s+2\s*\//i
     );
 
-    // Advance far enough to finish playback cleanly
     act(() => {
       vi.advanceTimersByTime(10000);
     });
 
-    // Toggle button should switch to Phát lại once finished at the last step
     expect(screen.getByRole('button', { name: /Phát lại/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Bước tiếp/i })).toBeDisabled();
   });
 
-  it('restores starter code on clicking Khôi phục code mẫu and toggles mobile tabs', () => {
+  it('clears code on Xóa trắng and toggles mobile tabs', () => {
     const lesson = LESSONS[0];
     const { container } = render(<LearnWorkspace lesson={lesson} />);
 
-    const view = getEditorView(container);
-    act(() => {
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: 'x = 999' },
-      });
-    });
+    const view = setEditorCode(container, 'x = 999');
     expect(view.state.doc.toString()).toBe('x = 999');
 
-    fireEvent.click(screen.getByRole('button', { name: /Khôi phục code mẫu/i }));
-    expect(view.state.doc.toString()).toBe(lesson.starterCode);
+    fireEvent.click(screen.getByRole('button', { name: /Xóa trắng/i }));
+    expect(view.state.doc.toString()).toBe('');
 
-    // Mobile tab switcher
     const stageTab = screen.getByRole('tab', { name: /Mô hình 2\.5D/i });
-    const codeTab = screen.getByRole('tab', { name: /Code & Sơ đồ/i });
+    const codeTab = screen.getByRole('tab', { name: /Codebase/i });
     expect(codeTab).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(stageTab);
     expect(stageTab).toHaveAttribute('aria-selected', 'true');
@@ -134,32 +148,35 @@ describe('LearnWorkspace', () => {
 });
 
 describe('PlayWorkspace', () => {
-  it('reveals tiered hints progressively when clicking Gợi ý', () => {
+  it('starts completely empty with zero locked lines and reveals hints in the Gợi ý layer', () => {
     const level = LEVELS[0];
-    render(<PlayWorkspace level={level} />);
+    const { container } = render(<PlayWorkspace level={level} />);
 
     expect(screen.getByRole('heading', { name: level.title })).toBeInTheDocument();
-    expect(screen.getByText('Điền khuyết')).toBeInTheDocument();
     expect(screen.getByTestId('iso-puzzle-stage')).toBeInTheDocument();
+    expect(getEditorView(container).state.doc.toString()).toBe('');
 
     // Robot command cheat-chips bar
     expect(screen.getByTestId('robot-command-chips')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('cmd-chip-pick'));
     expect(screen.getByTestId('cmd-chip-description')).toHaveTextContent(/Nhặt tinh thể/i);
 
-    const hintBtn = screen.getByRole('button', { name: /Gợi ý/i });
+    // Open Hints layer from top Focus Header
+    fireEvent.click(screen.getByRole('button', { name: /^Gợi ý/i }));
+    const hintDrawer = screen.getByTestId('hint-drawer');
+    const revealBtn = within(hintDrawer).getByRole('button', { name: /Gợi ý/i });
     expect(screen.queryByText(level.hintsVi[0])).not.toBeInTheDocument();
 
-    fireEvent.click(hintBtn);
+    fireEvent.click(revealBtn);
     expect(screen.getByText(level.hintsVi[0])).toBeInTheDocument();
     expect(screen.queryByText(level.hintsVi[1])).not.toBeInTheDocument();
 
-    fireEvent.click(hintBtn);
+    fireEvent.click(revealBtn);
     expect(screen.getByText(level.hintsVi[1])).toBeInTheDocument();
-    expect(hintBtn).toBeDisabled();
+    expect(revealBtn).toBeDisabled();
   });
 
-  it('passes LEVELS[0] when edited to match referenceSolution, records 3 stars, and opens VictoryModal', () => {
+  it('passes LEVELS[0] when learner types referenceSolution from scratch, records 3 stars, and opens VictoryModal', () => {
     const level = LEVELS[0];
     const { container } = render(
       <PlayWorkspace
@@ -168,22 +185,9 @@ describe('PlayWorkspace', () => {
       />
     );
 
-    // Edit unlocked lines 2 and 6 to match LEVELS[0].referenceSolution
-    const view = getEditorView(container);
-    const line2 = view.state.doc.line(2);
-    const line6 = view.state.doc.line(6);
-    act(() => {
-      view.dispatch({
-        changes: [
-          { from: line2.from, to: line2.to, insert: 'so_buoc_nhat = 2' },
-          { from: line6.from, to: line6.to, insert: 'so_buoc_dich = 2' },
-        ],
-      });
-    });
-
+    setEditorCode(container, level.referenceSolution);
     fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
 
-    // VictoryModal waits until playback finishes on the final step
     expect(screen.queryByTestId('victory-modal')).not.toBeInTheDocument();
 
     act(() => {
@@ -207,7 +211,7 @@ describe('PlayWorkspace', () => {
     const level = LEVELS[0];
     const { container } = render(<PlayWorkspace level={level} />);
 
-    // First run starterCode (fails)
+    // First run empty code (fails)
     fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
     act(() => {
       vi.advanceTimersByTime(15000);
@@ -216,21 +220,12 @@ describe('PlayWorkspace', () => {
     expect(screen.queryByTestId('victory-modal')).not.toBeInTheDocument();
     expect(screen.getByTestId('evaluation-feedback')).toBeInTheDocument();
 
-    // Reveal a hint, then fix unlocked lines and re-run
-    fireEvent.click(screen.getByRole('button', { name: /Gợi ý/i }));
+    // Open Hints layer and reveal a hint, then type referenceSolution and re-run
+    fireEvent.click(screen.getByRole('button', { name: /^Gợi ý/i }));
+    const hintDrawer = screen.getByTestId('hint-drawer');
+    fireEvent.click(within(hintDrawer).getByRole('button', { name: /Gợi ý/i }));
 
-    const view = getEditorView(container);
-    const line2 = view.state.doc.line(2);
-    const line6 = view.state.doc.line(6);
-    act(() => {
-      view.dispatch({
-        changes: [
-          { from: line2.from, to: line2.to, insert: 'so_buoc_nhat = 2' },
-          { from: line6.from, to: line6.to, insert: 'so_buoc_dich = 2' },
-        ],
-      });
-    });
-
+    setEditorCode(container, level.referenceSolution);
     fireEvent.click(screen.getByRole('button', { name: /^Chạy$/i }));
     act(() => {
       vi.advanceTimersByTime(15000);
@@ -240,24 +235,15 @@ describe('PlayWorkspace', () => {
     expect(useProgressStore.getState().progress[level.id]?.stars).toBe(2);
   });
 
-  it('solves free-mode level with referenceSolution and resets code on Đặt lại code', () => {
+  it('clears editor to empty on Xóa trắng', () => {
     const freeLevel = LEVELS.find((lvl) => lvl.editorMode === 'free')!;
     const { container } = render(<PlayWorkspace level={freeLevel} />);
 
-    const view = getEditorView(container);
-    act(() => {
-      view.dispatch({
-        changes: {
-          from: 0,
-          to: view.state.doc.length,
-          insert: freeLevel.referenceSolution,
-        },
-      });
-    });
+    const view = setEditorCode(container, freeLevel.referenceSolution);
     expect(view.state.doc.toString()).toBe(freeLevel.referenceSolution);
 
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lại code/i }));
-    expect(view.state.doc.toString()).toBe(freeLevel.starterCode);
+    fireEvent.click(screen.getByRole('button', { name: /Xóa trắng/i }));
+    expect(view.state.doc.toString()).toBe('');
   });
 });
 

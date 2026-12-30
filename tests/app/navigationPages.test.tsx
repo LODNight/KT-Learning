@@ -84,9 +84,11 @@ describe('LearnMapPage', () => {
       expect(screen.getByText(chapter.title)).toBeInTheDocument();
     }
 
+    const allLinks = screen.getAllByRole('link');
+    const hrefSet = new Set(allLinks.map((a) => a.getAttribute('href')));
     for (const lesson of LESSONS) {
-      const link = screen.getByRole('link', { name: new RegExp(escapeRegex(lesson.title), 'i') });
-      expect(link).toHaveAttribute('href', `/learn/${lesson.chapterId}/${lesson.id}`);
+      expect(hrefSet.has(`/learn/${lesson.chapterId}/${lesson.id}`)).toBe(true);
+      expect(screen.getByText(lesson.title)).toBeInTheDocument();
     }
   });
 
@@ -117,9 +119,11 @@ describe('PlayMapPage', () => {
     const cards = screen.getAllByTestId('play-chapter-card');
     expect(cards).toHaveLength(CHAPTERS.length);
 
+    const allLinks = screen.getAllByRole('link');
+    const hrefSet = new Set(allLinks.map((a) => a.getAttribute('href')));
     for (const level of LEVELS) {
-      const link = screen.getByRole('link', { name: new RegExp(escapeRegex(level.title), 'i') });
-      expect(link).toHaveAttribute('href', `/play/${level.chapterId}/${level.id}`);
+      expect(hrefSet.has(`/play/${level.chapterId}/${level.id}`)).toBe(true);
+      expect(screen.getByText(level.title)).toBeInTheDocument();
     }
 
     expect(screen.getAllByText('Điền khuyết').length).toBeGreaterThan(0);

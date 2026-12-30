@@ -5,8 +5,13 @@ import Link from 'next/link';
 import {
   AlertCircle,
   ArrowLeft,
+  ClipboardList,
+  Layers,
+  Lightbulb,
+  Moon,
   RotateCcw,
   Star,
+  Sun,
 } from 'lucide-react';
 import { CodeEditor } from '@/components/editor/CodeEditor';
 import {
@@ -17,27 +22,16 @@ import { IsoPuzzleStage } from '@/components/iso-stage/IsoPuzzleStage';
 import { HintDrawer } from '@/components/play/HintDrawer';
 import { VictoryModal } from '@/components/play/VictoryModal';
 import { ExecutionVisualizer } from '@/components/visualizer/ExecutionVisualizer';
+import {
+  FocusLayerPopover,
+  StepHistoryBar,
+} from '@/components/workspaces/FocusOverlays';
 import { evaluateLevel, type EvaluationResult } from '@/engine/evaluator';
 import { runPython } from '@/engine/python';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
-import type { ChapterMeta, EditorMode, LevelSpec } from '@/types/content';
+import type { ChapterMeta, LevelSpec } from '@/types/content';
 import type { ExecutionResult } from '@/types/trace';
-
-const MODE_BADGE: Record<EditorMode, { label: string; toneClass: string }> = {
-  'fill-blank': {
-    label: 'Điền khuyết',
-    toneClass: 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]',
-  },
-  debug: {
-    label: 'Sửa lỗi',
-    toneClass: 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]',
-  },
-  free: {
-    label: 'Tự viết',
-    toneClass: 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]',
-  },
-};
 
 interface RobotCommandDoc {
   syntax: string;
@@ -76,12 +70,15 @@ export interface PlayWorkspaceProps {
   nextLevelHref?: string | null;
 }
 
+type ActiveLayer = 'mission' | 'hints' | 'inspector' | null;
+
 export function PlayWorkspace({
   level,
   chapter,
   nextLevelHref = null,
 }: PlayWorkspaceProps) {
   const theme = useThemeStore((state) => state.theme);
+  const toggleTheme = useThemeStore((state) => state.toggleTheme);
   const bestStars = useProgressStore(
     (state) => state.progress[level.id]?.stars ?? 0
   );
@@ -89,7 +86,8 @@ export function PlayWorkspace({
     (state) => state.recordLevelResult
   );
 
-  const [code, setCode] = useState(level.starterCode);
+  // Every challenge starts completely empty with zero locked lines so learners write code from scratch.
+  const [code, setCode] = useState('');
   const [execution, setExecution] = useState<ExecutionResult | null>(null);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -100,6 +98,7 @@ export function PlayWorkspace({
   const [runId, setRunId] = useState(0);
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
   const [selectedCmd, setSelectedCmd] = useState<string | null>(null);
+  const [activeLayer, setActiveLayer] = useState<ActiveLayer>('mission');
 
   const chapterCommands = useMemo(() => {
     const keys = CHAPTER_COMMANDS[level.chapterId] ?? Object.keys(ALL_ROBOT_COMMANDS);
@@ -107,45 +106,36 @@ export function PlayWorkspace({
   }, [level.chapterId]);
   const activeCommandDoc = selectedCmd ? ALL_ROBOT_COMMANDS[selectedCmd] : null;
 
-  const executedCodeRef = useRef(level.starterCode);
+  const executedCodeRef = useRef('');
   const recordedRunIdRef = useRef(0);
 
-  const modeBadge = MODE_BADGE[level.editorMode];
   const usedHints = revealedHints > 0;
-
-  const totalSteps = execution?.steps.length ?? 0;
+  const steps = execution?.steps ?? [];
+  const totalSteps = steps.length;
   const clampedStepIndex =
     totalSteps > 0 ? Math.min(Math.max(currentStepIndex, 0), totalSteps - 1) : 0;
-  const currentStep =
-    execution && totalSteps > 0 ? execution.steps[clampedStepIndex] : null;
+  const currentStep = totalSteps > 0 ? steps[clampedStepIndex] : null;
   const isAtFinalStep = totalSteps > 0 && clampedStepIndex >= totalSteps - 1;
   const showFailureBanner =
     evaluation !== null &&
     !evaluation.passed &&
     (totalSteps === 0 || isAtFinalStep || Boolean(execution?.error));
 
-  // Auto-play timer
   useEffect(() => {
-    if (!isPlaying || totalSteps <= 1) {
-      return;
-    }
-
+    if (!isPlaying || totalSteps <= 1) return;
     const intervalMs = Math.round(800 / speed);
     const timer = window.setInterval(() => {
       setCurrentStepIndex((prev) => Math.min(prev + 1, totalSteps - 1));
     }, intervalMs);
-
     return () => window.clearInterval(timer);
   }, [isPlaying, totalSteps, speed]);
 
-  // Stop auto-play cleanly when reaching the last step
   useEffect(() => {
     if (isPlaying && (totalSteps === 0 || currentStepIndex >= totalSteps - 1)) {
       setIsPlaying(false);
     }
   }, [isPlaying, currentStepIndex, totalSteps]);
 
-  // Trigger completion once playback finishes on the final step
   useEffect(() => {
     if (
       !evaluation?.passed ||
@@ -173,10 +163,11 @@ export function PlayWorkspace({
     setCurrentStepIndex(0);
     setIsVictoryOpen(false);
     setIsPlaying(result.steps.length > 1);
+    setActiveLayer(null);
   };
 
   const handleResetCode = () => {
-    setCode(level.starterCode);
+    setCode('');
     setExecution(null);
     setEvaluation(null);
     setCurrentStepIndex(0);
@@ -210,15 +201,11 @@ export function PlayWorkspace({
       handleRun();
       return;
     }
-    if (totalSteps === 0) {
-      return;
-    }
+    if (totalSteps === 0) return;
     if (isPlaying) {
       setIsPlaying(false);
     } else {
-      if (currentStepIndex >= totalSteps - 1) {
-        setCurrentStepIndex(0);
-      }
+      if (currentStepIndex >= totalSteps - 1) setCurrentStepIndex(0);
       setIsPlaying(true);
     }
   };
@@ -235,82 +222,163 @@ export function PlayWorkspace({
     setEvaluation(null);
   };
 
+  const toggleLayer = (layer: Exclude<ActiveLayer, null>) => {
+    setActiveLayer((curr) => (curr === layer ? null : layer));
+  };
+
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6">
-      {/* Header */}
-      <header className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-2xs sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/play"
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Bản đồ màn chơi</span>
-              </Link>
-              {chapter && (
-                <span
-                  className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold text-white"
-                  style={{ backgroundColor: chapter.accentColor }}
-                >
-                  Chương {chapter.order} • Màn {level.order}
-                </span>
-              )}
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${modeBadge.toneClass}`}
-              >
-                {modeBadge.label}
-              </span>
-            </div>
+    <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-surface)]">
+      {/* Slim 48px Focus Header */}
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            href="/play"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Bản đồ</span>
+          </Link>
 
-            <h1 className="text-xl font-extrabold tracking-tight text-[var(--text-ink)] sm:text-2xl">
-              {level.title}
-            </h1>
-            <p className="max-w-3xl text-sm leading-relaxed text-[var(--text-muted)]">
-              <span className="mr-1 font-semibold text-[var(--text-ink)]">Nhiệm vụ:</span>
-              {level.descriptionVi}
-            </p>
-          </div>
+          {chapter && (
+            <span
+              className="hidden shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white sm:inline-flex"
+              style={{ backgroundColor: chapter.accentColor }}
+            >
+              Ch.{chapter.order} • M.{level.order}
+            </span>
+          )}
 
-          <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-bold text-[var(--text-muted)]">
-            <div className="flex items-center gap-0.5" aria-label={`Kỷ lục ${bestStars}/3 sao`}>
-              {[1, 2, 3].map((idx) => (
-                <Star
-                  key={idx}
-                  className={`h-4 w-4 ${
-                    idx <= bestStars
-                      ? 'fill-[var(--accent-amber)] text-[var(--accent-amber)]'
-                      : 'text-[var(--border-strong)]'
-                  }`}
-                  aria-hidden="true"
-                />
-              ))}
-            </div>
-            <span>Chuẩn {level.starThresholds.parLines} dòng</span>
+          <h1 className="truncate text-sm font-bold text-[var(--text-ink)] sm:text-base">
+            {level.title}
+          </h1>
+
+          <div
+            className="hidden shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] md:inline-flex"
+            aria-label={`Kỷ lục ${bestStars}/3 sao`}
+          >
+            {[1, 2, 3].map((idx) => (
+              <Star
+                key={idx}
+                className={`h-3 w-3 ${
+                  idx <= bestStars
+                    ? 'fill-[var(--accent-amber)] text-[var(--accent-amber)]'
+                    : 'text-[var(--border-strong)]'
+                }`}
+                aria-hidden="true"
+              />
+            ))}
+            <span className="ml-0.5">≤{level.starThresholds.parLines}d</span>
           </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => toggleLayer('mission')}
+            aria-expanded={activeLayer === 'mission'}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              activeLayer === 'mission'
+                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Đề bài</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleLayer('hints')}
+            aria-expanded={activeLayer === 'hints'}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              activeLayer === 'hints'
+                ? 'border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] text-amber-800 [[data-theme=dark]_&]:text-[var(--accent-amber)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">
+              Gợi ý{revealedHints > 0 ? ` (${revealedHints}/${level.hintsVi.length})` : ''}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleLayer('inspector')}
+            aria-expanded={activeLayer === 'inspector'}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              activeLayer === 'inspector'
+                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Biến</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Chuyển giao diện Sáng / Tối"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:text-[var(--text-ink)] cursor-pointer"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </header>
 
-      {/* Top playback toolbar — directly above Code Editor & 2.5D Stage */}
-      <PlaybackBar
-        currentStep={clampedStepIndex}
-        totalSteps={totalSteps}
-        isPlaying={isPlaying}
-        speed={speed}
-        onRun={handleRun}
-        onReset={handleResetPlayback}
-        onStepBack={handleStepBack}
-        onStepForward={handleStepForward}
-        onTogglePlay={handleTogglePlay}
-        onSpeedChange={setSpeed}
-      />
+      {/* Floating Popover Layers (Đề bài / Gợi ý / Biến & Console) */}
+      <FocusLayerPopover
+        isOpen={activeLayer === 'mission'}
+        title="Nhiệm vụ màn chơi"
+        onClose={() => setActiveLayer(null)}
+      >
+        <div className="space-y-2.5 text-sm">
+          <p className="leading-relaxed text-[var(--text-ink)]">
+            {level.descriptionVi}
+          </p>
+          <p className="text-xs text-[var(--text-muted)]">
+            Chuẩn 3 sao: <strong>≤ {level.starThresholds.parLines} dòng lệnh</strong> và không dùng gợi ý.
+          </p>
+        </div>
+      </FocusLayerPopover>
 
-      {/* Mobile / Tablet tab switcher */}
+      <FocusLayerPopover
+        isOpen={activeLayer === 'hints'}
+        title="Gợi ý từng bước"
+        onClose={() => setActiveLayer(null)}
+      >
+        <HintDrawer
+          hintsVi={level.hintsVi}
+          revealedCount={revealedHints}
+          onRevealNext={handleRevealNextHint}
+        />
+      </FocusLayerPopover>
+
+      <FocusLayerPopover
+        isOpen={activeLayer === 'inspector'}
+        title="Biến, Kết quả in & Ngăn xếp"
+        onClose={() => setActiveLayer(null)}
+        widthClass="w-[min(94vw,520px)]"
+      >
+        <ExecutionVisualizer
+          step={currentStep}
+          error={execution?.error}
+          totalSteps={totalSteps}
+          currentStepIndex={clampedStepIndex}
+          onJumpToStep={handleJumpToStep}
+        />
+      </FocusLayerPopover>
+
+      {/* Mobile tab switcher */}
       <div
         role="tablist"
         aria-label="Chuyển đổi khung nhìn"
-        className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 lg:hidden"
+        className="grid shrink-0 grid-cols-2 gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 lg:hidden"
       >
         <button
           type="button"
@@ -318,13 +386,13 @@ export function PlayWorkspace({
           aria-selected={activeTab === 'code'}
           aria-controls="play-pane-code"
           onClick={() => setActiveTab('code')}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold transition cursor-pointer ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
             activeTab === 'code'
-              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-2xs'
+              : 'text-[var(--text-muted)]'
           }`}
         >
-          Code &amp; Sơ đồ
+          Codebase
         </button>
         <button
           type="button"
@@ -332,46 +400,46 @@ export function PlayWorkspace({
           aria-selected={activeTab === 'stage'}
           aria-controls="play-pane-stage"
           onClick={() => setActiveTab('stage')}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold transition cursor-pointer ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
             activeTab === 'stage'
-              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-xs'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+              ? 'bg-[var(--bg-elevated)] text-[var(--text-ink)] shadow-2xs'
+              : 'text-[var(--text-muted)]'
           }`}
         >
           Mô hình 2.5D
         </button>
       </div>
 
-      {/* Responsive 2-column split screen */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Left column: CodeEditor + ExecutionVisualizer */}
-        <div
+      {/* Pure 2-Pane Split Screen: Codebase (Left) | 2.5D Model (Right) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-2">
+        {/* Left Pane: 100% Codebase + Playback + Quick Commands */}
+        <section
           id="play-pane-code"
           className={`${
             activeTab === 'code' ? 'flex' : 'hidden'
-          } min-w-0 flex-col gap-4 lg:flex`}
+          } min-h-0 min-w-0 flex-col gap-2 lg:flex`}
         >
-          <section className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text-muted)]">
-                Lệnh điều khiển Robot
-              </h2>
-              <button
-                type="button"
-                onClick={handleResetCode}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Đặt lại code</span>
-              </button>
-            </div>
-            <div
-              data-testid="robot-command-chips"
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-2.5 py-2"
-            >
-              <div className="flex flex-wrap items-center gap-1.5">
+          <PlaybackBar
+            currentStep={clampedStepIndex}
+            totalSteps={totalSteps}
+            isPlaying={isPlaying}
+            speed={speed}
+            onRun={handleRun}
+            onReset={handleResetPlayback}
+            onStepBack={handleStepBack}
+            onStepForward={handleStepForward}
+            onTogglePlay={handleTogglePlay}
+            onSpeedChange={setSpeed}
+          />
+
+          <div
+            data-testid="robot-command-chips"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/80 px-2.5 py-1.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 <span className="mr-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--text-subtle)]">
-                  Lệnh nhanh:
+                  Lệnh:
                 </span>
                 {chapterCommands.map((cmd) => {
                   const isActive = selectedCmd === cmd.key;
@@ -385,10 +453,10 @@ export function PlayWorkspace({
                       onClick={() =>
                         setSelectedCmd((curr) => (curr === cmd.key ? null : cmd.key))
                       }
-                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer ${
+                      className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer ${
                         isActive
                           ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]'
                       }`}
                     >
                       {cmd.syntax}
@@ -396,73 +464,68 @@ export function PlayWorkspace({
                   );
                 })}
               </div>
-              {activeCommandDoc && (
-                <p
-                  data-testid="cmd-chip-description"
-                  className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-xs text-[var(--text-muted)]"
-                >
-                  <code className="mr-1.5 font-mono font-semibold text-[var(--text-ink)]">
-                    {activeCommandDoc.syntax}
-                  </code>
-                  {activeCommandDoc.descVi}
-                </p>
-              )}
-            </div>
 
+              <button
+                type="button"
+                onClick={handleResetCode}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Xóa trắng</span>
+              </button>
+            </div>
+            {activeCommandDoc && (
+              <p
+                data-testid="cmd-chip-description"
+                className="mt-1.5 border-t border-[var(--border-subtle)] pt-1.5 text-xs text-[var(--text-muted)]"
+              >
+                <code className="mr-1.5 font-mono font-semibold text-[var(--text-ink)]">
+                  {activeCommandDoc.syntax}
+                </code>
+                {activeCommandDoc.descVi}
+              </p>
+            )}
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <CodeEditor
               value={code}
               onChange={setCode}
               activeLine={currentStep?.line ?? null}
               errorLine={execution?.error?.line ?? null}
-              mode={level.editorMode}
-              lockedLines={level.lockedLines}
+              mode="free"
               theme={theme}
             />
-          </section>
+          </div>
+        </section>
 
-          <ExecutionVisualizer
-            step={currentStep}
-            error={execution?.error}
-            totalSteps={totalSteps}
-            currentStepIndex={clampedStepIndex}
-            onJumpToStep={handleJumpToStep}
-          />
-        </div>
-
-        {/* Right column: IsoPuzzleStage + HintDrawer + evaluation feedback */}
-        <div
+        {/* Right Pane: 100% 2.5D Model + Floating Step History Select Layer + Failure Alert */}
+        <section
           id="play-pane-stage"
           className={`${
             activeTab === 'stage' ? 'flex' : 'hidden'
-          } min-w-0 flex-col gap-4 lg:flex`}
+          } relative min-h-0 min-w-0 flex-col lg:flex`}
         >
           <IsoPuzzleStage
             world={currentStep?.worldState ?? level.initialWorld}
-            lastActionVi={currentStep?.explanationVi}
-          />
-
-          <HintDrawer
-            hintsVi={level.hintsVi}
-            revealedCount={revealedHints}
-            onRevealNext={handleRevealNextHint}
           />
 
           {showFailureBanner && evaluation && (
             <div
               data-testid="evaluation-feedback"
               role="status"
-              className="rounded-2xl border border-[var(--accent-rose)]/40 bg-[var(--accent-rose-soft)] p-4 text-[var(--text-ink)] shadow-sm"
+              className="pointer-events-auto absolute top-3 right-3 left-3 z-20 rounded-xl border border-[var(--accent-rose)]/45 bg-[var(--accent-rose-soft)]/95 px-3.5 py-2.5 text-[var(--text-ink)] shadow-md backdrop-blur-md"
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-start gap-2">
                 <AlertCircle
-                  className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent-rose)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-rose)]"
                   aria-hidden="true"
                 />
-                <div className="space-y-1.5">
-                  <p className="text-sm font-bold text-[var(--accent-rose)]">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-[var(--accent-rose)]">
                     Chưa đạt yêu cầu màn chơi
                   </p>
-                  <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-[var(--text-ink)]">
+                  <ul className="list-disc space-y-0.5 pl-4 text-xs leading-snug text-[var(--text-ink)]">
                     {evaluation.reasonsVi.map((reason, idx) => (
                       <li key={idx}>{reason}</li>
                     ))}
@@ -471,7 +534,14 @@ export function PlayWorkspace({
               </div>
             </div>
           )}
-        </div>
+
+          <StepHistoryBar
+            steps={steps}
+            currentStepIndex={clampedStepIndex}
+            onJumpToStep={handleJumpToStep}
+            error={execution?.error}
+          />
+        </section>
       </div>
 
       <VictoryModal
