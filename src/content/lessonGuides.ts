@@ -88,48 +88,48 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
   // ── Chương 3: Vòng lặp for / while ──
   'ch3-l1': {
     analogyVi:
-      'Vòng lặp `for` với `range(n)` giống đường ray tự động lặp lại cùng một hành động đúng `n` lần mà bạn không cần copy-paste code.',
+      'Thay vì copy-paste 5 dòng lệnh tưới cây giống hệt nhau (hoặc 100 dòng cho 100 luống!), vòng lặp `for` cho phép viết **đúng 2 dòng** để Robot tự đi tưới từng luống từ 1 đến 5.',
     keyPointsVi: [
-      '`range(4)` tạo dãy 4 số bắt đầu từ 0: `0, 1, 2, 3` (không bao gồm số 4).',
-      '`range(1, 5)` tạo dãy từ 1 đến 4; `range(0, 10, 2)` nhảy bước 2.',
-      'Biến chạy (ví dụ `i`) tự động nhận giá trị kế tiếp sau mỗi lượt lặp.',
+      '**Tại sao dùng `for`?** Khi bạn biết trước số lần cần lặp (tưới 5 luống, gửi 10 email, quét 20 ô).',
+      '`range(1, 6)` tạo dãy `1, 2, 3, 4, 5` (luôn dừng trước số cuối cùng).',
+      'Biến `luong` tự động cập nhật sang ô kế tiếp sau mỗi lượt, còn biến tích lũy (`da_tuoi = 0`) phải khai báo bên ngoài vòng lặp.',
     ],
-    syntaxTitleVi: 'Vòng lặp for với range()',
-    syntaxCode: 'for i in range(4):\n    print("Bước thứ:", i)\n# In ra: 0, 1, 2, 3',
+    syntaxTitleVi: 'Không vòng lặp (dài) vs Dùng for (2 dòng)',
+    syntaxCode: '# Không vòng lặp: viết lặp 5 lần...\n# print("Tưới luống 1") ... print("Tưới luống 5")\n\n# Dùng vòng lặp for — chỉ 2 dòng:\nfor luong in range(1, 6):\n    print("Tưới luống số", luong)',
     pitfallVi:
-      'Nhớ rằng `range(5)` dừng ở 4 chứ không chạm tới 5! Nếu muốn đếm từ 1 đến 5, hãy viết `range(1, 6)`.',
+      'Nhớ rằng `range(1, 5)` chỉ chạy tới 4 chứ không chạm 5! Muốn tưới đủ 5 luống `1..5`, hãy viết `range(1, 6)`.',
     tryItVi:
-      'Thử đổi tham số trong `range(...)` từ 4 lên 6 để quan sát số nhịp đếm trên đường ray 2.5D.',
+      'Thử đổi `range(1, 6)` thành `range(1, 7)` để thấy hàng luống cây 2.5D tự mở rộng thêm ô thứ 6!',
   },
   'ch3-l2': {
     analogyVi:
-      'Nếu `for` dùng khi biết trước số lần lặp, thì `while` giống lời dặn *"Chừng nào chưa tới đích thì cứ bước tiếp"* — lặp theo điều kiện thay đổi theo thời gian.',
+      'Khi sạc pin Robot từ `20%` đến đầy `100%`, bạn không cần đếm trước số nhịp sạc — chỉ cần dặn: *"Chừng nào `pin < 100` thì cứ sạc tiếp"* (`while`).',
     keyPointsVi: [
-      'Trước mỗi lượt, Python kiểm tra điều kiện sau `while`: còn Đúng thì chạy tiếp, Sai thì dừng.',
-      'Bên trong thân `while` PHẢI có câu lệnh làm thay đổi biến điều kiện (như `nang_luong -= 20`).',
-      'Khi điều kiện luôn Đúng mãi mãi, chương trình sẽ rơi vào vòng lặp vô hạn.',
+      '**Khi nào dùng `while`?** Khi chưa biết trước chính xác số lần lặp, chỉ biết **điều kiện dừng** (pin đầy, chạm đích, hết tiền).',
+      'Trước mỗi nhịp, Python kiểm tra điều kiện sau `while`: còn Đúng thì chạy tiếp, Sai thì dừng hẳn.',
+      'Trong thân `while` BẮT BUỘC có dòng cập nhật biến (`pin += 25`) để điều kiện sớm thành Sai.',
     ],
-    syntaxTitleVi: 'Vòng lặp while theo điều kiện',
-    syntaxCode: 'buoc = 0\nwhile buoc < 3:\n    print("Đi bước", buoc)\n    buoc = buoc + 1',
+    syntaxTitleVi: 'Sạc pin theo điều kiện với while',
+    syntaxCode: 'pin = 20\nwhile pin < 100:\n    pin += 25   # Tiến gần tới 100%\nprint("Pin đã đầy!")',
     pitfallVi:
-      'Lỗi phổ biến nhất là quên cập nhật biến đếm (như quên `buoc += 1`), khiến vòng lặp chạy mãi cho đến khi chạm giới hạn an toàn.',
+      'Nếu quên dòng `pin += 25`, mức pin mãi là 20 (`20 < 100` luôn Đúng) → vòng lặp vô hạn!',
     tryItVi:
-      'Thử đổi bước cập nhật trong vòng lặp (ví dụ trừ ít hơn mỗi lượt) để xem số lượt lặp thay đổi ra sao.',
+      'Thử đổi `pin += 25` thành `pin += 15` để xem trụ pin 2.5D sạc chậm hơn qua nhiều nhịp thế nào.',
   },
   'ch3-l3': {
     analogyVi:
-      '`continue` giống nút "Bỏ qua bài này, sang bài kế tiếp", còn `break` giống nút "Dừng khẩn cấp" thoát hẳn khỏi vòng lặp ngay lập tức.',
+      'Trên băng chuyền đóng gói kiện hàng: gặp 1 kiện lỗi thì gạt riêng ra rồi chạy tiếp (`continue`); gặp kiện báo động nguy hiểm thì bấm nút dừng khẩn cấp toàn băng chuyền (`break`).',
     keyPointsVi: [
-      '`continue` bỏ qua phần code còn lại của lượt hiện tại và nhảy thẳng sang lượt lặp tiếp theo.',
-      '`break` chấm dứt vòng lặp ngay tại chỗ dù vẫn còn các lượt phía sau.',
-      'Cả hai lệnh chỉ dùng được bên trong `for` hoặc `while`.',
+      '`continue`: chỉ **bỏ qua lượt hiện tại** (kiện lỗi số 3), băng chuyền vẫn chạy tiếp sang kiện 4.',
+      '`break`: **dừng hẳn cả vòng lặp** ngay tại chỗ (kiện báo động số 5), mọi kiện phía sau bị chặn lại.',
+      'Cả `continue` và `break` chỉ dùng được bên trong `for` hoặc `while`.',
     ],
-    syntaxTitleVi: 'Điều khiển luồng lặp với continue & break',
-    syntaxCode: 'for so in range(1, 6):\n    if so == 2:\n        continue   # Bỏ qua số 2\n    if so == 5:\n        break      # Dừng hẳn ở 5\n    print(so)',
+    syntaxTitleVi: 'Lọc kiện lỗi (continue) & Dừng khẩn cấp (break)',
+    syntaxCode: 'for kien in range(1, 7):\n    if kien == 3:\n        continue   # Bỏ qua kiện lỗi 3\n    if kien == 5:\n        break      # Dừng hẳn băng chuyền\n    print("Đóng gói kiện", kien)',
     pitfallVi:
-      'Đừng nhầm giữa `continue` (chỉ bỏ 1 lượt) và `break` (thoát cả vòng lặp). Hãy chú ý vị trí lệnh `print()` nằm sau hay trước chúng.',
+      'Đừng nhầm `continue` (bỏ 1 lượt) với `break` (thoát luôn vòng lặp) — quan sát kiện số 4 vẫn chạy sau `continue`, còn kiện số 6 bị chặn hẳn sau `break`.',
     tryItVi:
-      'Thử đổi điều kiện `break` sang giá trị khác để quan sát vòng lặp dừng sớm hơn hoặc muộn hơn.',
+      'Thử đổi `if kien == 5:` thành `if kien == 6:` để xem băng chuyền xử lý thêm kiện số 5 trước khi bật rào dừng.',
   },
 
   // ── Chương 4: Danh sách list ──

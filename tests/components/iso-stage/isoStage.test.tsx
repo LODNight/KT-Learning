@@ -474,13 +474,59 @@ describe('IsoLabStage', () => {
       stepIndex: 1,
       line: 2,
       event: 'loop',
-      loopInfo: { label: 'for i in range(4)', iteration: 2, total: 4 },
-      variables: { global: { i: 1, tong: 10 } },
-      changedVars: ['i'],
+      loopInfo: { label: 'for luong in range(1, 6)', iteration: 2, total: 5 },
+      variables: { global: { luong: 2, da_tuoi: 1 } },
+      changedVars: ['luong'],
     });
     render(<IsoLabStage sceneType="loop" step={loopStep} allSteps={[loopStep]} />);
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'for-garden');
     expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
-    expect(screen.getByTestId('loop-var-cube-tong')).toBeInTheDocument();
+    expect(screen.getByTestId('loop-var-cube-da_tuoi')).toBeInTheDocument();
+  });
+
+  it('renders 2.5D battery charging tower for while loops and conveyor control for break/continue', () => {
+    const whileStep = makeStep({
+      stepIndex: 2,
+      line: 3,
+      event: 'loop',
+      conditionEval: { expr: 'pin < 100', result: true },
+      loopInfo: { label: 'while pin < 100', iteration: 2 },
+      variables: { global: { pin: 45, lan_sac: 1 } },
+      changedVars: ['pin'],
+    });
+    const { rerender } = render(
+      <IsoLabStage sceneType="loop" step={whileStep} allSteps={[whileStep]} />
+    );
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'while-battery');
+    expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
+
+    const contStep = makeStep({
+      stepIndex: 1,
+      line: 4,
+      event: 'loop',
+      explanationVi: 'Gặp lệnh continue: chuyển sang lượt lặp tiếp theo.',
+      loopInfo: { label: 'for kien in range(1, 7)', iteration: 3, total: 6 },
+      variables: { global: { kien: 3, dat_chuan: 2 } },
+    });
+    const breakStep = makeStep({
+      stepIndex: 2,
+      line: 6,
+      event: 'loop',
+      explanationVi: 'Gặp lệnh break: thoát khỏi vòng lặp ngay lập tức.',
+      loopInfo: { label: 'for kien in range(1, 7)', iteration: 5, total: 6 },
+      variables: { global: { kien: 5, dat_chuan: 3 } },
+    });
+    rerender(
+      <IsoLabStage
+        sceneType="loop"
+        step={breakStep}
+        allSteps={[contStep, breakStep]}
+      />
+    );
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'conveyor-control');
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-state', 'continue');
+    expect(screen.getByTestId('loop-slot-4')).toHaveAttribute('data-state', 'break');
+    expect(screen.getByTestId('loop-slot-5')).toHaveAttribute('data-state', 'blocked');
   });
 });
 
