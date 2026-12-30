@@ -48,6 +48,7 @@ export type StmtNode =
       type: 'DefStmt';
       name: string;
       params: string[];
+      defaults?: Array<ExprNode | null>;
       body: StmtNode[];
       line: number;
     }
@@ -535,6 +536,8 @@ class Parser {
     }
 
     const params: string[] = [];
+    const defaults: Array<ExprNode | null> = [];
+    let seenDefault = false;
     if (!this.check('RPAREN')) {
       while (true) {
         const paramTok = this.peek();
@@ -555,6 +558,21 @@ class Parser {
           );
         }
         params.push(paramTok.value);
+
+        if (this.match('EQ')) {
+          seenDefault = true;
+          defaults.push(this.parseExpression());
+        } else {
+          if (seenDefault) {
+            throw createFriendlyError(
+              'SYNTAX_ERROR',
+              paramTok.line,
+              `Tham số '${paramTok.value}' không có giá trị mặc định không được đứng sau tham số mặc định (dòng ${paramTok.line}).`,
+              'Hãy đặt tất cả các tham số có giá trị mặc định (ví dụ: b=1) ở phía sau cùng.'
+            );
+          }
+          defaults.push(null);
+        }
 
         if (!this.match('COMMA')) {
           break;
@@ -580,6 +598,7 @@ class Parser {
       type: 'DefStmt',
       name: nameTok.value,
       params,
+      defaults,
       body,
       line: defTok.line,
     };

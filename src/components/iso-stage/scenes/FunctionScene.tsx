@@ -227,6 +227,59 @@ export function renderFunctionScene({
         </text>
       </g>
 
+      {/* Recursion Call Stack Breadcrumb Bar (visible when depth > 1) */}
+      {stack.length > 1 && (
+        <g data-testid="recursion-stack-tower">
+          {stack.slice(-5).map((frame, idx, visible) => {
+            const count = visible.length;
+            const spacing = count > 4 ? 116 : 128;
+            const cx = 320 - ((count - 1) * spacing) / 2 + idx * spacing;
+            const isTop = idx === count - 1;
+            const firstArg = Object.values(frame.args)[0];
+            const label =
+              firstArg !== undefined
+                ? `${frame.functionName}(${formatPyValue(firstArg)})`
+                : `${frame.functionName}()`;
+            return (
+              <g key={`${frame.functionName}-${frame.callLine}-${idx}`}>
+                {idx > 0 && (
+                  <line
+                    x1={cx - spacing + 52}
+                    y1={300}
+                    x2={cx - 52}
+                    y2={300}
+                    stroke="#F43F5E"
+                    strokeWidth={1.6}
+                    strokeDasharray="3 2"
+                  />
+                )}
+                <rect
+                  x={cx - 52}
+                  y={288}
+                  width={104}
+                  height={24}
+                  rx={12}
+                  fill={isTop ? '#F43F5E' : 'var(--bg-elevated)'}
+                  stroke="#F43F5E"
+                  strokeWidth={isTop ? 0 : 1.3}
+                />
+                <text
+                  x={cx}
+                  y={304}
+                  textAnchor="middle"
+                  fontSize="10.5"
+                  fontWeight="700"
+                  className="font-mono"
+                  fill={isTop ? '#ffffff' : 'var(--text-ink)'}
+                >
+                  {truncateText(label, 14)}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      )}
+
       {/* Return Output Pad */}
       <g
         data-testid="lab-return-pad"

@@ -71,4 +71,14 @@ export const CHAPTERS: ChapterMeta[] = [
     accentColor: '#6366f1',
     concepts: ['dict {k: v}', '.get()', 'tuple (x, y)', 'unpacking', 'set()', '.add()'],
   },
+  {
+    id: 'ch8',
+    order: 8,
+    title: 'Hàm nâng cao & Đệ quy',
+    subtitleVi: 'Tham số mặc định và tư duy chia nhỏ bài toán trên Call Stack',
+    descriptionVi:
+      'Nâng cấp kỹ năng viết hàm với tham số mặc định, phạm vi biến cục bộ/toàn cục và quan sát tháp Call Stack 2.5D khi hàm tự gọi chính nó (đệ quy).',
+    accentColor: '#f43f5e',
+    concepts: ['Tham số mặc định', 'Local vs Global', 'Đệ quy (Recursion)', 'Base Case', 'Call Stack'],
+  },
 ];

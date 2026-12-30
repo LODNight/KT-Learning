@@ -48,6 +48,7 @@ export interface RunPythonOptions {
 interface UserFunction {
   name: string;
   params: string[];
+  defaults: Array<PyValue | undefined>;
   body: StmtNode[];
   line: number;
 }
@@ -242,16 +243,28 @@ class Interpreter {
   private execStmt(stmt: StmtNode): void {
     switch (stmt.type) {
       case 'DefStmt': {
+        const evaluatedDefaults: Array<PyValue | undefined> = (stmt.defaults ?? []).map(
+          (defaultExpr) =>
+            defaultExpr ? clonePyValue(this.evalExpr(defaultExpr), stmt.line) : undefined
+        );
         this.functions.set(stmt.name, {
           name: stmt.name,
           params: [...stmt.params],
+          defaults: evaluatedDefaults,
           body: stmt.body,
           line: stmt.line,
         });
+        const sig = stmt.params
+          .map((p, idx) =>
+            evaluatedDefaults[idx] !== undefined
+              ? `${p}=${formatPyValue(evaluatedDefaults[idx]!)}`
+              : p
+          )
+          .join(', ');
         this.recordStep(
           'assign',
           stmt.line,
-          `Định nghĩa hàm '${stmt.name}(${stmt.params.join(', ')})'.`
+          `Định nghĩa hàm '${stmt.name}(${sig})'.`
         );
         return;
       }
@@ -1151,11 +1164,19 @@ class Interpreter {
     args: PyValue[],
     callLine: number
   ): PyValue {
-    if (args.length !== fn.params.length) {
+    const requiredCount = fn.params.reduce(
+      (count, _, idx) => (fn.defaults[idx] === undefined ? count + 1 : count),
+      0
+    );
+    if (args.length < requiredCount || args.length > fn.params.length) {
+      const expectedText =
+        requiredCount === fn.params.length
+          ? `${fn.params.length}`
+          : `từ ${requiredCount} đến ${fn.params.length}`;
       throw createFriendlyError(
         'ARITY_ERROR',
         callLine,
-        `Hàm '${fn.name}()' cần ${fn.params.length} tham số nhưng nhận được ${args.length} (dòng ${callLine}).`,
+        `Hàm '${fn.name}()' cần ${expectedText} tham số nhưng nhận được ${args.length} (dòng ${callLine}).`,
         `Khai báo hàm: def ${fn.name}(${fn.params.join(', ')}):`
       );
     }
@@ -1172,8 +1193,12 @@ class Interpreter {
     const frameArgs: Record<string, PyValue> = {};
     const locals: Record<string, PyValue> = {};
     fn.params.forEach((param, idx) => {
-      frameArgs[param] = clonePyValue(args[idx], callLine);
-      locals[param] = args[idx];
+      const resolvedArg =
+        idx < args.length
+          ? args[idx]
+          : clonePyValue(fn.defaults[idx] as PyValue, callLine);
+      frameArgs[param] = clonePyValue(resolvedArg, callLine);
+      locals[param] = resolvedArg;
     });
 
     const frame: ActiveFrame = {

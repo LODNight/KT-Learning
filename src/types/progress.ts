@@ -1,5 +1,5 @@
-export const MAX_MVP_LEVELS = 26;
-export const MAX_MVP_STARS = 78;
+export const MAX_MVP_LEVELS = 30;
+export const MAX_MVP_STARS = 90;
 
 export interface ItemProgress {
   itemId: string;

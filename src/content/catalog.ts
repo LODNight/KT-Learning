@@ -44,6 +44,9 @@ export const LESSON_CATALOG: LessonCatalogItem[] = [
   { id: 'ch7-l2', chapterId: 'ch7', order: 2, title: 'Tra cứu an toàn .get() và duyệt dict', subtitleVi: 'Tránh lỗi KeyError và đếm tần suất phần tử', sceneType: 'dict' },
   { id: 'ch7-l3', chapterId: 'ch7', order: 3, title: 'Tuple bất biến và Unpacking tọa độ', subtitleVi: 'Đóng gói dữ liệu cố định (x, y) và tách biến siêu gọn', sceneType: 'dict' },
   { id: 'ch7-l4', chapterId: 'ch7', order: 4, title: 'Tập hợp set — Lọc trùng siêu tốc', subtitleVi: 'Mỗi phần tử chỉ xuất hiện đúng một lần', sceneType: 'dict' },
+  { id: 'ch8-l1', chapterId: 'ch8', order: 1, title: 'Tham số mặc định và Phạm vi biến', subtitleVi: 'Thiết kế hàm linh hoạt với param=default và phân biệt biến cục bộ', sceneType: 'function' },
+  { id: 'ch8-l2', chapterId: 'ch8', order: 2, title: 'Đệ quy là gì? Điểm dừng (Base Case)', subtitleVi: 'Hàm tự gọi chính nó trên bài toán nhỏ hơn cho đến khi chạm đáy', sceneType: 'function' },
+  { id: 'ch8-l3', chapterId: 'ch8', order: 3, title: 'Đệ quy trên dãy số và Fibonacci', subtitleVi: 'Quan sát tháp Call Stack nở ra và thu gọn khi tách hai nhánh', sceneType: 'function' },
 ];
 
 export const LEVEL_CATALOG: LevelCatalogItem[] = [
@@ -73,6 +76,10 @@ export const LEVEL_CATALOG: LevelCatalogItem[] = [
   { id: 'ch7-lv3', chapterId: 'ch7', order: 3, title: 'Đếm kho tinh thể bằng dict', descriptionVi: 'Đọc danh sách màu kiện hàng từ get_crates(). Dùng từ điển dict để đếm số lượng từng màu, sau đó gửi số lượng lớn nhất (max) qua send_code() để mở cổng và về đích!', editorMode: 'free' },
   { id: 'ch7-lv4', chapterId: 'ch7', order: 4, title: 'Lọc mã trùng với set', descriptionVi: 'Kho hàng chứa nhiều mã kiện bị ghi lặp. Hãy dùng set() lọc ra các mã duy nhất, gửi số lượng mã khác nhau (len) cho cổng bảo mật rồi dẫn Robot về đích!', editorMode: 'free' },
   { id: 'ch7-lv5', chapterId: 'ch7', order: 5, title: '🏆 Boss Chương 7: Kho báu đa trạm', descriptionVi: 'Thử thách tổng hợp Dict + Set + Tuple! Đọc kho báu bằng get_crates(), lọc loại không trùng bằng set(), tra bảng giá (bac: 10, vang: 25, kim_cuong: 50) để tính tổng giá trị các loại duy nhất, mở cổng, nhặt pha lê và về đích!', editorMode: 'free' },
+  { id: 'ch8-lv1', chapterId: 'ch8', order: 1, title: 'Hàm có tham số mặc định', descriptionVi: 'Hàm tien_va_nhat(so_buoc=1) được gọi hai lần: lần 1 không truyền đối số (đi 1 bước) và lần 2 truyền 2 (đi 2 bước). Hãy bổ sung giá trị mặc định =1 vào khai báo hàm!', editorMode: 'fill-blank' },
+  { id: 'ch8-lv2', chapterId: 'ch8', order: 2, title: 'Đệ quy quên điểm dừng!', descriptionVi: 'Hàm giai_thua(n) dùng để tính mật mã 4! = 24 mở cổng nhưng đang bị tràn ngăn xếp (MAX_CALL_DEPTH). Hãy chạy thử, đọc lỗi rồi bổ sung điểm dừng cho hàm!', editorMode: 'debug' },
+  { id: 'ch8-lv3', chapterId: 'ch8', order: 3, title: 'Tính tổng đệ quy tong_den(n)', descriptionVi: 'Quét số n từ trạm dữ liệu (n = 5). Tự viết hàm đệ quy tong_den(n) tính tổng 1 + 2 + ... + n (kết quả 15), gửi mã mở cổng rồi đưa Robot về đích!', editorMode: 'free' },
+  { id: 'ch8-lv4', chapterId: 'ch8', order: 4, title: '🏆 Boss Chương 8: Tháp mật mã Fibonacci', descriptionVi: 'Thử thách Boss! Trạm dữ liệu gửi số n = 6. Hãy viết hàm đệ quy fibo(n) tính số Fibonacci thứ n (fibo(6) = 8), gửi mã mở cổng, nhặt pha lê và chạm đích!', editorMode: 'free' },
 ];
 
 export function getLessonCatalogByChapter(chapterId: string): LessonCatalogItem[] {

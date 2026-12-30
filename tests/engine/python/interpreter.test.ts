@@ -303,6 +303,29 @@ describe('runPython - core interpreter & trace recorder', () => {
     const immutErr = runPython('t = (1, 2)\nt[0] = 9');
     expect(immutErr.error?.code).toBe('TYPE_ERROR');
   });
+
+  it('supports default parameter values and recursive functions', () => {
+    const code = [
+      'def cong(a, b=5):',
+      '    return a + b',
+      'def fibo(n):',
+      '    if n <= 1:',
+      '        return n',
+      '    return fibo(n - 1) + fibo(n - 2)',
+      'r1 = cong(10)',
+      'r2 = cong(10, 2)',
+      'f6 = fibo(6)',
+    ].join('\n');
+    const res = runPython(code);
+    expect(res.error).toBeUndefined();
+    const last = res.steps[res.steps.length - 1];
+    expect(last.variables.global.r1).toBe(15);
+    expect(last.variables.global.r2).toBe(12);
+    expect(last.variables.global.f6).toBe(8);
+
+    const badOrder = runPython('def bad(a=1, b):\n    return a + b');
+    expect(badOrder.error?.code).toBe('SYNTAX_ERROR');
+  });
 });
 
 describe('Robot World API & world helpers', () => {

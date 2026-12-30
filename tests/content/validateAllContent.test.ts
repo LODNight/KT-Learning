@@ -15,7 +15,7 @@ import { runPython } from '@/engine/python';
 import type { EditorMode, LabSceneType } from '@/types/content';
 import { MAX_MVP_LEVELS } from '@/types/progress';
 
-const EXPECTED_CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7'] as const;
+const EXPECTED_CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8'] as const;
 
 const EXPECTED_LESSON_COUNTS: Record<string, number> = {
   ch1: 2,
@@ -25,6 +25,7 @@ const EXPECTED_LESSON_COUNTS: Record<string, number> = {
   ch5: 2,
   ch6: 3,
   ch7: 4,
+  ch8: 3,
 };
 
 const EXPECTED_SCENE_TYPES: Record<string, LabSceneType> = {
@@ -35,6 +36,7 @@ const EXPECTED_SCENE_TYPES: Record<string, LabSceneType> = {
   ch5: 'function',
   ch6: 'string',
   ch7: 'dict',
+  ch8: 'function',
 };
 
 const EXPECTED_LEVEL_MODES: Record<string, EditorMode[]> = {
@@ -45,6 +47,7 @@ const EXPECTED_LEVEL_MODES: Record<string, EditorMode[]> = {
   ch5: ['fill-blank', 'debug', 'free'],
   ch6: ['fill-blank', 'debug', 'free', 'free'],
   ch7: ['fill-blank', 'debug', 'free', 'free', 'free'],
+  ch8: ['fill-blank', 'debug', 'free', 'free'],
 };
 
 describe('KT-Learning 5-chapter curriculum content validation', () => {
