@@ -256,11 +256,11 @@ function pickTravellingVar(vars: LabVarEntry[], expr: string): LabVarEntry | nul
 }
 
 /**
- * True 2:1 Isometric Waterfall Gates scene for if / elif / else.
- * - Cascade spine runs along the isometric Y axis (0, idx * 1.9).
- * - Each if/elif gate is a genuine 2.5D twin-pillar isometric scanner arch.
- * - Each gate's True/Matched lane branches along the isometric X axis (1.05, 1.95).
- * - Travelling 2.5D variable cube glides along the isometric track into the matched lane.
+ * True 2:1 Isometric Waterfall Gates matching the learner mental model:
+ * - Each `if` / `elif` is a 2.5D twin-pillar scanner gate along the spine (0, idx * stepY).
+ * - Right/East exit of each gate is the GREEN True bridge (Đúng).
+ * - Straight/South-West path between gates is the RED False conduit (Sai -> next elif).
+ * - `else` is the final RED fallback exit path straight out of the last conditional gate.
  */
 export function renderBranchingScene({
   step,
@@ -284,7 +284,15 @@ export function renderBranchingScene({
     allSteps
   );
 
-  if (evaluated.length === 0) {
+  const conditionalEntries = evaluated
+    .map((item, origIdx) => ({ item, origIdx }))
+    .filter(({ item }) => item.spec.keyword !== 'else');
+  const elseEntry =
+    evaluated
+      .map((item, origIdx) => ({ item, origIdx }))
+      .find(({ item }) => item.spec.keyword === 'else') ?? null;
+
+  if (conditionalEntries.length === 0) {
     return {
       content: (
         <g data-testid="lab-logic-gate" data-result="idle">
@@ -313,8 +321,8 @@ export function renderBranchingScene({
     };
   }
 
-  const gateCount = evaluated.length;
-  const stepY = 1.95; // isometric spacing along Y axis between consecutive gates
+  const condCount = conditionalEntries.length;
+  const stepY = 1.95;
   const originX = 330;
   const originY = 112;
 
@@ -323,56 +331,78 @@ export function renderBranchingScene({
     return { sx: originX + p.sx, sy: originY + p.sy };
   };
 
-  // Entry track tile right before gate 0 along -Y
   const entryTile = toScreen(0, -1.0);
+  const lastCondY = (condCount - 1) * stepY;
+  const elseTile1 = toScreen(0, lastCondY + 1.0);
+  const elseTile2 = toScreen(0, lastCondY + 1.88);
 
-  const focusIdx =
+  const allCondFailed = conditionalEntries.every(({ item }) => item.status === 'false');
+  const isElseActive =
+    elseEntry !== null ? elseEntry.item.status === 'true' : allCondFailed;
+  const isElseSkipped =
+    elseEntry !== null
+      ? elseEntry.item.status === 'skipped'
+      : conditionalEntries.some(({ item }) => item.status === 'true');
+
+  const focusOrigIdx =
     matchedGateIdx >= 0 ? matchedGateIdx : activeGateIdx >= 0 ? activeGateIdx : 0;
-  const focusGate = evaluated[focusIdx];
+  const focusGate = evaluated[focusOrigIdx];
   const travellingVar = pickTravellingVar(vars, focusGate?.spec.label ?? '');
   const shelfVars = vars.filter((v) => v.name !== travellingVar?.name).slice(0, 4);
 
-  // Compute travelling variable cube's true isometric target position
-  const tokenPos =
-    phase === 'routed' && matchedGateIdx >= 0
-      ? toScreen(1.95, matchedGateIdx * stepY)
-      : phase === 'evaluating' && activeGateIdx >= 0
-        ? toScreen(0, activeGateIdx * stepY)
-        : entryTile;
+  // Position travelling 2.5D variable cube along true isometric track
+  let tokenPos = entryTile;
+  if (phase === 'routed' && matchedGateIdx >= 0) {
+    if (elseEntry && matchedGateIdx === elseEntry.origIdx) {
+      tokenPos = elseTile2;
+    } else {
+      const condIdx = conditionalEntries.findIndex((c) => c.origIdx === matchedGateIdx);
+      if (condIdx >= 0) {
+        tokenPos = toScreen(1.92, condIdx * stepY);
+      }
+    }
+  } else if (phase === 'evaluating' && activeGateIdx >= 0) {
+    const condIdx = conditionalEntries.findIndex((c) => c.origIdx === activeGateIdx);
+    if (condIdx >= 0) {
+      tokenPos = toScreen(0, condIdx * stepY);
+    }
+  }
 
-  // Auto-fit viewBox tightly around all isometric elements
-  const lastGatePos = toScreen(0, (gateCount - 1) * stepY);
-  const lastBridgeEnd = toScreen(1.95, (gateCount - 1) * stepY);
-  const firstBridgeEnd = toScreen(1.95, 0);
-  const shelfY = Math.max(lastGatePos.sy, lastBridgeEnd.sy) + 74;
+  // Auto-fit isometric camera viewBox
+  const firstBridgeEnd = toScreen(1.92, 0);
+  const lastBridgeEnd = toScreen(1.92, lastCondY);
+  const shelfY = Math.max(elseTile2.sy, lastBridgeEnd.sy) + 74;
 
-  const minX = Math.min(lastGatePos.sx - 205, entryTile.sx - 90);
-  const maxX = Math.max(firstBridgeEnd.sx + 130, lastBridgeEnd.sx + 130);
+  const minX = Math.min(elseTile2.sx - 150, toScreen(0, lastCondY).sx - 205);
+  const maxX = Math.max(firstBridgeEnd.sx + 132, lastBridgeEnd.sx + 132);
   const minY = entryTile.sy - 88;
   const maxY =
     shelfVars.length > 0
       ? shelfY + 52
-      : Math.max(lastGatePos.sy + 58, lastBridgeEnd.sy + 58);
+      : Math.max(elseTile2.sy + 64, lastBridgeEnd.sy + 58);
 
-  const rawW = maxX - minX;
-  const rawH = maxY - minY;
   const viewBox: LabViewBox = {
     minX: Math.round(minX),
     minY: Math.round(minY),
-    width: Math.max(580, Math.round(rawW)),
-    height: Math.max(340, Math.round(rawH)),
+    width: Math.max(580, Math.round(maxX - minX)),
+    height: Math.max(340, Math.round(maxY - minY)),
   };
 
+  // Preserve primary gate data-result contract for tests
+  const primaryCondIdx = Math.max(
+    0,
+    conditionalEntries.findIndex((c) => c.origIdx === focusOrigIdx)
+  );
   const overallResult =
-    matchedGateIdx >= 0
+    conditionalEntries.some(({ item }) => item.status === 'true')
       ? 'true'
-      : evaluated.some((g) => g.status === 'false')
+      : conditionalEntries.some(({ item }) => item.status === 'false')
         ? 'false'
         : 'idle';
 
   const content = (
     <g data-testid="branch-waterfall-chain">
-      {/* Entry Isometric Tile (before Gate 0) */}
+      {/* Entry Isometric Track Tile before Gate 1 */}
       {(() => {
         const slab = isoCubeFaces(entryTile.sx, entryTile.sy, 62, 31, 11);
         return (
@@ -394,20 +424,20 @@ export function renderBranchingScene({
         );
       })()}
 
-      {/* Isometric Gate Rows painted back-to-front (idx = 0 -> gateCount - 1) */}
-      {evaluated.map((item, idx) => {
-        const yCoord = idx * stepY;
+      {/* Conditional Gates (if, elif 1, elif 2...) painted back-to-front */}
+      {conditionalEntries.map(({ item, origIdx }, condIdx) => {
+        const yCoord = condIdx * stepY;
         const gatePos = toScreen(0, yCoord);
         const bridgeMid = toScreen(1.02, yCoord);
-        const bridgeEnd = toScreen(1.95, yCoord);
-        const nextConnector = idx < gateCount - 1 ? toScreen(0, yCoord + stepY * 0.5) : null;
+        const bridgeEnd = toScreen(1.92, yCoord);
+        const nextConnector =
+          condIdx < condCount - 1 ? toScreen(0, yCoord + stepY * 0.5) : null;
 
         const { spec, status } = item;
-        const isPrimary = idx === focusIdx;
+        const isPrimary = condIdx === primaryCondIdx;
         const isTrue = status === 'true';
         const isFalse = status === 'false';
         const isSkipped = status === 'skipped';
-        const isElse = spec.keyword === 'else';
 
         const signalColor = isTrue
           ? 'var(--accent-emerald)'
@@ -418,54 +448,51 @@ export function renderBranchingScene({
               : 'var(--accent-amber)';
 
         const statusLabel = isTrue
-          ? isElse
-            ? 'Vào nhánh ✓'
-            : 'Đúng (True)'
+          ? 'Đúng (True)'
           : isFalse
             ? 'Sai (False)'
             : isSkipped
               ? 'Bỏ qua'
-              : 'Chờ';
+              : 'Đúng (True)';
 
-        const plaqueText = isElse ? 'else' : `${spec.keyword} ${truncateText(spec.label, 16)}`;
+        const plaqueText = `${spec.keyword} ${truncateText(spec.label, 16)}`;
         const plaqueW = Math.max(96, plaqueText.length * 7.2 + 24);
         const plaqueX = gatePos.sx - 56 - plaqueW / 2;
         const plaqueY = gatePos.sy - 36;
 
         const tip: IsoTooltipInfo = {
-          id: `branch-gate-${idx}`,
-          title: `Cổng ${idx + 1}: ${spec.keyword}`,
-          badge: statusLabel,
+          id: `branch-gate-${origIdx}`,
+          title: `Cổng ${condIdx + 1}: ${spec.keyword}`,
+          badge: isTrue ? 'Đúng (True)' : isFalse ? 'Sai (False)' : isSkipped ? 'Bỏ qua' : 'Chờ',
           badgeTone: isTrue ? 'emerald' : isFalse ? 'rose' : isSkipped ? 'slate' : 'amber',
-          valueText: isElse ? 'Nhánh mặc định (else)' : spec.label,
+          valueText: spec.label,
           detail: isTrue
-            ? `Điều kiện tại dòng ${spec.line} khớp → khối biến rẽ sang cầu xanh lục.`
+            ? `Điều kiện dòng ${spec.line} Đúng → khối biến rẽ sang đường xanh bên phải.`
             : isFalse
-              ? `Điều kiện tại dòng ${spec.line} trả về False → trượt tiếp xuống cổng kế tiếp.`
+              ? `Điều kiện dòng ${spec.line} Sai → đi tiếp đường đỏ xuống dưới.`
               : isSkipped
-                ? `Bị bỏ qua vì cổng phía trên đã Đúng trước đó.`
-                : `Chờ kiểm tra điều kiện tại dòng ${spec.line}.`,
+                ? 'Bị bỏ qua vì cổng phía trên đã Đúng trước đó.'
+                : `Chờ kiểm tra điều kiện dòng ${spec.line}.`,
         };
 
         return (
           <g
             key={spec.id}
-            data-testid={`branch-gate-${idx}`}
+            data-testid={`branch-gate-${origIdx}`}
             data-status={status}
             opacity={isSkipped ? 0.36 : 1}
             {...interactiveProps(tip)}
           >
-            {/* Isometric connector slab down to next gate (along +Y) */}
+            {/* RED South-West False Connector down to next elif gate */}
             {nextConnector && (() => {
-              const connSlab = isoCubeFaces(nextConnector.sx, nextConnector.sy, 52, 26, 10);
-              const isFlowingDown = isFalse;
+              const connSlab = isoCubeFaces(nextConnector.sx, nextConnector.sy, 54, 27, 10);
               return (
-                <g opacity={isTrue || isSkipped ? 0.4 : 1}>
+                <g opacity={isTrue || isSkipped ? 0.35 : 1}>
                   <polygon
                     points={connSlab.top}
-                    fill={isFlowingDown ? 'var(--accent-rose-soft)' : 'var(--iso-top)'}
-                    stroke={isFlowingDown ? 'var(--accent-rose)' : 'var(--border-subtle)'}
-                    strokeWidth={isFlowingDown ? 1.5 : 1}
+                    fill={isFalse ? 'var(--accent-rose)' : 'var(--accent-rose-soft)'}
+                    stroke="var(--accent-rose)"
+                    strokeWidth={isFalse ? 1.6 : 1}
                   />
                   <polygon points={connSlab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
                   <polygon points={connSlab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
@@ -474,19 +501,19 @@ export function renderBranchingScene({
                     y1={nextConnector.sy - 4.5}
                     x2={nextConnector.sx - 9}
                     y2={nextConnector.sy + 4.5}
-                    stroke={isFlowingDown ? 'var(--accent-rose)' : 'var(--text-subtle)'}
-                    strokeWidth={isFlowingDown ? 3 : 2}
+                    stroke={isFalse ? '#FFFFFF' : 'var(--accent-rose)'}
+                    strokeWidth={2.6}
                     strokeLinecap="round"
                   />
                 </g>
               );
             })()}
 
-            {/* East Isometric Branch Bridge (2 tiles along +X) */}
-            <g opacity={isFalse ? 0.45 : 1}>
+            {/* GREEN East True Bridge */}
+            <g opacity={isFalse ? 0.38 : 1}>
               {[bridgeMid, bridgeEnd].map((pt, bIdx) => (
                 <g
-                  key={`br-${idx}-${bIdx}`}
+                  key={`br-${origIdx}-${bIdx}`}
                   style={{
                     transform: `translateY(${isTrue ? -3 : 0}px)`,
                     transition: 'transform 260ms ease',
@@ -498,14 +525,15 @@ export function renderBranchingScene({
                     w={60}
                     h={30}
                     depth={11}
-                    fill={isTrue ? 'var(--accent-emerald)' : 'var(--iso-top)'}
-                    stroke={isTrue ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
+                    fill={isTrue ? 'var(--accent-emerald)' : 'var(--accent-emerald-soft)'}
+                    stroke="var(--accent-emerald)"
+                    strokeWidth={isTrue ? 1.6 : 1}
                     glowFilter={isTrue ? `url(#${softGlowId})` : undefined}
                   />
                 </g>
               ))}
 
-              {/* Clean status pill to the right of bridge tip (zero overlap with cube or tile!) */}
+              {/* Clean status pill to the right of Green bridge tip */}
               <g transform={`translate(${bridgeEnd.sx + 74}, ${bridgeEnd.sy + 4})`}>
                 <rect
                   x={-44}
@@ -513,20 +541,8 @@ export function renderBranchingScene({
                   width={88}
                   height={22}
                   rx={11}
-                  fill={
-                    isTrue
-                      ? 'var(--accent-emerald)'
-                      : isFalse
-                        ? 'var(--accent-rose-soft)'
-                        : 'var(--bg-elevated)'
-                  }
-                  stroke={
-                    isTrue
-                      ? 'var(--accent-emerald)'
-                      : isFalse
-                        ? 'var(--accent-rose)'
-                        : 'var(--border-subtle)'
-                  }
+                  fill={isTrue ? 'var(--accent-emerald)' : 'var(--bg-elevated)'}
+                  stroke={isFalse ? 'var(--accent-rose)' : 'var(--accent-emerald)'}
                   strokeWidth={1.2}
                 />
                 <text
@@ -540,7 +556,7 @@ export function renderBranchingScene({
                       ? '#FFFFFF'
                       : isFalse
                         ? 'var(--accent-rose)'
-                        : 'var(--text-muted)'
+                        : 'var(--accent-emerald)'
                   }
                 >
                   {statusLabel}
@@ -548,7 +564,7 @@ export function renderBranchingScene({
               </g>
             </g>
 
-            {/* Central 2.5D Isometric Gate Architecture */}
+            {/* 2.5D Twin-Pillar Isometric Scanner Gate */}
             <g
               data-testid={isPrimary ? 'lab-logic-gate' : undefined}
               data-result={isPrimary ? overallResult : undefined}
@@ -560,106 +576,72 @@ export function renderBranchingScene({
                 ry={13}
                 fill="rgba(15,23,42,0.08)"
               />
-              {/* Base isometric platform */}
               <ShadedCube
                 cx={gatePos.sx}
                 cy={gatePos.sy}
                 w={72}
                 h={36}
                 depth={13}
-                fill={
-                  isElse && isTrue
-                    ? 'var(--accent-emerald-soft)'
-                    : 'var(--iso-top)'
-                }
+                fill="var(--iso-top)"
                 stroke={isTrue || isFalse ? signalColor : 'var(--border-strong)'}
                 strokeWidth={isTrue || isFalse ? 1.5 : 1}
               />
-
-              {isElse ? (
-                /* Default else catch-beacon (compact isometric pedestal + orb) */
-                <g>
-                  <ShadedCube
-                    cx={gatePos.sx}
-                    cy={gatePos.sy - 10}
-                    w={38}
-                    h={19}
-                    depth={12}
-                    fill={isTrue ? 'var(--accent-emerald)' : 'var(--iso-wall-top)'}
-                    stroke="rgba(255,255,255,0.45)"
-                    glowFilter={isTrue ? `url(#${softGlowId})` : undefined}
-                  />
-                  <circle
-                    cx={gatePos.sx}
-                    cy={gatePos.sy - 24}
-                    r={6}
-                    fill={isTrue ? 'var(--accent-emerald)' : 'var(--border-strong)'}
-                    stroke="var(--bg-elevated)"
-                    strokeWidth={1.8}
-                    filter={isTrue ? `url(#${glowId})` : undefined}
-                  />
-                </g>
-              ) : (
-                /* Signature 2.5D Twin-Pillar Scanner Arch for if / elif */
-                <g>
-                  <ShadedCube
-                    cx={gatePos.sx - 20}
-                    cy={gatePos.sy - 32}
-                    w={14}
-                    h={7}
-                    depth={34}
-                    fill="var(--iso-wall-top)"
-                    stroke="var(--border-strong)"
-                  />
-                  <ShadedCube
-                    cx={gatePos.sx + 20}
-                    cy={gatePos.sy - 32}
-                    w={14}
-                    h={7}
-                    depth={34}
-                    fill="var(--iso-wall-top)"
-                    stroke="var(--border-strong)"
-                  />
-                  <ShadedCube
-                    cx={gatePos.sx}
-                    cy={gatePos.sy - 46}
-                    w={54}
-                    h={20}
-                    depth={11}
-                    fill={signalColor}
-                    stroke="rgba(255,255,255,0.5)"
-                    glowFilter={isTrue || isFalse ? `url(#${glowId})` : undefined}
-                  />
-                  <circle
-                    cx={gatePos.sx}
-                    cy={gatePos.sy - 61}
-                    r={7}
-                    fill={signalColor}
-                    stroke="var(--bg-elevated)"
-                    strokeWidth={2}
-                    filter={isTrue || isFalse ? `url(#${glowId})` : undefined}
-                  />
-                  {phase === 'evaluating' && activeGateIdx === idx && (
-                    <line
-                      x1={gatePos.sx}
-                      y1={gatePos.sy - 38}
-                      x2={gatePos.sx}
-                      y2={gatePos.sy - 4}
-                      stroke={signalColor}
-                      strokeWidth={3.5}
-                      strokeDasharray="4 3"
-                      opacity={0.9}
-                    />
-                  )}
-                </g>
+              <ShadedCube
+                cx={gatePos.sx - 20}
+                cy={gatePos.sy - 32}
+                w={14}
+                h={7}
+                depth={34}
+                fill="var(--iso-wall-top)"
+                stroke="var(--border-strong)"
+              />
+              <ShadedCube
+                cx={gatePos.sx + 20}
+                cy={gatePos.sy - 32}
+                w={14}
+                h={7}
+                depth={34}
+                fill="var(--iso-wall-top)"
+                stroke="var(--border-strong)"
+              />
+              <ShadedCube
+                cx={gatePos.sx}
+                cy={gatePos.sy - 46}
+                w={54}
+                h={20}
+                depth={11}
+                fill={signalColor}
+                stroke="rgba(255,255,255,0.5)"
+                glowFilter={isTrue || isFalse ? `url(#${glowId})` : undefined}
+              />
+              <circle
+                cx={gatePos.sx}
+                cy={gatePos.sy - 61}
+                r={7}
+                fill={signalColor}
+                stroke="var(--bg-elevated)"
+                strokeWidth={2}
+                filter={isTrue || isFalse ? `url(#${glowId})` : undefined}
+              />
+              {phase === 'evaluating' && activeGateIdx === origIdx && (
+                <line
+                  x1={gatePos.sx}
+                  y1={gatePos.sy - 38}
+                  x2={gatePos.sx}
+                  y2={gatePos.sy - 4}
+                  stroke={signalColor}
+                  strokeWidth={3.5}
+                  strokeDasharray="4 3"
+                  opacity={0.9}
+                />
               )}
 
-              {/* Condition Callout Plaque cleanly positioned to the upper-left of the gate */}
+              {/* Condition Callout Plaque on upper-left */}
               <line
                 x1={plaqueX + plaqueW / 2}
                 y1={plaqueY}
                 x2={gatePos.sx - 24}
-                y2={gatePos.sy - (isElse ? 10 : 34)}
+                y2={gatePos.sy - 34}
                 stroke={signalColor}
                 strokeWidth={1.3}
                 strokeDasharray="3 2"
@@ -693,7 +675,70 @@ export function renderBranchingScene({
         );
       })}
 
-      {/* Travelling 2.5D Variable Cube gliding along the true isometric track */}
+      {/* Final RED Exit Path straight out of the last gate (= else branch!) */}
+      <g
+        data-testid={elseEntry ? `branch-gate-${elseEntry.origIdx}` : 'branch-else-path'}
+        data-status={elseEntry ? elseEntry.item.status : isElseActive ? 'true' : isElseSkipped ? 'skipped' : 'pending'}
+        opacity={isElseSkipped ? 0.36 : 1}
+        {...interactiveProps({
+          id: 'branch-else-exit',
+          title: elseEntry ? 'Đường dẫn cuối: else' : 'Đường thoát Sai (False)',
+          badge: isElseActive ? 'Đang đi vào' : isElseSkipped ? 'Bỏ qua' : 'Dự phòng',
+          badgeTone: isElseActive ? 'rose' : 'slate',
+          detail: elseEntry
+            ? 'Khi tất cả các cổng if / elif phía trên đều Sai, khối biến đi thẳng theo đường đỏ cuối cùng vào nhánh else.'
+            : 'Khi tất cả điều kiện phía trên đều Sai, luồng đi thẳng thoát ra khỏi khối if.',
+        })}
+      >
+        {[elseTile1, elseTile2].map((pt, idx) => (
+          <g
+            key={`else-tile-${idx}`}
+            style={{
+              transform: `translateY(${isElseActive ? -3 : 0}px)`,
+              transition: 'transform 260ms ease',
+            }}
+          >
+            <ShadedCube
+              cx={pt.sx}
+              cy={pt.sy}
+              w={60}
+              h={30}
+              depth={11}
+              fill={isElseActive ? 'var(--accent-rose)' : 'var(--accent-rose-soft)'}
+              stroke="var(--accent-rose)"
+              strokeWidth={isElseActive ? 1.6 : 1}
+              glowFilter={isElseActive ? `url(#${softGlowId})` : undefined}
+            />
+          </g>
+        ))}
+
+        {/* Clean else / Sai label pill to the left of the final red tile */}
+        <g transform={`translate(${elseTile2.sx - 76}, ${elseTile2.sy + 8})`}>
+          <rect
+            x={-48}
+            y={-11}
+            width={96}
+            height={22}
+            rx={11}
+            fill={isElseActive ? 'var(--accent-rose)' : 'var(--bg-elevated)'}
+            stroke="var(--accent-rose)"
+            strokeWidth={1.3}
+          />
+          <text
+            x={0}
+            y={3.5}
+            textAnchor="middle"
+            fontSize="10.5"
+            fontWeight="700"
+            className="font-mono"
+            fill={isElseActive ? '#FFFFFF' : 'var(--accent-rose)'}
+          >
+            {elseEntry ? (isElseSkipped ? 'else (Bỏ qua)' : 'else (Sai)') : 'Sai (False)'}
+          </text>
+        </g>
+      </g>
+
+      {/* Travelling 2.5D Variable Cube */}
       {travellingVar && (() => {
         const style = getTypeStyle(travellingVar.value);
         const valText = formatPyValue(travellingVar.value);
@@ -710,7 +755,7 @@ export function renderBranchingScene({
               valueText: valText,
               detail:
                 phase === 'routed'
-                  ? `Khối biến '${travellingVar.name} = ${valText}' đã khớp cổng ${focusGate?.spec.keyword} và trượt vào cầu xanh lục.`
+                  ? `Khối biến '${travellingVar.name} = ${valText}' đã đi vào nhánh ${focusGate?.spec.keyword}.`
                   : `Khối biến '${travellingVar.name} = ${valText}' đang đi qua chuỗi cổng kiểm duyệt.`,
             })}
             style={{
