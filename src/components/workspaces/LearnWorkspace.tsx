@@ -369,66 +369,9 @@ export function LearnWorkspace({
       {stage === 'guide' && guide ? (
         <div
           data-testid="lesson-guide-view"
-          className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1.15fr_1fr] lg:overflow-hidden"
+          className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1fr_1.15fr] lg:overflow-hidden"
         >
-          {/* Left Column: Live 2.5D Concept Model Preview */}
-          <section className="flex min-h-[340px] min-w-0 flex-col gap-2.5 lg:min-h-0">
-            <div className="relative flex min-h-0 flex-1 flex-col">
-              <IsoLabStage
-                sceneType={lesson.sceneType}
-                step={previewStep}
-                allSteps={previewTrace}
-              />
-
-              {/* Compact floating preview playback bar */}
-              {previewTrace.length > 0 && (
-                <div className="pointer-events-auto absolute inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/94 px-3 py-2 shadow-md backdrop-blur-md">
-                  <button
-                    type="button"
-                    data-testid="guide-preview-play"
-                    onClick={() => {
-                      if (isPreviewPlaying) {
-                        setIsPreviewPlaying(false);
-                      } else {
-                        setPreviewIdx(0);
-                        setIsPreviewPlaying(true);
-                      }
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-blue)] px-2.5 py-1 text-xs font-bold text-white transition hover:brightness-110 cursor-pointer"
-                  >
-                    {isPreviewPlaying ? (
-                      <>
-                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Tạm dừng</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Xem mô phỏng</span>
-                      </>
-                    )}
-                  </button>
-                  <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--text-ink)]">
-                    {previewStep ? `Dòng ${previewStep.line}: ${previewStep.explanationVi}` : lesson.subtitleVi}
-                  </p>
-                  <span className="shrink-0 font-mono text-[11px] font-bold text-[var(--text-muted)]">
-                    {previewIdx + 1}/{previewTrace.length}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Single concise visual analogy strip */}
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
-              <span className="mr-1.5 inline-flex items-center gap-1 font-bold text-[var(--accent-blue)]">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Hình dung:
-              </span>
-              <RichInlineText text={guide.analogyVi} />
-            </div>
-          </section>
-
-          {/* Right Column: Compact Syntax + Crisp Key Points + Pitfall + Primary CTA */}
+          {/* Left Column: Compact Syntax + Crisp Key Points + Pitfall + Primary CTA */}
           <section className="flex min-h-0 min-w-0 flex-col justify-between gap-3 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 shadow-2xs sm:p-5">
             <div className="space-y-3.5">
               <div>
@@ -494,6 +437,63 @@ export function LearnWorkspace({
               <span>Bắt đầu thực hành trên mô hình 2.5D</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
+          </section>
+
+          {/* Right Column: Live 2.5D Concept Model Preview */}
+          <section className="flex min-h-[340px] min-w-0 flex-col gap-2.5 lg:min-h-0">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <IsoLabStage
+                sceneType={lesson.sceneType}
+                step={previewStep}
+                allSteps={previewTrace}
+              />
+
+              {/* Compact floating preview playback bar */}
+              {previewTrace.length > 0 && (
+                <div className="pointer-events-auto absolute inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/94 px-3 py-2 shadow-md backdrop-blur-md">
+                  <button
+                    type="button"
+                    data-testid="guide-preview-play"
+                    onClick={() => {
+                      if (isPreviewPlaying) {
+                        setIsPreviewPlaying(false);
+                      } else {
+                        setPreviewIdx(0);
+                        setIsPreviewPlaying(true);
+                      }
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent-blue)] px-2.5 py-1 text-xs font-bold text-white transition hover:brightness-110 cursor-pointer"
+                  >
+                    {isPreviewPlaying ? (
+                      <>
+                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Tạm dừng</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Xem mô phỏng</span>
+                      </>
+                    )}
+                  </button>
+                  <p className="min-w-0 flex-1 truncate text-xs font-medium text-[var(--text-ink)]">
+                    {previewStep ? `Dòng ${previewStep.line}: ${previewStep.explanationVi}` : lesson.subtitleVi}
+                  </p>
+                  <span className="shrink-0 font-mono text-[11px] font-bold text-[var(--text-muted)]">
+                    {previewIdx + 1}/{previewTrace.length}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Single concise visual analogy strip */}
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+              <span className="mr-1.5 inline-flex items-center gap-1 font-bold text-[var(--accent-blue)]">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Hình dung:
+              </span>
+              <RichInlineText text={guide.analogyVi} />
+            </div>
           </section>
         </div>
       ) : (
