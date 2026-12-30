@@ -118,8 +118,9 @@ export function PlayWorkspace({
     (state) => state.recordLevelResult
   );
 
-  // Every challenge starts completely empty with zero locked lines so learners write code from scratch.
-  const [code, setCode] = useState('');
+  // Only bridge levels flagged with prefillStarter preload starterCode + lockedLines; all others stay blank.
+  const initialCode = level.prefillStarter ? level.starterCode : '';
+  const [code, setCode] = useState(initialCode);
   const [execution, setExecution] = useState<ExecutionResult | null>(null);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -200,7 +201,7 @@ export function PlayWorkspace({
   };
 
   const handleResetCode = () => {
-    setCode('');
+    setCode(level.prefillStarter ? level.starterCode : '');
     setExecution(null);
     setEvaluation(null);
     setCurrentStepIndex(0);
@@ -522,7 +523,7 @@ export function PlayWorkspace({
                 className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                <span>Xóa trắng</span>
+                <span>{level.prefillStarter ? 'Khôi phục mẫu' : 'Xóa trắng'}</span>
               </button>
             </div>
             {activeCommandDoc && (
@@ -544,7 +545,8 @@ export function PlayWorkspace({
               onChange={setCode}
               activeLine={currentStep?.line ?? null}
               errorLine={execution?.error?.line ?? null}
-              mode="free"
+              mode={level.prefillStarter ? level.editorMode : 'free'}
+              lockedLines={level.prefillStarter ? level.lockedLines : undefined}
               theme={theme}
             />
           </div>

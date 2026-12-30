@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import type { LabSceneType } from '@/types/content';
+import type { LabSceneType, LoopVisualMode } from '@/types/content';
 import type { PyValue, TraceStep } from '@/types/trace';
 import { isoCubeFaces, isoDiamondPoints } from './isoMath';
 import { renderAlgoScene } from './scenes/AlgoScene';
@@ -25,12 +25,13 @@ import { renderVariablesScene } from './scenes/VariablesScene';
 
 export interface IsoLabStageProps {
   sceneType: LabSceneType;
+  visualMode?: LoopVisualMode;
   step: TraceStep | null;
   allSteps?: TraceStep[];
   sourceCode?: string;
 }
 
-export function IsoLabStage({ sceneType, step, allSteps, sourceCode }: IsoLabStageProps) {
+export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode }: IsoLabStageProps) {
   const reactId = useId().replace(/:/g, '');
   const glowId = `lab-glow-${reactId}`;
   const softGlowId = `lab-soft-${reactId}`;
@@ -215,6 +216,7 @@ export function IsoLabStage({ sceneType, step, allSteps, sourceCode }: IsoLabSta
             allSteps,
             vars,
             changedSet,
+            visualMode,
             helpers: sceneHelpers,
           }),
           viewBox: DEFAULT_LAB_VIEWBOX,

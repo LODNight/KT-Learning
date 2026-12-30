@@ -129,6 +129,11 @@ export function LearnWorkspace({
   const [activeTab, setActiveTab] = useState<'code' | 'stage'>('code');
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
+  const [selectedPredict, setSelectedPredict] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelectedPredict(null);
+  }, [lesson.id]);
 
   // Live 2.5D preview trace for Stage 1 (1. Kiến thức) so concepts are visual-first
   const previewTrace = useMemo(() => runPython(lesson.starterCode).steps, [lesson.starterCode]);
@@ -467,6 +472,62 @@ export function LearnWorkspace({
                   <RichInlineText text={guide.pitfallVi} />
                 </span>
               </div>
+              {/* Optional Predict-before-running prompt */}
+              {guide.predictPrompt && (
+                <div
+                  data-testid="lesson-predict-card"
+                  className="space-y-2 rounded-xl border border-[var(--accent-blue)]/30 bg-[var(--accent-blue-soft)]/35 p-3"
+                >
+                  <p className="text-xs font-bold text-[var(--text-ink)]">
+                    <RichInlineText text={guide.predictPrompt.questionVi} />
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {guide.predictPrompt.optionsVi.map((opt, idx) => {
+                      const isPicked = selectedPredict === idx;
+                      const isCorrect = idx === guide.predictPrompt!.answerIndex;
+                      const showResult = selectedPredict !== null;
+                      const cls = !showResult
+                        ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] hover:border-[var(--accent-blue)]'
+                        : isCorrect
+                          ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] font-bold'
+                          : isPicked
+                            ? 'border-[var(--accent-rose)] bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] opacity-70';
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          data-testid={`predict-option-${idx}`}
+                          aria-pressed={isPicked}
+                          onClick={() => setSelectedPredict(idx)}
+                          className={`rounded-lg border px-2.5 py-1 text-xs transition cursor-pointer ${cls}`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedPredict !== null && (
+                    <p
+                      data-testid="predict-feedback"
+                      className="text-xs leading-relaxed text-[var(--text-ink)]"
+                    >
+                      <strong
+                        className={`mr-1 ${
+                          selectedPredict === guide.predictPrompt.answerIndex
+                            ? 'text-[var(--accent-emerald)]'
+                            : 'text-[var(--accent-rose)]'
+                        }`}
+                      >
+                        {selectedPredict === guide.predictPrompt.answerIndex
+                          ? 'Chính xác!'
+                          : 'Chưa đúng — xem lại:'}
+                      </strong>
+                      {guide.predictPrompt.explanationVi}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             <button
@@ -489,6 +550,7 @@ export function LearnWorkspace({
             <div className="relative flex min-h-0 flex-1 flex-col">
               <IsoLabStage
                 sceneType={lesson.sceneType}
+                visualMode={lesson.visualMode}
                 step={previewStep}
                 allSteps={previewTrace}
                 sourceCode={lesson.starterCode}
@@ -646,6 +708,7 @@ export function LearnWorkspace({
             >
               <IsoLabStage
                 sceneType={lesson.sceneType}
+                visualMode={lesson.visualMode}
                 step={currentStep}
                 allSteps={steps}
                 sourceCode={code}

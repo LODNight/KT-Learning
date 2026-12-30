@@ -21,7 +21,7 @@ const EXPECTED_CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', '
 const EXPECTED_LESSON_COUNTS: Record<string, number> = {
   ch1: 2,
   ch2: 3,
-  ch3: 3,
+  ch3: 4,
   ch4: 2,
   ch5: 2,
   ch6: 3,
@@ -47,7 +47,7 @@ const EXPECTED_SCENE_TYPES: Record<string, LabSceneType> = {
 const EXPECTED_LEVEL_MODES: Record<string, EditorMode[]> = {
   ch1: ['fill-blank', 'debug', 'free'],
   ch2: ['fill-blank', 'debug', 'free', 'free'],
-  ch3: ['fill-blank', 'debug', 'free', 'free'],
+  ch3: ['fill-blank', 'fill-blank', 'debug', 'free', 'free'],
   ch4: ['fill-blank', 'debug', 'free'],
   ch5: ['fill-blank', 'debug', 'free'],
   ch6: ['fill-blank', 'debug', 'free', 'free'],
@@ -122,8 +122,9 @@ describe('KT-Learning 5-chapter curriculum content validation', () => {
       expect(chLevels.map((lv) => lv.editorMode)).toEqual(
         EXPECTED_LEVEL_MODES[chapterId]
       );
+      const baseOrder = chLevels[0]?.order === 0 ? 0 : 1;
       expect(chLevels.map((lv) => lv.order)).toEqual(
-        chLevels.map((_, idx) => idx + 1)
+        chLevels.map((_, idx) => idx + baseOrder)
       );
       for (const level of chLevels) {
         expect(getLevel(chapterId, level.id)).toEqual(level);

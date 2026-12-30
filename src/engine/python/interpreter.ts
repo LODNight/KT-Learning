@@ -158,6 +158,15 @@ class Interpreter {
   private readonly steps: TraceStep[] = [];
   private world: WorldState;
   private loopDepth = 0;
+  private readonly loopStack: Array<{
+    label: string;
+    kind: 'for' | 'while';
+    iteration: number;
+    total?: number;
+    varName?: string;
+    items?: PyValue[];
+    rangeStop?: number;
+  }> = [];
 
   constructor(initialWorld: WorldState, options?: RunPythonOptions) {
     this.world = cloneWorld(initialWorld);
@@ -200,7 +209,7 @@ class Interpreter {
     explanationVi: string,
     extra?: {
       conditionEval?: { expr: string; result: boolean };
-      loopInfo?: { label: string; iteration: number; total?: number };
+      loopInfo?: TraceStep['loopInfo'];
       changedVars?: string[];
     }
   ): void {
@@ -230,7 +239,10 @@ class Interpreter {
       step.conditionEval = { ...extra.conditionEval };
     }
     if (extra?.loopInfo) {
-      step.loopInfo = { ...extra.loopInfo };
+      step.loopInfo = {
+        ...extra.loopInfo,
+        ...(extra.loopInfo.items ? { items: [...extra.loopInfo.items] } : {}),
+      };
     }
 
     this.steps.push(step);
@@ -407,6 +419,31 @@ class Interpreter {
 
       case 'ForStmt': {
         const iterLabel = `for ${stmt.variable} in ${exprToSource(stmt.iterable)}`;
+        const isRangeCall =
+          stmt.iterable.type === 'CallExpr' &&
+          stmt.iterable.callee.type === 'IdentifierExpr' &&
+          stmt.iterable.callee.name === 'range';
+        const readConstInt = (node?: ExprNode): number | undefined => {
+          if (!node) return undefined;
+          if (node.type === 'NumberLiteral') return node.value;
+          if (
+            node.type === 'UnaryExpr' &&
+            node.operator === '-' &&
+            node.operand.type === 'NumberLiteral'
+          ) {
+            return -node.operand.value;
+          }
+          return undefined;
+        };
+        let rangeStop: number | undefined;
+        if (isRangeCall && stmt.iterable.type === 'CallExpr') {
+          const stopArg =
+            stmt.iterable.args.length === 1
+              ? stmt.iterable.args[0]
+              : stmt.iterable.args[1];
+          rangeStop = readConstInt(stopArg);
+        }
+
         const iterableValue = this.evalExpr(stmt.iterable);
         let items: PyValue[];
         if (Array.isArray(iterableValue)) {
@@ -426,20 +463,58 @@ class Interpreter {
           );
         }
 
+        // If range(var) used a variable stop, infer stop for positive step=1 numeric sequence
+        if (
+          isRangeCall &&
+          rangeStop === undefined &&
+          items.length > 0 &&
+          typeof items[0] === 'number' &&
+          typeof items[items.length - 1] === 'number' &&
+          (items.length === 1 ||
+            (typeof items[1] === 'number' && items[1] - items[0] === 1))
+        ) {
+          rangeStop = (items[items.length - 1] as number) + 1;
+        }
+
+        const previewItems = items.slice(0, 12);
+
         if (items.length === 0) {
           this.recordStep(
             'loop',
             stmt.line,
             `Vòng lặp '${iterLabel}' không có phần tử nào để duyệt.`,
-            { loopInfo: { label: iterLabel, iteration: 0, total: 0 } }
+            {
+              loopInfo: {
+                label: iterLabel,
+                iteration: 0,
+                total: 0,
+                action: 'exit',
+                depth: this.loopDepth + 1,
+                kind: 'for',
+                varName: stmt.variable,
+                items: [],
+                rangeStop,
+              },
+            }
           );
           return;
         }
 
         this.loopDepth += 1;
+        const frame = {
+          label: iterLabel,
+          kind: 'for' as const,
+          iteration: 0,
+          total: items.length,
+          varName: stmt.variable,
+          items: previewItems,
+          rangeStop,
+        };
+        this.loopStack.push(frame);
         try {
           for (let i = 0; i < items.length; i += 1) {
             const currentItem = clonePyValue(items[i], stmt.line);
+            frame.iteration = i + 1;
             this.writeVariable(stmt.variable, currentItem);
             this.recordStep(
               'loop',
@@ -447,9 +522,9 @@ class Interpreter {
               `Lượt lặp ${i + 1}/${items.length}: gán ${stmt.variable} = ${formatPyValue(currentItem)}.`,
               {
                 loopInfo: {
-                  label: iterLabel,
-                  iteration: i + 1,
-                  total: items.length,
+                  ...frame,
+                  action: 'iter',
+                  depth: this.loopDepth,
                 },
                 changedVars: [stmt.variable],
               }
@@ -463,6 +538,7 @@ class Interpreter {
             }
           }
         } finally {
+          this.loopStack.pop();
           this.loopDepth -= 1;
         }
         return;
@@ -473,10 +549,18 @@ class Interpreter {
         const loopLabel = `while ${condExpr}`;
         let iteration = 0;
         this.loopDepth += 1;
+        const frame = {
+          label: loopLabel,
+          kind: 'while' as const,
+          iteration: 0,
+        };
+        this.loopStack.push(frame);
         try {
           while (true) {
             const condValue = this.evalExpr(stmt.condition);
             const condBool = isTruthy(condValue);
+            const nextIter = condBool ? iteration + 1 : iteration;
+            frame.iteration = nextIter;
             this.recordStep(
               'loop',
               stmt.line,
@@ -487,7 +571,10 @@ class Interpreter {
                 conditionEval: { expr: condExpr, result: condBool },
                 loopInfo: {
                   label: loopLabel,
-                  iteration: condBool ? iteration + 1 : iteration,
+                  iteration: nextIter,
+                  action: condBool ? 'iter' : 'exit',
+                  depth: this.loopDepth,
+                  kind: 'while',
                 },
               }
             );
@@ -502,6 +589,7 @@ class Interpreter {
             }
           }
         } finally {
+          this.loopStack.pop();
           this.loopDepth -= 1;
         }
         return;
@@ -515,10 +603,21 @@ class Interpreter {
             `Lệnh 'break' ở dòng ${stmt.line} chỉ dùng được bên trong vòng lặp for hoặc while.`
           );
         }
+        const topLoop = this.loopStack[this.loopStack.length - 1];
         this.recordStep(
           'loop',
           stmt.line,
-          'Gặp lệnh break: thoát khỏi vòng lặp ngay lập tức.'
+          'Gặp lệnh break: thoát khỏi vòng lặp ngay lập tức.',
+          {
+            loopInfo: topLoop
+              ? { ...topLoop, action: 'break', depth: this.loopDepth }
+              : {
+                  label: 'loop',
+                  iteration: 0,
+                  action: 'break',
+                  depth: this.loopDepth,
+                },
+          }
         );
         throw new BreakSignal();
       }
@@ -531,10 +630,21 @@ class Interpreter {
             `Lệnh 'continue' ở dòng ${stmt.line} chỉ dùng được bên trong vòng lặp for hoặc while.`
           );
         }
+        const topLoop = this.loopStack[this.loopStack.length - 1];
         this.recordStep(
           'loop',
           stmt.line,
-          'Gặp lệnh continue: chuyển sang lượt lặp tiếp theo.'
+          'Gặp lệnh continue: chuyển sang lượt lặp tiếp theo.',
+          {
+            loopInfo: topLoop
+              ? { ...topLoop, action: 'continue', depth: this.loopDepth }
+              : {
+                  label: 'loop',
+                  iteration: 0,
+                  action: 'continue',
+                  depth: this.loopDepth,
+                },
+          }
         );
         throw new ContinueSignal();
       }

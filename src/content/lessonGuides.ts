@@ -1,7 +1,7 @@
 import type { LessonGuide } from '@/types/content';
 
 /**
- * Pedagogical mentor guides for all 29 lessons (Chapters 1-10).
+ * Pedagogical mentor guides for all 30 lessons (Chapters 1-10).
  * Imported only on individual lesson pages (/learn/[chapter]/[lessonId])
  * so map/catalog client bundles remain zero-overhead.
  */
@@ -85,51 +85,90 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
       'Thử đổi một trong hai điều kiện thành `False` rồi chạy lại để xem kết quả `and` thay đổi ra sao.',
   },
 
-  // ── Chương 3: Vòng lặp for / while ──
+  // ── Chương 3: Vòng lặp for / while (Quán trà sữa) ──
   'ch3-l1': {
     analogyVi:
-      'Thay vì copy-paste 5 dòng lệnh tưới cây giống hệt nhau (hoặc 100 dòng cho 100 luống!), vòng lặp `for` cho phép viết **đúng 2 dòng** để Robot tự đi tưới từng luống từ 1 đến 5.',
+      'Quán trà sữa nhận đơn **5 ly giống hệt nhau**. Thay vì chép tay 5 dòng lệnh pha trà, bạn dùng vòng lặp `for` để máy tự quay lại làm từng ly từ 1 đến 5.',
     keyPointsVi: [
-      '**Tại sao dùng `for`?** Khi bạn biết trước số lần cần lặp (tưới 5 luống, gửi 10 email, quét 20 ô).',
-      '`range(1, 6)` tạo dãy `1, 2, 3, 4, 5` (luôn dừng trước số cuối cùng).',
-      'Biến `luong` tự động cập nhật sang ô kế tiếp sau mỗi lượt, còn biến tích lũy (`da_tuoi = 0`) phải khai báo bên ngoài vòng lặp.',
+      '**Khi nào dùng `for`?** Khi biết trước số lượt hoặc có sẵn dãy cần duyệt (5 ly trà, 10 phiếu đơn).',
+      '`range(1, 6)` phát ra `1, 2, 3, 4, 5` — **luôn dừng trước số 6** (số 6 bị gạch bỏ).',
+      'Biến đếm `da_pha = 0` phải đặt **bên ngoài** vòng lặp để cộng dồn qua từng lượt.',
     ],
-    syntaxTitleVi: 'Không vòng lặp (dài) vs Dùng for (2 dòng)',
-    syntaxCode: '# Không vòng lặp: viết lặp 5 lần...\n# print("Tưới luống 1") ... print("Tưới luống 5")\n\n# Dùng vòng lặp for — chỉ 2 dòng:\nfor luong in range(1, 6):\n    print("Tưới luống số", luong)',
+    syntaxTitleVi: 'Pha 5 ly chỉ với vòng lặp for',
+    syntaxCode: 'da_pha = 0\nfor ly in range(1, 6):\n    da_pha += 1\n    print("Pha xong ly", ly)\nprint("Tổng số ly:", da_pha)',
     pitfallVi:
-      'Nhớ rằng `range(1, 5)` chỉ chạy tới 4 chứ không chạm 5! Muốn tưới đủ 5 luống `1..5`, hãy viết `range(1, 6)`.',
+      'Đừng nghĩ `range(1, 6)` chạy tới 6! Muốn pha đủ 5 ly `1..5`, số dừng phải là `6`.',
     tryItVi:
-      'Thử đổi `range(1, 6)` thành `range(1, 7)` để thấy hàng luống cây 2.5D tự mở rộng thêm ô thứ 6!',
+      'Thử đổi `range(1, 6)` thành `range(1, 4)` rồi chạy lại để xem dãy ly 2.5D và dải số cập nhật thế nào.',
+    predictPrompt: {
+      questionVi: 'Đoán trước: đoạn code `for ly in range(1, 6):` sẽ pha tổng cộng mấy ly?',
+      optionsVi: ['4 ly', '5 ly (từ 1 đến 5)', '6 ly (từ 1 đến 6)'],
+      answerIndex: 1,
+      explanationVi: 'range(1, 6) bắt đầu từ 1 và luôn dừng trước số 6 nên chỉ chạy 5 lượt: 1, 2, 3, 4, 5.',
+    },
   },
   'ch3-l2': {
     analogyVi:
-      'Khi sạc pin Robot từ `20%` đến đầy `100%`, bạn không cần đếm trước số nhịp sạc — chỉ cần dặn: *"Chừng nào `pin < 100` thì cứ sạc tiếp"* (`while`).',
+      'Bạn cần múc trân châu vào **1 ly lớn có vạch 3**. Không duyệt dãy số như `for`, bạn chỉ nhìn tình trạng ly: *"Còn ít hơn 3 vá (`so_va < 3`) thì múc tiếp!"*.',
     keyPointsVi: [
-      '**Khi nào dùng `while`?** Khi chưa biết trước chính xác số lần lặp, chỉ biết **điều kiện dừng** (pin đầy, chạm đích, hết tiền).',
-      'Trước mỗi nhịp, Python kiểm tra điều kiện sau `while`: còn Đúng thì chạy tiếp, Sai thì dừng hẳn.',
-      'Trong thân `while` BẮT BUỘC có dòng cập nhật biến (`pin += 25`) để điều kiện sớm thành Sai.',
+      '**Khi nào dùng `while`?** Khi lặp theo **điều kiện dừng** (chưa đầy ly, chưa gặp tường).',
+      'Trước mỗi lượt, Python kiểm tra phép so sánh: `0 < 3 → Đúng`, ..., `3 < 3 → Sai` (dừng).',
+      'Trong thân `while` phải có dòng cập nhật (`so_va += 1`), nếu không sẽ lặp vô hạn!',
     ],
-    syntaxTitleVi: 'Sạc pin theo điều kiện với while',
-    syntaxCode: 'pin = 20\nwhile pin < 100:\n    pin += 25   # Tiến gần tới 100%\nprint("Pin đã đầy!")',
+    syntaxTitleVi: 'Múc đủ 3 vá trân châu với while',
+    syntaxCode: 'so_va = 0\nwhile so_va < 3:\n    so_va += 1\n    print("Múc vá", so_va)\nprint("Đủ trân châu!")',
     pitfallVi:
-      'Nếu quên dòng `pin += 25`, mức pin mãi là 20 (`20 < 100` luôn Đúng) → vòng lặp vô hạn!',
+      'Nếu quên `so_va += 1`, giá trị mãi là `0` nên `0 < 3` luôn Đúng → quán múc trân châu vô tận!',
     tryItVi:
-      'Thử đổi `pin += 25` thành `pin += 15` để xem trụ pin 2.5D sạc chậm hơn qua nhiều nhịp thế nào.',
+      'Thử đổi `while so_va < 3:` thành `while so_va < 5:` để xem vạch trên ly lớn 2.5D nâng lên 5.',
+    predictPrompt: {
+      questionVi: 'Đoán trước: khi `so_va` đạt giá trị nào thì vòng lặp `while so_va < 3:` dừng?',
+      optionsVi: ['Khi so_va == 2', 'Khi so_va == 3 (vì 3 < 3 là Sai)', 'Không bao giờ dừng'],
+      answerIndex: 1,
+      explanationVi: 'Ở lượt 3, so_va tăng từ 2 lên 3; quay lên kiểm tra 3 < 3 cho kết quả Sai nên vòng lặp dừng ngay.',
+    },
   },
   'ch3-l3': {
     analogyVi:
-      'Trên băng chuyền đóng gói kiện hàng: gặp 1 kiện lỗi thì gạt riêng ra rồi chạy tiếp (`continue`); gặp kiện báo động nguy hiểm thì bấm nút dừng khẩn cấp toàn băng chuyền (`break`).',
+      'Quầy có **6 phiếu đơn**: đơn số **3** khách hủy nên chỉ bỏ qua rồi làm tiếp (`continue`); tới đơn số **5** quán mất điện nên tắt máy dừng hẳn (`break`).',
     keyPointsVi: [
-      '`continue`: chỉ **bỏ qua lượt hiện tại** (kiện lỗi số 3), băng chuyền vẫn chạy tiếp sang kiện 4.',
-      '`break`: **dừng hẳn cả vòng lặp** ngay tại chỗ (kiện báo động số 5), mọi kiện phía sau bị chặn lại.',
-      'Cả `continue` và `break` chỉ dùng được bên trong `for` hoặc `while`.',
+      '`continue` → **↷ Bỏ qua** phần còn lại của lượt hiện tại và quay lại đầu vòng lặp (đơn 4 vẫn chạy).',
+      '`break` → **■ Dừng hẳn** vòng lặp gần nhất ngay lập tức (đơn 6 không bao giờ chạy tới).',
+      'Quan sát hai nhánh rõ ràng trên quầy 2.5D: vàng là bỏ qua 1 đơn, đỏ là dừng cả ca.',
     ],
-    syntaxTitleVi: 'Lọc kiện lỗi (continue) & Dừng khẩn cấp (break)',
-    syntaxCode: 'for kien in range(1, 7):\n    if kien == 3:\n        continue   # Bỏ qua kiện lỗi 3\n    if kien == 5:\n        break      # Dừng hẳn băng chuyền\n    print("Đóng gói kiện", kien)',
+    syntaxTitleVi: 'Hủy đơn 3 (continue) & Mất điện đơn 5 (break)',
+    syntaxCode: 'da_pha = 0\nfor don in range(1, 7):\n    if don == 3:\n        continue   # Bỏ qua đơn 3\n    if don == 5:\n        break      # Dừng hẳn ở đơn 5\n    da_pha += 1\n    print("Pha đơn", don)\nprint(da_pha)      # 3 (đơn 1, 2, 4)',
     pitfallVi:
-      'Đừng nhầm `continue` (bỏ 1 lượt) với `break` (thoát luôn vòng lặp) — quan sát kiện số 4 vẫn chạy sau `continue`, còn kiện số 6 bị chặn hẳn sau `break`.',
+      'Đừng nhầm `continue` với `break`: `continue` vẫn giữ vòng lặp chạy tiếp sang đơn 4, còn `break` cắt đứt luôn cả đơn 6.',
     tryItVi:
-      'Thử đổi `if kien == 5:` thành `if kien == 6:` để xem băng chuyền xử lý thêm kiện số 5 trước khi bật rào dừng.',
+      'Thử đổi `if don == 5:` thành `if don == 6:` để thấy đơn 5 được pha trước khi dừng ở đơn 6.',
+    predictPrompt: {
+      questionVi: 'Đoán trước: đơn 3 bị `continue`, đơn 5 bị `break` → cuối cùng `da_pha` bằng mấy?',
+      optionsVi: ['3 (đơn 1, 2, 4)', '4 (đơn 1, 2, 4, 6)', '2 (đơn 1, 2)'],
+      answerIndex: 0,
+      explanationVi: 'Đơn 1 và 2 pha bình thường; đơn 3 bỏ qua; đơn 4 pha bình thường; gặp đơn 5 dừng hẳn nên đơn 6 chưa làm. Tổng = 3.',
+    },
+  },
+  'ch3-l4': {
+    analogyVi:
+      'Giờ cao điểm, quán cần pha **1 khay 3 ly**, ly nào cũng phải múc đủ **3 vá trân châu**. Ta ghép `for` (B.1) bên ngoài để chọn ly và `while` (B.2) bên trong để múc đủ 3 vá cho từng ly!',
+    keyPointsVi: [
+      'Vòng lặp trong (`while`) chạy **đủ 3 vá** rồi vòng lặp ngoài (`for`) mới chuyển sang ly kế tiếp.',
+      'Phải đặt `so_va = 0` **bên trong** vòng `for` để mỗi ly mới bắt đầu lại từ 0 vá.',
+      '**Cầu nối sang thử thách M.3:** `is_blocked()` (Chương 2) kiểm tra trước mặt có tường hay không, nên `while not is_blocked():` nghĩa là *cứ đi thẳng khi chưa đụng tường*.',
+    ],
+    syntaxTitleVi: 'Vòng lặp lồng: 3 ly × 3 vá',
+    syntaxCode: 'for ly in range(1, 4):\n    so_va = 0\n    while so_va < 3:\n        so_va += 1\n    print("Xong ly", ly)',
+    pitfallVi:
+      'Nếu đặt `so_va = 0` ra ngoài vòng `for`, ly 2 và ly 3 sẽ thấy `so_va == 3` sẵn rồi bỏ qua không múc vá nào! Trong vòng lồng, `break` chỉ thoát vòng gần nhất.',
+    tryItVi:
+      'Thử đưa dòng `so_va = 0` lên trước dòng `for` rồi chạy để thấy ly 2 và ly 3 bị trống trên khay 2.5D!',
+    predictPrompt: {
+      questionVi: 'Đoán trước: 3 ly, mỗi ly múc 3 vá — dòng `so_va += 1` sẽ chạy tổng cộng mấy lần?',
+      optionsVi: ['6 lần (3 + 3)', '9 lần (3 × 3)', '3 lần'],
+      answerIndex: 1,
+      explanationVi: 'Mỗi lượt của vòng lặp ngoài (3 ly), vòng lặp trong chạy trọn 3 lần → tổng cộng 3 × 3 = 9 lần.',
+    },
   },
 
   // ── Chương 4: Danh sách list ──

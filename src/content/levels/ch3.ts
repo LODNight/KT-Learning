@@ -2,15 +2,63 @@ import type { LevelSpec } from '@/types/content';
 
 export const CH3_LEVELS: LevelSpec[] = [
   {
+    id: 'ch3-lv0',
+    chapterId: 'ch3',
+    order: 0,
+    title: 'Màn đệm: Điền số lượt gom trân châu',
+    descriptionVi:
+      'Robot giao nguyên liệu cho Quán trà sữa cần bước qua 1 ô để nhặt 1 hũ trân châu rồi về đích. Chỉ cần điền đúng số 1 vào range(0) và bấm Chạy!',
+    editorMode: 'fill-blank',
+    prefillStarter: true,
+    starterCode: [
+      '# Sửa số 0 trong range(...) thành 1 để gom 1 hũ trân châu',
+      'for i in range(0):',
+      '    move()',
+      '    pick()',
+      'move()',
+    ].join('\n'),
+    lockedLines: [1, 3, 4, 5],
+    referenceSolution: [
+      'for i in range(1):',
+      '    move()',
+      '    pick()',
+      'move()',
+    ].join('\n'),
+    initialWorld: {
+      width: 4,
+      height: 3,
+      tiles: [
+        ['void', 'wall', 'void', 'void'],
+        ['floor', 'floor', 'goal', 'void'],
+        ['void', 'void', 'void', 'void'],
+      ],
+      robot: { x: 0, y: 1, facing: 'E', inventory: [] },
+      items: [{ id: 'c1', x: 1, y: 1, value: 1 }],
+      switches: [],
+      gates: [],
+      terminals: [],
+      crates: [],
+    },
+    winCondition: {
+      reachGoal: true,
+      collectedItems: 1,
+    },
+    starThresholds: { parLines: 5, maxSteps: 12 },
+    hintsVi: [
+      'Dòng 2 đang để range(0) nên vòng lặp chưa chạy lần nào.',
+      'Đổi range(0) thành range(1) để Robot tiến 1 bước, nhặt hũ trân châu rồi về đích.',
+    ],
+  },
+  {
     id: 'ch3-lv1',
     chapterId: 'ch3',
     order: 1,
-    title: 'Thu hoạch hàng pha lê với for',
+    title: 'Gom trân châu theo hàng với for',
     descriptionVi:
-      'Trên con đường thẳng có 4 viên pha lê xếp liên tiếp nhau. Hãy điền đúng số lượt lặp trong range(...) để Robot nhặt sạch cả 4 viên chỉ bằng 4 dòng lệnh!',
+      'Trên quầy giao nguyên liệu có 4 hũ trân châu xếp thẳng hàng. Hãy dùng vòng lặp for với range(4) để Robot gom đủ cả 4 hũ rồi về ô đích!',
     editorMode: 'fill-blank',
     starterCode: [
-      '# Sửa số trong range(...) để lặp đủ 4 lần nhặt pha lê',
+      '# Sửa số trong range(...) để lặp đủ 4 lần gom nguyên liệu',
       'for i in range(1):',
       '    move()',
       '    pick()',
@@ -49,20 +97,20 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 5, maxSteps: 18 },
     hintsVi: [
-      'Mỗi lượt lặp Robot tiến 1 ô và nhặt 1 viên pha lê.',
-      'Vì có 4 viên pha lê liên tiếp, hãy đổi range(1) thành range(4).',
+      'Mỗi lượt lặp Robot tiến 1 ô (move()) và nhặt 1 hũ trân châu (pick()).',
+      'Vì có 4 hũ liên tiếp, hãy viết for i in range(4): kèm move() và pick(), sau đó move() thêm 1 bước về đích.',
     ],
   },
   {
     id: 'ch3-lv2',
     chapterId: 'ch3',
     order: 2,
-    title: 'Thoát khỏi vòng lặp vô hạn',
+    title: 'Thoát khỏi vòng lặp vô hạn khi giao trà',
     descriptionVi:
-      'Hãy chạy thử đoạn code bên dưới — Robot đang bị kẹt trong vòng lặp while! Quan sát giá trị biến so_buoc và sửa đúng 1 dòng để Robot nhặt tinh thể và về đích.',
+      'Robot giao hàng cần đi 4 bước bằng while so_buoc > 0: để nhặt hũ topping rồi về đích. Nhớ giảm biến so_buoc -= 1 trong mỗi lượt để tránh lặp vô hạn!',
     editorMode: 'debug',
     starterCode: [
-      '# Tiến 4 bước tới tinh thể, nhặt rồi bước về ô đích',
+      '# Tiến 4 bước tới nguyên liệu, nhặt rồi bước về ô đích',
       'so_buoc = 4',
       'while so_buoc > 0:',
       '    move()',
@@ -99,17 +147,17 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 7, maxSteps: 22 },
     hintsVi: [
-      'Mỗi khi Robot bước đi 1 ô, biến so_buoc cần giảm đi 1 đơn vị.',
-      'Hãy sửa dòng 5 từ so_buoc += 0 thành so_buoc -= 1.',
+      'Mỗi khi Robot bước đi 1 ô, biến so_buoc cần giảm đi 1 đơn vị để điều kiện so_buoc > 0 sớm thành Sai.',
+      'Hãy dùng so_buoc = 4, while so_buoc > 0: move() và so_buoc -= 1, sau vòng lặp gọi pick() rồi move().',
     ],
   },
   {
     id: 'ch3-lv3',
     chapterId: 'ch3',
     order: 3,
-    title: 'Tuần tra 3 cạnh đảo bằng while lồng for',
+    title: 'Đi 3 cạnh đảo gom nguyên liệu (vòng lặp lồng)',
     descriptionVi:
-      'Ba viên pha lê nằm ngay ở ba góc của hòn đảo hình chữ C. Hãy kết hợp vòng lặp for 3 lần với while not is_blocked(): để Robot tự đi tới cuối mỗi cạnh, nhặt pha lê, rẽ phải và tiến vào đích!',
+      'Ba hũ nguyên liệu nằm ngay ở 3 góc hòn đảo. Nhớ lại Chương 2: is_blocked() trả về True khi trước mặt là tường, nên while not is_blocked(): nghĩa là cứ đi thẳng khi chưa đụng tường! Hãy lồng while vào trong for 3 lần để nhặt đủ 3 hũ và về đích.',
     editorMode: 'free',
     starterCode: [
       '# Mỗi cạnh: đi thẳng khi chưa bị chặn (while not is_blocked()), nhặt rồi rẽ phải',
@@ -150,20 +198,20 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 8, maxSteps: 52 },
     hintsVi: [
-      'Tư duy theo mẫu lặp: hòn đảo có 3 cạnh giống nhau — mỗi cạnh gồm "đi tới khi gặp tường" (while not is_blocked():), nhặt pha lê rồi rẽ phải.',
-      'Đặt while not is_blocked(): move() kèm pick() và turn_right() bên trong for canh in range(3):. Hết 3 cạnh, Robot hướng thẳng lên ô đích nên chỉ cần thêm 1 lệnh move() bên ngoài!',
+      'Giống B.4 (3 ly × múc vá): hòn đảo có 3 cạnh giống nhau — mỗi cạnh gồm đi tới khi gặp tường (while not is_blocked():), nhặt nguyên liệu rồi rẽ phải.',
+      'Đặt while not is_blocked(): move() kèm pick() và turn_right() bên trong for canh in range(3):. Cuối cùng gọi thêm 1 lệnh move() bên ngoài để vào đích!',
     ],
   },
   {
     id: 'ch3-lv4',
     chapterId: 'ch3',
     order: 4,
-    title: 'Lọc mẫu rỗng với continue',
+    title: 'Bỏ qua hũ rỗng với continue',
     descriptionVi:
-      'Trên đường có 4 mẫu năng lượng [10, 0, 25, 15], trong đó mẫu 0 là mẫu rỗng. Hãy dùng vòng lặp nhặt cả 4 mẫu, dùng continue để bỏ qua mẫu bằng 0 khi cộng dồn vào biến tong, in tong ra màn hình rồi về đích!',
+      'Trên đường có 4 hũ đường [10, 0, 25, 15], trong đó hũ 0 là hũ rỗng. Hãy dùng vòng lặp nhặt cả 4 hũ, dùng continue để bỏ qua hũ bằng 0 khi cộng dồn vào tong, in tong ra màn hình rồi về đích!',
     editorMode: 'free',
     starterCode: [
-      '# Dùng continue để bỏ qua khi gia_tri == 0 và cộng các mẫu dương vào tong',
+      '# Dùng continue để bỏ qua khi gia_tri == 0 và cộng các hũ dương vào tong',
       'tong = 0',
     ].join('\n'),
     referenceSolution: [
@@ -205,7 +253,7 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 10, maxSteps: 34 },
     hintsVi: [
-      'Dùng for i in range(4): để đi qua 4 ô liên tiếp, lưu giá trị từng viên vào gia_tri = pick() và đặt điều kiện lọc gia_tri == 0 trước dòng cộng tổng.',
+      'Dùng for i in range(4): để đi qua 4 ô, lưu giá trị từng hũ vào gia_tri = pick() và kiểm tra if gia_tri == 0: continue trước dòng cộng tổng.',
       'Trong vòng lặp: move(), gia_tri = pick(), if gia_tri == 0: continue, rồi tong += gia_tri. Ngoài vòng lặp: print(tong) và move() về đích!',
     ],
   },

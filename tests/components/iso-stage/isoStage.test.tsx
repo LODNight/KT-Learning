@@ -469,64 +469,202 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('branch-travelling-var')).toHaveAttribute('data-phase', 'routed');
   });
 
-  it('renders travelling loop runner variable cube and accumulator shelf in loop scene', () => {
+  it('renders tea-cups for-loop model with range stop strip, runner var, and accumulator shelf', () => {
     const loopStep = makeStep({
       stepIndex: 1,
       line: 2,
       event: 'loop',
-      loopInfo: { label: 'for luong in range(1, 6)', iteration: 2, total: 5 },
-      variables: { global: { luong: 2, da_tuoi: 1 } },
-      changedVars: ['luong'],
+      loopInfo: {
+        label: 'for ly in range(1, 6)',
+        iteration: 2,
+        total: 5,
+        action: 'iter',
+        depth: 1,
+        kind: 'for',
+        varName: 'ly',
+        items: [1, 2, 3, 4, 5],
+        rangeStop: 6,
+      },
+      variables: { global: { ly: 2, da_pha: 1 } },
+      changedVars: ['ly'],
     });
-    render(<IsoLabStage sceneType="loop" step={loopStep} allSteps={[loopStep]} />);
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'for-garden');
+    render(
+      <IsoLabStage
+        sceneType="loop"
+        visualMode="tea-cups"
+        step={loopStep}
+        allSteps={[loopStep]}
+      />
+    );
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-cups');
+    expect(screen.getByTestId('loop-range-strip')).toBeInTheDocument();
     expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
-    expect(screen.getByTestId('loop-var-cube-da_tuoi')).toBeInTheDocument();
+    expect(screen.getByTestId('loop-var-cube-da_pha')).toBeInTheDocument();
   });
 
-  it('renders 2.5D battery charging tower for while loops and conveyor control for break/continue', () => {
+  it('renders tea-pearls while model, tea-orders continue/break strictly respecting stepIndex, tea-tray nested model, and loop-fallback', () => {
     const whileStep = makeStep({
-      stepIndex: 2,
-      line: 3,
+      stepIndex: 1,
+      line: 2,
       event: 'loop',
-      conditionEval: { expr: 'pin < 100', result: true },
-      loopInfo: { label: 'while pin < 100', iteration: 2 },
-      variables: { global: { pin: 45, lan_sac: 1 } },
-      changedVars: ['pin'],
+      conditionEval: { expr: 'so_va < 3', result: false },
+      loopInfo: {
+        label: 'while so_va < 3',
+        iteration: 3,
+        action: 'exit',
+        depth: 1,
+        kind: 'while',
+      },
+      variables: { global: { so_va: 3 } },
+      changedVars: ['so_va'],
     });
     const { rerender } = render(
-      <IsoLabStage sceneType="loop" step={whileStep} allSteps={[whileStep]} />
+      <IsoLabStage
+        sceneType="loop"
+        visualMode="tea-pearls"
+        step={whileStep}
+        allSteps={[whileStep]}
+      />
     );
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'while-battery');
-    expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-pearls');
+    expect(screen.getByTestId('loop-runner-var')).toHaveAttribute('data-stopped', 'true');
 
+    // Time-travel test: step 0 must NOT see future continue/break at steps 1 and 2
+    const iterStep = makeStep({
+      stepIndex: 0,
+      line: 2,
+      event: 'loop',
+      loopInfo: {
+        label: 'for don in range(1, 7)',
+        iteration: 2,
+        total: 6,
+        action: 'iter',
+        depth: 1,
+        kind: 'for',
+        varName: 'don',
+        items: [1, 2, 3, 4, 5, 6],
+        rangeStop: 7,
+      },
+      variables: { global: { don: 2, da_pha: 1 } },
+    });
     const contStep = makeStep({
       stepIndex: 1,
       line: 4,
       event: 'loop',
-      explanationVi: 'Gặp lệnh continue: chuyển sang lượt lặp tiếp theo.',
-      loopInfo: { label: 'for kien in range(1, 7)', iteration: 3, total: 6 },
-      variables: { global: { kien: 3, dat_chuan: 2 } },
+      loopInfo: {
+        label: 'for don in range(1, 7)',
+        iteration: 3,
+        total: 6,
+        action: 'continue',
+        depth: 1,
+        kind: 'for',
+        varName: 'don',
+      },
+      variables: { global: { don: 3, da_pha: 2 } },
     });
     const breakStep = makeStep({
       stepIndex: 2,
       line: 6,
       event: 'loop',
-      explanationVi: 'Gặp lệnh break: thoát khỏi vòng lặp ngay lập tức.',
-      loopInfo: { label: 'for kien in range(1, 7)', iteration: 5, total: 6 },
-      variables: { global: { kien: 5, dat_chuan: 3 } },
+      loopInfo: {
+        label: 'for don in range(1, 7)',
+        iteration: 5,
+        total: 6,
+        action: 'break',
+        depth: 1,
+        kind: 'for',
+        varName: 'don',
+      },
+      variables: { global: { don: 5, da_pha: 3 } },
+    });
+
+    rerender(
+      <IsoLabStage
+        sceneType="loop"
+        visualMode="tea-orders"
+        step={iterStep}
+        allSteps={[iterStep, contStep, breakStep]}
+      />
+    );
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-orders');
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-state', 'pending');
+    expect(screen.getByTestId('loop-slot-4')).toHaveAttribute('data-state', 'pending');
+
+    rerender(
+      <IsoLabStage
+        sceneType="loop"
+        visualMode="tea-orders"
+        step={breakStep}
+        allSteps={[iterStep, contStep, breakStep]}
+      />
+    );
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-state', 'continue');
+    expect(screen.getByTestId('loop-slot-4')).toHaveAttribute('data-state', 'break');
+    expect(screen.getByTestId('loop-slot-5')).toHaveAttribute('data-state', 'blocked');
+
+    // Nested tea-tray model
+    const outerStep = makeStep({
+      stepIndex: 0,
+      line: 1,
+      event: 'loop',
+      loopInfo: {
+        label: 'for ly in range(1, 4)',
+        iteration: 2,
+        total: 3,
+        action: 'iter',
+        depth: 1,
+        kind: 'for',
+        varName: 'ly',
+      },
+      variables: { global: { ly: 2, so_va: 0 } },
+    });
+    const innerStep = makeStep({
+      stepIndex: 1,
+      line: 3,
+      event: 'loop',
+      loopInfo: {
+        label: 'while so_va < 3',
+        iteration: 2,
+        action: 'iter',
+        depth: 2,
+        kind: 'while',
+      },
+      variables: { global: { ly: 2, so_va: 2 } },
     });
     rerender(
       <IsoLabStage
         sceneType="loop"
-        step={breakStep}
-        allSteps={[contStep, breakStep]}
+        visualMode="tea-tray"
+        step={innerStep}
+        allSteps={[outerStep, innerStep]}
       />
     );
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'conveyor-control');
-    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-state', 'continue');
-    expect(screen.getByTestId('loop-slot-4')).toHaveAttribute('data-state', 'break');
-    expect(screen.getByTestId('loop-slot-5')).toHaveAttribute('data-state', 'blocked');
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-tray');
+
+    // Fallback for decreasing while `so_buoc > 0`
+    const countdownStep = makeStep({
+      stepIndex: 0,
+      line: 2,
+      event: 'loop',
+      conditionEval: { expr: 'so_buoc > 0', result: true },
+      loopInfo: {
+        label: 'while so_buoc > 0',
+        iteration: 1,
+        action: 'iter',
+        depth: 1,
+        kind: 'while',
+      },
+      variables: { global: { so_buoc: 4 } },
+    });
+    rerender(
+      <IsoLabStage
+        sceneType="loop"
+        visualMode="tea-pearls"
+        step={countdownStep}
+        allSteps={[countdownStep]}
+      />
+    );
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'loop-fallback');
   });
 });
 

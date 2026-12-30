@@ -11,6 +11,20 @@ export type LabSceneType =
   | 'oop'
   | 'algo';
 
+export type LoopVisualMode =
+  | 'tea-cups'
+  | 'tea-pearls'
+  | 'tea-orders'
+  | 'tea-tray'
+  | 'loop-fallback';
+
+export interface PredictPrompt {
+  questionVi: string;
+  optionsVi: string[];
+  answerIndex: number;
+  explanationVi: string;
+}
+
 export type EditorMode = 'fill-blank' | 'debug' | 'free';
 
 export interface ChapterMeta {
@@ -30,6 +44,7 @@ export interface LessonGuide {
   syntaxCode: string;
   pitfallVi: string;
   tryItVi: string;
+  predictPrompt?: PredictPrompt;
 }
 
 export interface LessonSpec {
@@ -40,6 +55,7 @@ export interface LessonSpec {
   subtitleVi: string;
   goalVi: string;
   sceneType: LabSceneType;
+  visualMode?: LoopVisualMode;
   starterCode: string;
   lineExplanationsVi: Record<number, string>;
   nextLevelId?: string;
@@ -62,6 +78,7 @@ export interface LevelSpec {
   title: string;
   descriptionVi: string;
   editorMode: EditorMode;
+  prefillStarter?: boolean;
   starterCode: string;
   lockedLines?: number[];
   referenceSolution: string;

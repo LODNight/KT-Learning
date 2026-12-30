@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   CHAPTERS,
+  LEVEL_CATALOG,
   getLessonCatalogByChapter,
   getLevelCatalogByChapter,
 } from '@/content/catalog';
@@ -78,7 +79,9 @@ export function LessonNavDrawer({
         {/* Drawer Header */}
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
           <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--text-ink)]">
-            {mode === 'learn' ? 'Mục lục Bài học (10 chương)' : 'Mục lục Thử thách (39 màn)'}
+            {mode === 'learn'
+              ? `Mục lục Bài học (${CHAPTERS.length} chương)`
+              : `Mục lục Thử thách (${LEVEL_CATALOG.length} màn)`}
           </span>
           <button
             type="button"
@@ -190,8 +193,12 @@ export function LessonNavDrawer({
                             }`}
                           >
                             <span className="min-w-0 truncate">
-                              {mode === 'learn' ? `B.${item.order}` : `M.${item.order}`}:{' '}
-                              {item.title}
+                              {mode === 'learn'
+                                ? `B.${item.order}`
+                                : item.order === 0
+                                  ? 'Đệm'
+                                  : `M.${item.order}`}
+                              : {item.title}
                             </span>
                             {mode === 'play' && itemProgress?.stars ? (
                               <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] font-bold text-[var(--accent-amber)]">

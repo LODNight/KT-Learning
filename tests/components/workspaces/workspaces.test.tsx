@@ -193,6 +193,18 @@ describe('LearnWorkspace', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('lesson-nav-drawer')).not.toBeInTheDocument();
   });
+
+  it('renders optional predict prompt on ch3-l1 guide and reveals feedback without blocking practice CTA', () => {
+    const lesson = LESSONS.find((l) => l.id === 'ch3-l1')!;
+    const guide = getLessonGuide(lesson.id)!;
+    render(<LearnWorkspace lesson={lesson} guide={guide} />);
+
+    expect(screen.getByTestId('lesson-predict-card')).toBeInTheDocument();
+    expect(screen.getByTestId('start-practice-btn')).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId(`predict-option-${guide.predictPrompt!.answerIndex}`));
+    expect(screen.getByTestId('predict-feedback')).toHaveTextContent(/Chính xác/i);
+  });
 });
 
 describe('PlayWorkspace', () => {
@@ -292,6 +304,13 @@ describe('PlayWorkspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Xóa trắng/i }));
     expect(view.state.doc.toString()).toBe('');
+  });
+
+  it('preloads starterCode on bridge level ch3-lv0 (prefillStarter: true)', () => {
+    const bridgeLevel = LEVELS.find((lvl) => lvl.id === 'ch3-lv0')!;
+    const { container } = render(<PlayWorkspace level={bridgeLevel} />);
+    expect(getEditorView(container).state.doc.toString()).toBe(bridgeLevel.starterCode);
+    expect(screen.getByRole('button', { name: /Khôi phục mẫu/i })).toBeInTheDocument();
   });
 });
 

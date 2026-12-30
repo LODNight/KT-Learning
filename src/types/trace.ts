@@ -141,7 +141,17 @@ export interface TraceStep {
   event: TraceEvent;
   explanationVi: string;
   conditionEval?: { expr: string; result: boolean };
-  loopInfo?: { label: string; iteration: number; total?: number };
+  loopInfo?: {
+    label: string;
+    iteration: number;
+    total?: number;
+    action?: 'iter' | 'continue' | 'break' | 'exit';
+    depth?: number;
+    kind?: 'for' | 'while';
+    varName?: string;
+    items?: PyValue[];
+    rangeStop?: number;
+  };
   variables: VariableSnapshot;
   changedVars: string[];
   callStack: CallFrameSnapshot[];
