@@ -74,25 +74,39 @@ function escapeRegex(value: string): string {
 }
 
 describe('LearnMapPage', () => {
-  it('renders chapter-card elements with links to all visual lessons', () => {
+  it('renders all 10 chapters in sidebar, shows active chapter lessons, and switches chapters on click', () => {
     render(<LearnMapPage />);
 
     const cards = screen.getAllByTestId('chapter-card');
     expect(cards).toHaveLength(CHAPTERS.length);
 
     for (const chapter of CHAPTERS) {
-      expect(screen.getByText(chapter.title)).toBeInTheDocument();
+      expect(screen.getAllByText(chapter.title).length).toBeGreaterThan(0);
     }
 
-    const allLinks = screen.getAllByRole('link');
-    const hrefSet = new Set(allLinks.map((a) => a.getAttribute('href')));
-    for (const lesson of LESSONS) {
-      expect(hrefSet.has(`/learn/${lesson.chapterId}/${lesson.id}`)).toBe(true);
+    // Default active chapter is ch1 when no lessons are completed
+    const ch1Lessons = LESSONS.filter((l) => l.chapterId === 'ch1');
+    for (const lesson of ch1Lessons) {
       expect(screen.getByText(lesson.title)).toBeInTheDocument();
     }
+    expect(screen.getByTestId('chapter-challenge-cta')).toHaveAttribute(
+      'href',
+      '/play/ch1/ch1-lv1'
+    );
+
+    // Clicking Chapter 6 switches the detail panel to ch6 lessons
+    fireEvent.click(cards[5]);
+    const ch6Lessons = LESSONS.filter((l) => l.chapterId === 'ch6');
+    for (const lesson of ch6Lessons) {
+      expect(screen.getByText(lesson.title)).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('chapter-challenge-cta')).toHaveAttribute(
+      'href',
+      '/play/ch6/ch6-lv1'
+    );
   });
 
-  it('marks completed lessons with completion status', () => {
+  it('marks completed lessons and auto-selects the next unfinished chapter', () => {
     useProgressStore.setState({
       progress: {
         'ch1-l1': {
@@ -109,6 +123,10 @@ describe('LearnMapPage', () => {
 
     const completedBadge = screen.getByTestId('lesson-completed-ch1-l1');
     expect(completedBadge).toBeInTheDocument();
+    expect(screen.getByTestId('learn-resume-cta')).toHaveAttribute(
+      'href',
+      '/learn/ch1/ch1-l2'
+    );
   });
 });
 
