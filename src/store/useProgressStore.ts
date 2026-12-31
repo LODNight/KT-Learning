@@ -44,7 +44,21 @@ function clampStars(stars: number): 0 | 1 | 2 | 3 {
   return 3;
 }
 
-const pendingSyncIds = new Set<string>();
+let pendingSyncRev = 0;
+const pendingSyncVersions = new Map<string, number>();
+
+function markPendingSync(itemId: string): void {
+  pendingSyncRev += 1;
+  pendingSyncVersions.set(itemId, pendingSyncRev);
+}
+
+function clearSyncedVersions(sentVersions: Map<string, number>): void {
+  for (const [id, sentVersion] of sentVersions) {
+    if (pendingSyncVersions.get(id) === sentVersion) {
+      pendingSyncVersions.delete(id);
+    }
+  }
+}
 
 async function syncProgressIfSignedIn(
   user: UserProfile | null,
@@ -58,10 +72,17 @@ async function syncProgressIfSignedIn(
 
   if (changedItemIds) {
     for (const id of changedItemIds) {
-      pendingSyncIds.add(id);
+      if (!pendingSyncVersions.has(id)) {
+        markPendingSync(id);
+      }
     }
   }
-  const idsToSync = changedItemIds ? Array.from(pendingSyncIds) : undefined;
+  const idsToSync = changedItemIds ? Array.from(pendingSyncVersions.keys()) : undefined;
+  const sentVersions = new Map<string, number>(
+    idsToSync
+      ? idsToSync.map((id) => [id, pendingSyncVersions.get(id)!])
+      : pendingSyncVersions
+  );
 
   setSyncing(true);
   try {
@@ -76,15 +97,9 @@ async function syncProgressIfSignedIn(
       progress,
       idsToSync
     );
-    if (idsToSync) {
-      for (const id of idsToSync) {
-        pendingSyncIds.delete(id);
-      }
-    } else {
-      pendingSyncIds.clear();
-    }
+    clearSyncedVersions(sentVersions);
   } catch {
-    // Keep failed IDs in pendingSyncIds so the next online sync retries them automatically
+    // Keep failed IDs in pendingSyncVersions so the next online sync retries them automatically
   } finally {
     setSyncing(false);
   }
@@ -154,6 +169,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       [lessonId]: updatedItem,
     };
 
+    markPendingSync(lessonId);
     persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
 
@@ -199,6 +215,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       [levelId]: updatedItem,
     };
 
+    markPendingSync(levelId);
     persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
 
@@ -239,7 +256,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       [itemId]: updatedItem,
     };
 
-    pendingSyncIds.add(itemId);
+    markPendingSync(itemId);
     persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
   },
@@ -289,7 +306,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       [levelId]: updatedItem,
     };
 
-    pendingSyncIds.add(levelId);
+    markPendingSync(levelId);
     persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
   },
@@ -321,21 +338,21 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       [levelId]: updatedItem,
     };
 
-    pendingSyncIds.add(levelId);
+    markPendingSync(levelId);
     persistActiveProgress(get().user, nextProgress);
     set({ progress: nextProgress });
   },
 
   flushPendingSync: async () => {
     const user = get().user;
-    if (pendingSyncIds.size === 0 || !user || !isFirebaseConfigured) {
+    if (pendingSyncVersions.size === 0 || !user || !isFirebaseConfigured) {
       return;
     }
     await syncProgressIfSignedIn(
       user,
       get().progress,
       (isSyncing) => set({ isSyncing }),
-      Array.from(pendingSyncIds)
+      Array.from(pendingSyncVersions.keys())
     );
   },
 
@@ -343,7 +360,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
     const prevUser = get().user;
     if (prevUser && prevUser.uid !== user.uid) {
       clearUserLocalProgress(prevUser.uid);
-      pendingSyncIds.clear();
+      pendingSyncVersions.clear();
     }
 
     if (activeSync && activeSync.uid === user.uid) {
@@ -377,6 +394,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
         clearLocalProgress();
         set({ progress: merged, user, isAuthLoading: false });
 
+        const sentVersions = new Map(pendingSyncVersions);
         await syncProgressToCloud(
           user.uid,
           {
@@ -386,7 +404,9 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
           },
           merged
         );
-        pendingSyncIds.clear();
+        if (seq === syncSeq && get().user?.uid === user.uid) {
+          clearSyncedVersions(sentVersions);
+        }
       } catch {
         if (seq !== syncSeq || get().user?.uid !== user.uid) {
           return;
@@ -411,7 +431,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
 
   clearUser: () => {
     const prevUser = get().user;
-    pendingSyncIds.clear();
+    pendingSyncVersions.clear();
     if (!prevUser) {
       set({ isAuthLoading: false, isSyncing: false });
       return;

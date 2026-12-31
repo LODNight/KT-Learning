@@ -378,4 +378,39 @@ describe('useProgressStore telemetry & deferred sync', () => {
     const learnerProfile = await resolveUserProfile(learnerUser);
     expect(learnerProfile).toMatchObject({ uid: 'learner-2', isAdmin: false });
   });
+
+  it('keeps item dirty when a new attempt happens while an earlier flush is in flight', async () => {
+    let resolveFirstFlush!: () => void;
+    const firstFlushPromise = new Promise<void>((resolve) => {
+      resolveFirstFlush = resolve;
+    });
+
+    mockState.syncProgressToCloudSpy
+      .mockImplementationOnce(() => firstFlushPromise)
+      .mockResolvedValueOnce(undefined);
+
+    useProgressStore.getState().recordLevelAttempt('ch1-lv1', false, 'Lỗi 1');
+    const flush1 = useProgressStore.getState().flushPendingSync();
+    await vi.waitFor(() =>
+      expect(mockState.syncProgressToCloudSpy).toHaveBeenCalledTimes(1)
+    );
+    expect(mockState.syncProgressToCloudSpy.mock.calls[0][2]['ch1-lv1'].attempts).toBe(1);
+
+    // Concurrent attempt #2 while flush #1 is still in flight
+    useProgressStore.getState().recordLevelAttempt('ch1-lv1', false, 'Lỗi 2');
+
+    // Finish flush #1; item must remain dirty because revision bumped
+    resolveFirstFlush();
+    await flush1;
+
+    // Next flush must sync attempts: 2
+    await useProgressStore.getState().flushPendingSync();
+    expect(mockState.syncProgressToCloudSpy).toHaveBeenCalledTimes(2);
+    expect(mockState.syncProgressToCloudSpy.mock.calls[1][2]['ch1-lv1']).toMatchObject({
+      attempts: 2,
+      failedAttempts: 2,
+      lastError: 'Lỗi 2',
+    });
+    expect(mockState.syncProgressToCloudSpy.mock.calls[1][3]).toEqual(['ch1-lv1']);
+  });
 });
