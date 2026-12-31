@@ -994,4 +994,68 @@ describe('progress telemetry sanitization & merge', () => {
     expect(merged['ch1-lvl1'].failedAttempts).toBe(2);
     expect(merged['ch1-lvl2'].lastError).toBe('tie error A');
   });
+
+  it('mergeProgressMaps clamps dirty failedAttempts per side, suppresses stale lastError on newer completed legacy doc, and falls back on corrupt non-string lastError', () => {
+    const local: UserProgressMap = {
+      'ch1-dirty': {
+        itemId: 'ch1-dirty',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 1000,
+        attempts: 2,
+        failedAttempts: 5,
+      },
+      'ch1-legacy-win': {
+        itemId: 'ch1-legacy-win',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 1000,
+        lastError: 'NameError',
+      },
+      'ch1-corrupt-err': {
+        itemId: 'ch1-corrupt-err',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 2000,
+        lastError: 123 as unknown as string,
+      },
+    };
+
+    const remote: UserProgressMap = {
+      'ch1-dirty': {
+        itemId: 'ch1-dirty',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 2000,
+        attempts: 10,
+        failedAttempts: 1,
+      },
+      'ch1-legacy-win': {
+        itemId: 'ch1-legacy-win',
+        type: 'level',
+        completed: true,
+        stars: 2,
+        updatedAt: 2000,
+      },
+      'ch1-corrupt-err': {
+        itemId: 'ch1-corrupt-err',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 1000,
+        lastError: 'SyntaxError',
+      },
+    };
+
+    const merged = mergeProgressMaps(local, remote);
+
+    expect(merged['ch1-dirty'].attempts).toBe(10);
+    expect(merged['ch1-dirty'].failedAttempts).toBe(2);
+    expect(merged['ch1-legacy-win'].lastError).toBeNull();
+    expect(merged['ch1-corrupt-err'].lastError).toBe('SyntaxError');
+  });
 });

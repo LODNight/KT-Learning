@@ -2,13 +2,16 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  AlertCircle,
   ArrowDown,
   ArrowUp,
-  Loader2,
   RotateCcw,
 } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminDataProvider';
+import {
+  AdminErrorBanner,
+  AdminErrorState,
+  AdminLoadingState,
+} from '@/components/admin/AdminStateViews';
 import { CHAPTERS } from '@/content/index';
 import {
   computeLevelStats,
@@ -95,38 +98,17 @@ export default function AdminLevelsPage() {
 
   if (isLoading && !dataset) {
     return (
-      <div className="flex min-h-[32vh] flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8 text-center">
-        <Loader2
-          className="h-6 w-6 animate-spin text-[var(--accent-blue)]"
-          aria-hidden="true"
-        />
-        <p className="text-sm font-medium text-[var(--text-muted)]">
-          Đang tải thống kê màn chơi & bài học...
-        </p>
-      </div>
+      <AdminLoadingState message="Đang tải thống kê màn chơi & bài học..." />
     );
   }
 
   if (error && !dataset) {
     return (
-      <div className="flex min-h-[32vh] flex-col items-center justify-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8 text-center">
-        <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]">
-          <AlertCircle className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div className="space-y-1">
-          <h2 className="text-base font-bold text-[var(--text-ink)]">
-            Không thể tải dữ liệu màn chơi
-          </h2>
-          <p className="text-sm text-[var(--text-muted)]">{error}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          className="inline-flex items-center rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110"
-        >
-          Thử lại
-        </button>
-      </div>
+      <AdminErrorState
+        title="Không thể tải dữ liệu màn chơi"
+        error={error}
+        onRetry={() => void refresh()}
+      />
     );
   }
 
@@ -160,19 +142,7 @@ export default function AdminLevelsPage() {
   return (
     <div className="flex flex-col gap-5">
       {error ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-rose-soft)] p-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="text-sm font-medium text-[var(--accent-rose)]">{error}</p>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            className="self-start rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] transition hover:border-[var(--border-strong)] sm:self-auto"
-          >
-            Thử lại
-          </button>
-        </div>
+        <AdminErrorBanner error={error} onRetry={() => void refresh()} />
       ) : null}
 
       <section
@@ -196,7 +166,7 @@ export default function AdminLevelsPage() {
                     onClick={() => setTimeRange(option.value)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                       active
-                        ? 'bg-[var(--accent-blue)] text-white'
+                        ? 'bg-[var(--accent-blue)] text-white [[data-theme=dark]_&]:text-slate-950'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-ink)]'
                     }`}
                   >
@@ -286,19 +256,69 @@ export default function AdminLevelsPage() {
                   <th scope="col" className="px-3 py-3 whitespace-nowrap">
                     Chương
                   </th>
-                  <th scope="col" className="px-3 py-3 text-right">
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortKey === 'opened'
+                        ? sortDir === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                    }
+                    className="px-3 py-3 text-right"
+                  >
                     {renderSortButton('opened', 'Mở')}
                   </th>
-                  <th scope="col" className="px-3 py-3 text-right">
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortKey === 'completed'
+                        ? sortDir === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                    }
+                    className="px-3 py-3 text-right"
+                  >
                     {renderSortButton('completed', 'Qua')}
                   </th>
-                  <th scope="col" className="px-3 py-3 text-right">
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortKey === 'passRate'
+                        ? sortDir === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                    }
+                    className="px-3 py-3 text-right"
+                  >
                     {renderSortButton('passRate', 'Tỉ lệ qua')}
                   </th>
-                  <th scope="col" className="px-3 py-3 text-right">
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortKey === 'failed'
+                        ? sortDir === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                    }
+                    className="px-3 py-3 text-right"
+                  >
                     {renderSortButton('failed', 'Sai TB')}
                   </th>
-                  <th scope="col" className="px-3 py-3 text-right">
+                  <th
+                    scope="col"
+                    aria-sort={
+                      sortKey === 'hints'
+                        ? sortDir === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                    }
+                    className="px-3 py-3 text-right"
+                  >
                     {renderSortButton('hints', 'Gợi ý TB')}
                   </th>
                   <th scope="col" className="px-4 py-3">

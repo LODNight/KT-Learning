@@ -3,8 +3,13 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Loader2, Search, Star } from 'lucide-react';
+import { Search, Star } from 'lucide-react';
 import { useAdminData } from '@/components/admin/AdminDataProvider';
+import {
+  AdminErrorBanner,
+  AdminErrorState,
+  AdminLoadingState,
+} from '@/components/admin/AdminStateViews';
 import { computeUserSummaries } from '@/lib/adminAnalytics';
 
 type UserSortKey = 'lastActiveAt' | 'totalStars' | 'createdAt';
@@ -62,58 +67,23 @@ export default function AdminUsersPage() {
   }, [summaries, query, sortBy]);
 
   if (isLoading && !dataset) {
-    return (
-      <div className="flex min-h-[32vh] flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8 text-center">
-        <Loader2
-          className="h-6 w-6 animate-spin text-[var(--accent-blue)]"
-          aria-hidden="true"
-        />
-        <p className="text-sm font-medium text-[var(--text-muted)]">
-          Đang tải danh sách người học...
-        </p>
-      </div>
-    );
+    return <AdminLoadingState message="Đang tải danh sách người học..." />;
   }
 
   if (error && !dataset) {
     return (
-      <div className="flex min-h-[32vh] flex-col items-center justify-center gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-8 text-center">
-        <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]">
-          <AlertCircle className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div className="space-y-1">
-          <h2 className="text-base font-bold text-[var(--text-ink)]">
-            Không thể tải danh sách người học
-          </h2>
-          <p className="text-sm text-[var(--text-muted)]">{error}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          className="inline-flex items-center rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110"
-        >
-          Thử lại
-        </button>
-      </div>
+      <AdminErrorState
+        title="Không thể tải danh sách người học"
+        error={error}
+        onRetry={() => void refresh()}
+      />
     );
   }
 
   return (
     <div className="flex flex-col gap-5">
       {error ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-rose-soft)] p-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="text-sm font-medium text-[var(--accent-rose)]">{error}</p>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            className="self-start rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-ink)] transition hover:border-[var(--border-strong)] sm:self-auto"
-          >
-            Thử lại
-          </button>
-        </div>
+        <AdminErrorBanner error={error} onRetry={() => void refresh()} />
       ) : null}
 
       <section
@@ -204,7 +174,7 @@ export default function AdminUsersPage() {
                       <td className="px-4 py-3">
                         <Link
                           href={detailHref}
-                          className="group flex flex-col gap-0.5 focus:outline-none"
+                          className="group flex flex-col gap-0.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-blue)]"
                         >
                           <span className="font-bold text-[var(--text-ink)] group-hover:text-[var(--accent-blue)]">
                             {user.displayName}

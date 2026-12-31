@@ -235,6 +235,22 @@ describe('Admin pages', () => {
     expect(stuckIdx).toBeGreaterThanOrEqual(0);
     expect(easyIdx).toBeGreaterThan(stuckIdx);
 
+    // Verify aria-sort on the 5 sortable column headers
+    const sortableLabels = ['Mở', 'Qua', 'Tỉ lệ qua', 'Sai TB', 'Gợi ý TB'];
+    for (const label of sortableLabels) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(btn.closest('th')).toHaveAttribute('aria-sort', 'none');
+    }
+    const passRateBtn = screen.getByRole('button', { name: 'Tỉ lệ qua' });
+    fireEvent.click(passRateBtn);
+    expect(passRateBtn.closest('th')).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.click(passRateBtn);
+    expect(passRateBtn.closest('th')).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByRole('button', { name: 'Mở' }).closest('th')).toHaveAttribute(
+      'aria-sort',
+      'none'
+    );
+
     // Filter to chapter 2 (contains legacy level without telemetry)
     const chapterSelect = screen.getByLabelText(/Lọc theo chương/i);
     fireEvent.change(chapterSelect, { target: { value: 'ch2' } });
@@ -304,5 +320,14 @@ describe('Admin pages', () => {
     expect(await screen.findByText('Nguyễn An')).toBeInTheDocument();
     expect(screen.getByText(/NameError: x is not defined/)).toBeInTheDocument();
     expect(screen.getByText(/x = 5/)).toBeInTheDocument();
+
+    const ch1Lesson1 = LESSONS.filter((l) => l.chapterId === 'ch1')[0];
+    const ch1Level1 = LEVELS.filter((l) => l.chapterId === 'ch1')[0];
+    const lessonRow = screen.getByText(ch1Lesson1.id).closest('li');
+    const levelRow = screen.getByText(ch1Level1.id).closest('li');
+    expect(lessonRow).not.toBeNull();
+    expect(within(lessonRow!).queryByText(/Lần thử:/)).not.toBeInTheDocument();
+    expect(levelRow).not.toBeNull();
+    expect(within(levelRow!).getByText(/Lần thử:/)).toBeInTheDocument();
   });
 });

@@ -170,7 +170,9 @@ export function sanitizeProgressMap(raw: unknown): UserProgressMap {
   return result;
 }
 
-function mergeProgressItems(a: ItemProgress, b: ItemProgress): ItemProgress {
+function mergeProgressItems(rawA: ItemProgress, rawB: ItemProgress): ItemProgress {
+  const a = sanitizeItemProgress(rawA) ?? rawA;
+  const b = sanitizeItemProgress(rawB) ?? rawB;
   const completed = Boolean(a.completed || b.completed);
   const type = a.type ?? b.type;
   const rawStars = Math.max(a.stars, b.stars) as 0 | 1 | 2 | 3;
@@ -219,14 +221,22 @@ function mergeProgressItems(a: ItemProgress, b: ItemProgress): ItemProgress {
   if (type === 'level') {
     const primary = b.updatedAt > a.updatedAt ? b : a;
     const secondary = primary === a ? b : a;
+    const primaryErr = sanitizeLastError(primary.lastError);
+    const secondaryErr = sanitizeLastError(secondary.lastError);
     const chosenError =
-      primary.lastError !== undefined ? primary.lastError : secondary.lastError;
+      primaryErr !== undefined
+        ? primaryErr
+        : secondaryErr !== undefined
+          ? completed
+            ? null
+            : secondaryErr
+          : undefined;
     assignLevelTelemetry(
       merged,
       maxClampedInt(a.attempts, b.attempts, 10000),
       maxClampedInt(a.failedAttempts, b.failedAttempts, 10000),
       maxClampedInt(a.hintsUsed, b.hintsUsed, 20),
-      sanitizeLastError(chosenError)
+      chosenError
     );
   }
 

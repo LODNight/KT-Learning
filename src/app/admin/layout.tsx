@@ -150,7 +150,7 @@ export default function AdminLayout({
           </div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-sm font-semibold text-white [[data-theme=dark]_&]:text-slate-950 transition hover:brightness-110"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Quay về trang chủ</span>
