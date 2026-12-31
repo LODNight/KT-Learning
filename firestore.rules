@@ -6,23 +6,30 @@ rules_version = '2';
 //
 // Collection: users
 // Document ID: {uid} (Firebase Auth UID)
-// Access: Owner-only read/create/update; no delete.
+// Access: Owner or admin read; owner-only create/update; no delete.
 // Fields:
 //   - displayName: string (required, 1..80 chars) - Learner display name
 //   - photoURL: string | null (optional, <= 500 chars, http(s) URL or empty) - Avatar URL
+//   - email: string | null (optional, <= 254 chars) - Private learner email (never exposed on leaderboard)
 //   - theme: string (optional, 'light' | 'dark') - Preferred UI theme
 //   - createdAt: int | timestamp (required, immutable after create) - Profile creation time
 //   - updatedAt: int | timestamp (required) - Last profile update time
 //
 // Collection: users/{uid}/progress
 // Document ID: {itemId} (Lesson or Level ID, 1..64 chars)
-// Access: Owner-only read/create/update; no delete.
+// Access: Owner or admin read (plus admin collectionGroup('progress') read); owner-only create/update; no delete.
 // Fields:
 //   - itemId: string (required, immutable, must match {itemId} path param, 1..64 chars)
 //   - type: string (required, immutable, 'lesson' | 'level') - Content type
 //   - completed: bool (required) - Whether item is completed
 //   - stars: int (required, 0..3; must be 0 if type == 'lesson' or completed == false)
 //   - bestCode: string | null (optional, <= 10000 chars) - Saved Python solution
+//   - firstOpenedAt: int | timestamp (optional, positive timestamp or epoch ms) - First open time
+//   - lastOpenedAt: int | timestamp (optional, positive timestamp or epoch ms) - Most recent open time
+//   - attempts: int (optional, level-only, 0..10000) - Total run attempts
+//   - failedAttempts: int (optional, level-only, 0..10000, <= attempts or 0 if attempts omitted) - Failed run attempts
+//   - hintsUsed: int (optional, level-only, 0..20) - Hints revealed on the level
+//   - lastError: string | null (optional, level-only, <= 300 chars) - Last truncated runtime/check error
 //   - updatedAt: int | timestamp (required) - Last progress update time
 //
 // Collection: leaderboard
@@ -52,6 +59,12 @@ service cloud.firestore {
     // Check if the authenticated user owns the document at {userId}
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user has the admin custom claim
+    function isAdmin() {
+      return isAuthenticated() &&
+        ('admin' in request.auth.token && request.auth.token.admin == true);
     }
 
     // Verify the document contains all required fields
@@ -99,17 +112,56 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidUserProfile(data) {
-      return hasOnlyAllowedFields(['displayName', 'photoURL', 'theme', 'createdAt', 'updatedAt']) &&
+      return hasOnlyAllowedFields(['displayName', 'photoURL', 'email', 'theme', 'createdAt', 'updatedAt']) &&
         hasRequiredFields(['displayName', 'createdAt', 'updatedAt']) &&
         validStringLength(data.displayName, 1, 80) &&
         isValidPhotoURL(data) &&
+        (!('email' in data) ||
+         data.email == null ||
+         (data.email is string && data.email.size() <= 254)) &&
         (!('theme' in data) || data.theme in ['light', 'dark']) &&
         isValidTimestampOrMillis(data.createdAt) &&
         isValidTimestampOrMillis(data.updatedAt);
     }
 
+    // Validate optional telemetry fields allowed only on level progress documents
+    function isValidLevelTelemetry(data) {
+      return (data.type == 'lesson' &&
+              !('attempts' in data) &&
+              !('failedAttempts' in data) &&
+              !('hintsUsed' in data) &&
+              !('lastError' in data)) ||
+        (data.type == 'level' &&
+         (!('attempts' in data) ||
+          (data.attempts is int && data.attempts >= 0 && data.attempts <= 10000)) &&
+         (!('failedAttempts' in data) ||
+          (data.failedAttempts is int &&
+           data.failedAttempts >= 0 &&
+           data.failedAttempts <= 10000 &&
+           (('attempts' in data && data.attempts is int && data.failedAttempts <= data.attempts) ||
+            (!('attempts' in data) && data.failedAttempts == 0)))) &&
+         (!('hintsUsed' in data) ||
+          (data.hintsUsed is int && data.hintsUsed >= 0 && data.hintsUsed <= 20)) &&
+         (!('lastError' in data) ||
+          data.lastError == null ||
+          (data.lastError is string && data.lastError.size() <= 300)));
+    }
+
     function isValidProgress(data, itemId) {
-      return hasOnlyAllowedFields(['itemId', 'type', 'completed', 'stars', 'bestCode', 'updatedAt']) &&
+      return hasOnlyAllowedFields([
+          'itemId',
+          'type',
+          'completed',
+          'stars',
+          'bestCode',
+          'updatedAt',
+          'firstOpenedAt',
+          'lastOpenedAt',
+          'attempts',
+          'failedAttempts',
+          'hintsUsed',
+          'lastError'
+        ]) &&
         hasRequiredFields(['itemId', 'type', 'completed', 'stars', 'updatedAt']) &&
         validStringLength(data.itemId, 1, 64) &&
         data.itemId == itemId &&
@@ -123,6 +175,9 @@ service cloud.firestore {
         (!('bestCode' in data) ||
          data.bestCode == null ||
          (data.bestCode is string && data.bestCode.size() <= 10000)) &&
+        (!('firstOpenedAt' in data) || isValidTimestampOrMillis(data.firstOpenedAt)) &&
+        (!('lastOpenedAt' in data) || isValidTimestampOrMillis(data.lastOpenedAt)) &&
+        isValidLevelTelemetry(data) &&
         isValidTimestampOrMillis(data.updatedAt);
     }
 
@@ -145,24 +200,29 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // User profile documents (owner-only; no delete)
+    // User profile documents (owner or admin read; owner-only write; no delete)
     match /users/{uid} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid) && isValidUserProfile(request.resource.data);
       allow update: if isOwner(uid) &&
         isValidUserProfile(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt']);
       allow delete: if false;
 
-      // User lesson & level progress subcollection (owner-only; no delete)
+      // User lesson & level progress subcollection (owner or admin read; owner-only write; no delete)
       match /progress/{itemId} {
-        allow read: if isOwner(uid);
+        allow read: if isOwner(uid) || isAdmin();
         allow create: if isOwner(uid) && isValidProgress(request.resource.data, itemId);
         allow update: if isOwner(uid) &&
           isValidProgress(request.resource.data, itemId) &&
           areImmutableFieldsUnchanged(['itemId', 'type']);
         allow delete: if false;
       }
+    }
+
+    // Admin read-only access for collectionGroup('progress') queries
+    match /{path=**}/progress/{itemId} {
+      allow read: if isAdmin();
     }
 
     // Public leaderboard documents (public read, strictly NO PII; owner-only write; no delete)
