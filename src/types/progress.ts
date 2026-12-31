@@ -8,6 +8,12 @@ export interface ItemProgress {
   stars: 0 | 1 | 2 | 3;
   bestCode?: string;
   updatedAt: number;
+  attempts?: number;
+  failedAttempts?: number;
+  hintsUsed?: number;
+  firstOpenedAt?: number;
+  lastOpenedAt?: number;
+  lastError?: string | null;
 }
 
 export type UserProgressMap = Record<string, ItemProgress>;
@@ -18,6 +24,7 @@ export interface UserProfile {
   photoURL?: string | null;
   email?: string | null;
   theme?: 'light' | 'dark';
+  isAdmin?: boolean;
   createdAt?: number;
   updatedAt?: number;
 }

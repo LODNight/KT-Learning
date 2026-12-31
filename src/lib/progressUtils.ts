@@ -41,6 +41,62 @@ export function sanitizePhotoURL(url: string | null | undefined): string | null 
   return null;
 }
 
+function sanitizePositiveInt(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return undefined;
+  }
+  const floored = Math.floor(value);
+  return floored > 0 ? floored : undefined;
+}
+
+function sanitizeClampedInt(value: unknown, max: number): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return Math.min(max, Math.max(0, Math.floor(value)));
+}
+
+function sanitizeLastError(value: unknown): string | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed.slice(0, 300) : null;
+}
+
+function maxClampedInt(a: unknown, b: unknown, max: number): number | undefined {
+  const ca = sanitizeClampedInt(a, max);
+  const cb = sanitizeClampedInt(b, max);
+  if (ca === undefined) return cb;
+  if (cb === undefined) return ca;
+  return Math.max(ca, cb);
+}
+
+function assignLevelTelemetry(
+  item: ItemProgress,
+  attempts: number | undefined,
+  failedAttempts: number | undefined,
+  hintsUsed: number | undefined,
+  lastError: string | null | undefined
+): void {
+  if (failedAttempts !== undefined) {
+    const boundedAttempts = attempts === undefined ? failedAttempts : attempts;
+    item.attempts = boundedAttempts;
+    item.failedAttempts = Math.min(failedAttempts, boundedAttempts);
+  } else if (attempts !== undefined) {
+    item.attempts = attempts;
+  }
+  if (hintsUsed !== undefined) {
+    item.hintsUsed = hintsUsed;
+  }
+  if (lastError !== undefined) {
+    item.lastError = lastError;
+  }
+}
+
 export function sanitizeItemProgress(raw: unknown): ItemProgress | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
@@ -71,6 +127,25 @@ export function sanitizeItemProgress(raw: unknown): ItemProgress | null {
 
   if (typeof record.bestCode === 'string') {
     item.bestCode = record.bestCode.slice(0, 10000);
+  }
+
+  const firstOpenedAt = sanitizePositiveInt(record.firstOpenedAt);
+  if (firstOpenedAt !== undefined) {
+    item.firstOpenedAt = firstOpenedAt;
+  }
+  const lastOpenedAt = sanitizePositiveInt(record.lastOpenedAt);
+  if (lastOpenedAt !== undefined) {
+    item.lastOpenedAt = lastOpenedAt;
+  }
+
+  if (record.type === 'level') {
+    assignLevelTelemetry(
+      item,
+      sanitizeClampedInt(record.attempts, 10000),
+      sanitizeClampedInt(record.failedAttempts, 10000),
+      sanitizeClampedInt(record.hintsUsed, 20),
+      sanitizeLastError(record.lastError)
+    );
   }
 
   return item;
@@ -125,6 +200,36 @@ function mergeProgressItems(a: ItemProgress, b: ItemProgress): ItemProgress {
     merged.bestCode = bestCode;
   }
 
+  const aFirst = sanitizePositiveInt(a.firstOpenedAt);
+  const bFirst = sanitizePositiveInt(b.firstOpenedAt);
+  if (aFirst !== undefined && bFirst !== undefined) {
+    merged.firstOpenedAt = Math.min(aFirst, bFirst);
+  } else if (aFirst !== undefined || bFirst !== undefined) {
+    merged.firstOpenedAt = aFirst ?? bFirst;
+  }
+
+  const aLast = sanitizePositiveInt(a.lastOpenedAt);
+  const bLast = sanitizePositiveInt(b.lastOpenedAt);
+  if (aLast !== undefined && bLast !== undefined) {
+    merged.lastOpenedAt = Math.max(aLast, bLast);
+  } else if (aLast !== undefined || bLast !== undefined) {
+    merged.lastOpenedAt = aLast ?? bLast;
+  }
+
+  if (type === 'level') {
+    const primary = b.updatedAt > a.updatedAt ? b : a;
+    const secondary = primary === a ? b : a;
+    const chosenError =
+      primary.lastError !== undefined ? primary.lastError : secondary.lastError;
+    assignLevelTelemetry(
+      merged,
+      maxClampedInt(a.attempts, b.attempts, 10000),
+      maxClampedInt(a.failedAttempts, b.failedAttempts, 10000),
+      maxClampedInt(a.hintsUsed, b.hintsUsed, 20),
+      sanitizeLastError(chosenError)
+    );
+  }
+
   return merged;
 }
 
@@ -142,9 +247,9 @@ export function mergeProgressMaps(
     if (localItem && remoteItem) {
       merged[key] = mergeProgressItems(localItem, remoteItem);
     } else if (localItem) {
-      merged[key] = { ...localItem };
+      merged[key] = sanitizeItemProgress(localItem) ?? { ...localItem };
     } else if (remoteItem) {
-      merged[key] = { ...remoteItem };
+      merged[key] = sanitizeItemProgress(remoteItem) ?? { ...remoteItem };
     }
   }
 

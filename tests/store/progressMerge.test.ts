@@ -120,6 +120,7 @@ import {
   saveLocalProgress,
   syncProgressToCloud,
 } from '@/lib/firebase/progressSync';
+import { sanitizeItemProgress } from '@/lib/progressUtils';
 import { isFirebaseConfigured, getFirebaseAuth, getFirebaseDb } from '@/lib/firebase/config';
 import {
   signOutUser,
@@ -707,5 +708,290 @@ describe('cloud sync, leaderboard PII guard, and auth fallback', () => {
     ]);
 
     expect(mockGetDocs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('progress telemetry sanitization & merge', () => {
+  it('sanitizeItemProgress preserves legacy items with no telemetry fields omitted', () => {
+    const legacy = sanitizeItemProgress({
+      itemId: 'ch1-lvl1',
+      type: 'level',
+      completed: true,
+      stars: 3,
+      bestCode: 'move()',
+      updatedAt: 1000,
+    });
+
+    expect(legacy).toEqual({
+      itemId: 'ch1-lvl1',
+      type: 'level',
+      completed: true,
+      stars: 3,
+      bestCode: 'move()',
+      updatedAt: 1000,
+    });
+    expect('attempts' in legacy!).toBe(false);
+    expect('failedAttempts' in legacy!).toBe(false);
+    expect('hintsUsed' in legacy!).toBe(false);
+    expect('firstOpenedAt' in legacy!).toBe(false);
+    expect('lastOpenedAt' in legacy!).toBe(false);
+    expect('lastError' in legacy!).toBe(false);
+  });
+
+  it('sanitizeItemProgress clamps telemetry bounds, enforces failedAttempts <= attempts, truncates lastError, and strips lesson counters', () => {
+    const longError = '  ' + 'E'.repeat(350) + '  ';
+    const level = sanitizeItemProgress({
+      itemId: 'ch1-lvl2',
+      type: 'level',
+      completed: false,
+      stars: 0,
+      updatedAt: 2000,
+      attempts: 15000,
+      failedAttempts: 20000,
+      hintsUsed: 42,
+      firstOpenedAt: 1000.9,
+      lastOpenedAt: 2000.4,
+      lastError: longError,
+    });
+
+    expect(level).toEqual({
+      itemId: 'ch1-lvl2',
+      type: 'level',
+      completed: false,
+      stars: 0,
+      updatedAt: 2000,
+      attempts: 10000,
+      failedAttempts: 10000,
+      hintsUsed: 20,
+      firstOpenedAt: 1000,
+      lastOpenedAt: 2000,
+      lastError: 'E'.repeat(300),
+    });
+
+    const clampedToAttempts = sanitizeItemProgress({
+      itemId: 'ch1-lvl3',
+      type: 'level',
+      completed: false,
+      stars: 0,
+      updatedAt: 2000,
+      attempts: 2,
+      failedAttempts: 5,
+      hintsUsed: -3,
+      firstOpenedAt: 0,
+      lastOpenedAt: -10,
+      lastError: '   ',
+    });
+
+    expect(clampedToAttempts).toEqual({
+      itemId: 'ch1-lvl3',
+      type: 'level',
+      completed: false,
+      stars: 0,
+      updatedAt: 2000,
+      attempts: 2,
+      failedAttempts: 2,
+      hintsUsed: 0,
+      lastError: null,
+    });
+    expect('firstOpenedAt' in clampedToAttempts!).toBe(false);
+    expect('lastOpenedAt' in clampedToAttempts!).toBe(false);
+
+    const inferredAttempts = sanitizeItemProgress({
+      itemId: 'ch1-lvl4',
+      type: 'level',
+      completed: false,
+      stars: 0,
+      updatedAt: 2000,
+      failedAttempts: 4,
+    });
+    expect(inferredAttempts).toMatchObject({
+      attempts: 4,
+      failedAttempts: 4,
+    });
+
+    const lesson = sanitizeItemProgress({
+      itemId: 'ch1-l1',
+      type: 'lesson',
+      completed: true,
+      stars: 0,
+      updatedAt: 3000,
+      attempts: 5,
+      failedAttempts: 2,
+      hintsUsed: 3,
+      firstOpenedAt: 1200,
+      lastOpenedAt: 3000,
+      lastError: 'should be stripped',
+    });
+
+    expect(lesson).toEqual({
+      itemId: 'ch1-l1',
+      type: 'lesson',
+      completed: true,
+      stars: 0,
+      updatedAt: 3000,
+      firstOpenedAt: 1200,
+      lastOpenedAt: 3000,
+    });
+    expect('attempts' in lesson!).toBe(false);
+    expect('failedAttempts' in lesson!).toBe(false);
+    expect('hintsUsed' in lesson!).toBe(false);
+    expect('lastError' in lesson!).toBe(false);
+  });
+
+  it('mergeProgressMaps merges telemetry across local and remote while keeping legacy pairs clean', () => {
+    const local: UserProgressMap = {
+      'ch1-lvl1': {
+        itemId: 'ch1-lvl1',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 1000,
+        attempts: 4,
+        failedAttempts: 4,
+        hintsUsed: 1,
+        firstOpenedAt: 900,
+        lastOpenedAt: 1000,
+        lastError: 'NameError: x is not defined',
+      },
+      'ch1-legacy': {
+        itemId: 'ch1-legacy',
+        type: 'level',
+        completed: true,
+        stars: 2,
+        updatedAt: 500,
+      },
+      'ch1-l1': {
+        itemId: 'ch1-l1',
+        type: 'lesson',
+        completed: true,
+        stars: 0,
+        updatedAt: 1500,
+        firstOpenedAt: 1100,
+        lastOpenedAt: 1500,
+      },
+    };
+
+    const remote: UserProgressMap = {
+      'ch1-lvl1': {
+        itemId: 'ch1-lvl1',
+        type: 'level',
+        completed: true,
+        stars: 3,
+        bestCode: 'move()',
+        updatedAt: 2000,
+        attempts: 2,
+        failedAttempts: 1,
+        hintsUsed: 3,
+        firstOpenedAt: 700,
+        lastOpenedAt: 2000,
+        lastError: null,
+      },
+      'ch1-legacy': {
+        itemId: 'ch1-legacy',
+        type: 'level',
+        completed: true,
+        stars: 3,
+        updatedAt: 600,
+      },
+      'ch1-l1': {
+        itemId: 'ch1-l1',
+        type: 'lesson',
+        completed: true,
+        stars: 0,
+        updatedAt: 1800,
+        firstOpenedAt: 800,
+        lastOpenedAt: 1800,
+      },
+    };
+
+    const merged = mergeProgressMaps(local, remote);
+
+    expect(merged['ch1-lvl1']).toEqual({
+      itemId: 'ch1-lvl1',
+      type: 'level',
+      completed: true,
+      stars: 3,
+      bestCode: 'move()',
+      updatedAt: 2000,
+      attempts: 4,
+      failedAttempts: 4,
+      hintsUsed: 3,
+      firstOpenedAt: 700,
+      lastOpenedAt: 2000,
+      lastError: null,
+    });
+
+    expect(merged['ch1-legacy']).toEqual({
+      itemId: 'ch1-legacy',
+      type: 'level',
+      completed: true,
+      stars: 3,
+      updatedAt: 600,
+    });
+    expect('attempts' in merged['ch1-legacy']).toBe(false);
+    expect('lastError' in merged['ch1-legacy']).toBe(false);
+
+    expect(merged['ch1-l1']).toEqual({
+      itemId: 'ch1-l1',
+      type: 'lesson',
+      completed: true,
+      stars: 0,
+      updatedAt: 1800,
+      firstOpenedAt: 800,
+      lastOpenedAt: 1800,
+    });
+    expect('attempts' in merged['ch1-l1']).toBe(false);
+    expect('lastError' in merged['ch1-l1']).toBe(false);
+  });
+
+  it('mergeProgressMaps picks lastError from newer updatedAt and enforces failedAttempts <= attempts on dirty input', () => {
+    const local: UserProgressMap = {
+      'ch1-lvl1': {
+        itemId: 'ch1-lvl1',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 3000,
+        attempts: 2,
+        failedAttempts: 5,
+        lastError: 'local error',
+      },
+      'ch1-lvl2': {
+        itemId: 'ch1-lvl2',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 1000,
+        lastError: 'tie error A',
+      },
+    };
+
+    const remote: UserProgressMap = {
+      'ch1-lvl1': {
+        itemId: 'ch1-lvl1',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 2000,
+        attempts: 1,
+        failedAttempts: 1,
+        lastError: 'remote error',
+      },
+      'ch1-lvl2': {
+        itemId: 'ch1-lvl2',
+        type: 'level',
+        completed: false,
+        stars: 0,
+        updatedAt: 1000,
+        lastError: 'tie error B',
+      },
+    };
+
+    const merged = mergeProgressMaps(local, remote);
+
+    expect(merged['ch1-lvl1'].lastError).toBe('local error');
+    expect(merged['ch1-lvl1'].attempts).toBe(2);
+    expect(merged['ch1-lvl1'].failedAttempts).toBe(2);
+    expect(merged['ch1-lvl2'].lastError).toBe('tie error A');
   });
 });
