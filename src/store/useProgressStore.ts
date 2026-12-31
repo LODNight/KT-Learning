@@ -26,6 +26,10 @@ export interface ProgressStoreState {
   hydrateFromLocal: () => void;
   markLessonCompleted: (lessonId: string) => void;
   recordLevelResult: (levelId: string, stars: 0 | 1 | 2 | 3, code: string) => void;
+  markItemOpened: (itemId: string, type: 'lesson' | 'level') => void;
+  recordLevelAttempt: (levelId: string, passed: boolean, errorMessage: string | null) => void;
+  recordHintUsed: (levelId: string, revealedCount: number) => void;
+  flushPendingSync: () => Promise<void>;
   syncOnLogin: (user: UserProfile) => Promise<void>;
   clearUser: () => void;
   exportProgressJson: () => string;
@@ -64,7 +68,11 @@ async function syncProgressIfSignedIn(
     const { syncProgressToCloud } = await import('@/lib/firebase/progressSync');
     await syncProgressToCloud(
       user.uid,
-      { displayName: user.displayName, photoURL: user.photoURL ?? null },
+      {
+        displayName: user.displayName,
+        photoURL: user.photoURL ?? null,
+        email: user.email ?? null,
+      },
       progress,
       idsToSync
     );
@@ -91,6 +99,21 @@ function persistActiveProgress(user: UserProfile | null, progress: UserProgressM
   } else {
     saveLocalProgress(progress);
   }
+}
+
+function copyDefinedTelemetry(
+  target: ItemProgress,
+  source: ItemProgress | undefined,
+  includeLevelCounters: boolean
+): void {
+  if (!source) return;
+  if (source.firstOpenedAt !== undefined) target.firstOpenedAt = source.firstOpenedAt;
+  if (source.lastOpenedAt !== undefined) target.lastOpenedAt = source.lastOpenedAt;
+  if (!includeLevelCounters) return;
+  if (source.attempts !== undefined) target.attempts = source.attempts;
+  if (source.failedAttempts !== undefined) target.failedAttempts = source.failedAttempts;
+  if (source.hintsUsed !== undefined) target.hintsUsed = source.hintsUsed;
+  if (source.lastError !== undefined) target.lastError = source.lastError;
 }
 
 export const useProgressStore = create<ProgressStoreState>((set, get) => ({
@@ -124,6 +147,7 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
     if (existing?.bestCode !== undefined) {
       updatedItem.bestCode = existing.bestCode;
     }
+    copyDefinedTelemetry(updatedItem, existing, false);
 
     const nextProgress: UserProgressMap = {
       ...current,
@@ -165,6 +189,10 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
     if (bestCode !== undefined) {
       updatedItem.bestCode = bestCode;
     }
+    copyDefinedTelemetry(updatedItem, existing, true);
+    if (earnedStars > 0) {
+      updatedItem.lastError = null;
+    }
 
     const nextProgress: UserProgressMap = {
       ...current,
@@ -179,6 +207,135 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
       nextProgress,
       (isSyncing) => set({ isSyncing }),
       [levelId]
+    );
+  },
+
+  markItemOpened: (itemId: string, type: 'lesson' | 'level') => {
+    const now = Date.now();
+    const current = get().progress;
+    const existing = current[itemId];
+    const resolvedType = existing?.type ?? type;
+
+    const updatedItem: ItemProgress = {
+      itemId,
+      type: resolvedType,
+      completed: existing?.completed ?? false,
+      stars: existing?.stars ?? 0,
+      updatedAt: existing?.updatedAt ?? now,
+    };
+
+    if (existing?.bestCode !== undefined) {
+      updatedItem.bestCode = existing.bestCode;
+    }
+    copyDefinedTelemetry(updatedItem, existing, resolvedType === 'level');
+    updatedItem.firstOpenedAt =
+      existing?.firstOpenedAt && existing.firstOpenedAt > 0
+        ? existing.firstOpenedAt
+        : now;
+    updatedItem.lastOpenedAt = now;
+
+    const nextProgress: UserProgressMap = {
+      ...current,
+      [itemId]: updatedItem,
+    };
+
+    pendingSyncIds.add(itemId);
+    persistActiveProgress(get().user, nextProgress);
+    set({ progress: nextProgress });
+  },
+
+  recordLevelAttempt: (levelId: string, passed: boolean, errorMessage: string | null) => {
+    const now = Date.now();
+    const current = get().progress;
+    const existing = current[levelId];
+    const attempts = Math.min(10000, (existing?.attempts ?? 0) + 1);
+    const prevFailed = existing?.failedAttempts ?? 0;
+    const failedAttempts = passed
+      ? Math.min(attempts, prevFailed)
+      : Math.min(attempts, prevFailed + 1);
+    const trimmedError = errorMessage?.trim();
+    const lastError = passed
+      ? null
+      : trimmedError
+        ? trimmedError.slice(0, 300)
+        : null;
+
+    const updatedItem: ItemProgress = {
+      itemId: levelId,
+      type: 'level',
+      completed: existing?.completed ?? false,
+      stars: existing?.stars ?? 0,
+      updatedAt: now,
+      attempts,
+      failedAttempts,
+      lastError,
+    };
+
+    if (existing?.bestCode !== undefined) {
+      updatedItem.bestCode = existing.bestCode;
+    }
+    if (existing?.hintsUsed !== undefined) {
+      updatedItem.hintsUsed = existing.hintsUsed;
+    }
+    if (existing?.firstOpenedAt !== undefined) {
+      updatedItem.firstOpenedAt = existing.firstOpenedAt;
+    }
+    if (existing?.lastOpenedAt !== undefined) {
+      updatedItem.lastOpenedAt = existing.lastOpenedAt;
+    }
+
+    const nextProgress: UserProgressMap = {
+      ...current,
+      [levelId]: updatedItem,
+    };
+
+    pendingSyncIds.add(levelId);
+    persistActiveProgress(get().user, nextProgress);
+    set({ progress: nextProgress });
+  },
+
+  recordHintUsed: (levelId: string, revealedCount: number) => {
+    const now = Date.now();
+    const current = get().progress;
+    const existing = current[levelId];
+    const safeCount = Math.max(0, Math.floor(revealedCount));
+    const hintsUsed = Math.min(20, Math.max(existing?.hintsUsed ?? 0, safeCount));
+
+    const updatedItem: ItemProgress = {
+      itemId: levelId,
+      type: 'level',
+      completed: existing?.completed ?? false,
+      stars: existing?.stars ?? 0,
+      updatedAt: now,
+      hintsUsed,
+    };
+
+    if (existing?.bestCode !== undefined) {
+      updatedItem.bestCode = existing.bestCode;
+    }
+    copyDefinedTelemetry(updatedItem, existing, true);
+    updatedItem.hintsUsed = hintsUsed;
+
+    const nextProgress: UserProgressMap = {
+      ...current,
+      [levelId]: updatedItem,
+    };
+
+    pendingSyncIds.add(levelId);
+    persistActiveProgress(get().user, nextProgress);
+    set({ progress: nextProgress });
+  },
+
+  flushPendingSync: async () => {
+    const user = get().user;
+    if (pendingSyncIds.size === 0 || !user || !isFirebaseConfigured) {
+      return;
+    }
+    await syncProgressIfSignedIn(
+      user,
+      get().progress,
+      (isSyncing) => set({ isSyncing }),
+      Array.from(pendingSyncIds)
     );
   },
 
@@ -222,7 +379,11 @@ export const useProgressStore = create<ProgressStoreState>((set, get) => ({
 
         await syncProgressToCloud(
           user.uid,
-          { displayName: user.displayName, photoURL: user.photoURL ?? null },
+          {
+            displayName: user.displayName,
+            photoURL: user.photoURL ?? null,
+            email: user.email ?? null,
+          },
           merged
         );
         pendingSyncIds.clear();

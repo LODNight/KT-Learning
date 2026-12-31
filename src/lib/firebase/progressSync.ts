@@ -55,9 +55,20 @@ export async function fetchRemoteProgress(uid: string): Promise<UserProgressMap>
   return sanitizeProgressMap(remoteMap);
 }
 
+function sanitizeEmail(email: string | null | undefined): string | null {
+  if (typeof email !== 'string') {
+    return null;
+  }
+  const trimmed = email.trim();
+  if (!trimmed || trimmed.length > 254 || !trimmed.includes('@')) {
+    return null;
+  }
+  return trimmed;
+}
+
 export async function syncProgressToCloud(
   uid: string,
-  profile: Pick<UserProfile, 'displayName' | 'photoURL'>,
+  profile: Pick<UserProfile, 'displayName' | 'photoURL' | 'email'>,
   progress: UserProgressMap,
   changedItemIds?: string[]
 ): Promise<void> {
@@ -78,18 +89,20 @@ export async function syncProgressToCloud(
   if (!changedItemIds) {
     const userRef = doc(db, 'users', uid);
     const userSnap = await getDoc(userRef);
+    const userPayload: Record<string, unknown> = {
+      displayName,
+      photoURL,
+      updatedAt: now,
+    };
+    if (profile.email !== undefined) {
+      userPayload.email = sanitizeEmail(profile.email);
+    }
     writes.push(
       userSnap.exists()
-        ? updateDoc(userRef, {
-            displayName,
-            photoURL,
-            updatedAt: now,
-          })
+        ? updateDoc(userRef, userPayload)
         : setDoc(userRef, {
-            displayName,
-            photoURL,
+            ...userPayload,
             createdAt: now,
-            updatedAt: now,
           })
     );
   }
@@ -111,6 +124,18 @@ export async function syncProgressToCloud(
     };
     if (item.bestCode !== undefined) {
       payload.bestCode = item.bestCode.slice(0, 10000);
+    }
+    if (item.firstOpenedAt !== undefined) {
+      payload.firstOpenedAt = item.firstOpenedAt;
+    }
+    if (item.lastOpenedAt !== undefined) {
+      payload.lastOpenedAt = item.lastOpenedAt;
+    }
+    if (item.type === 'level') {
+      if (item.attempts !== undefined) payload.attempts = item.attempts;
+      if (item.failedAttempts !== undefined) payload.failedAttempts = item.failedAttempts;
+      if (item.hintsUsed !== undefined) payload.hintsUsed = item.hintsUsed;
+      if (item.lastError !== undefined) payload.lastError = item.lastError;
     }
     return setDoc(itemRef, payload);
   });

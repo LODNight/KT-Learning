@@ -29,6 +29,23 @@ export function toUserProfile(user: User, overrideDisplayName?: string): UserPro
   };
 }
 
+export async function resolveUserProfile(
+  user: User,
+  overrideDisplayName?: string
+): Promise<UserProfile> {
+  let isAdmin = false;
+  try {
+    const tokenResult = await user.getIdTokenResult();
+    isAdmin = Boolean(tokenResult.claims.admin);
+  } catch {
+    isAdmin = false;
+  }
+  return {
+    ...toUserProfile(user, overrideDisplayName),
+    isAdmin,
+  };
+}
+
 export async function signInWithGoogle(): Promise<UserProfile> {
   const auth = getFirebaseAuth();
   if (!auth) {
@@ -37,7 +54,7 @@ export async function signInWithGoogle(): Promise<UserProfile> {
 
   const provider = new GoogleAuthProvider();
   const credential = await signInWithPopup(auth, provider);
-  return toUserProfile(credential.user);
+  return resolveUserProfile(credential.user);
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<UserProfile> {
@@ -47,7 +64,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
   }
 
   const credential = await signInWithEmailAndPassword(auth, email, password);
-  return toUserProfile(credential.user);
+  return resolveUserProfile(credential.user);
 }
 
 export async function signUpWithEmail(
@@ -67,14 +84,14 @@ export async function signUpWithEmail(
     if (trimmedName) {
       await updateProfile(credential.user, { displayName: trimmedName });
     }
-    const profile = toUserProfile(credential.user, trimmedName);
+    const profile = await resolveUserProfile(credential.user, trimmedName);
     isSigningUp = false;
     emitAuthState(profile);
     return profile;
   } catch (err) {
     isSigningUp = false;
     if (auth.currentUser) {
-      emitAuthState(toUserProfile(auth.currentUser));
+      emitAuthState(await resolveUserProfile(auth.currentUser));
     }
     throw err;
   } finally {
@@ -97,15 +114,29 @@ export function subscribeAuthState(cb: (user: UserProfile | null) => void): () =
     return () => {};
   }
 
+  let active = true;
+  let eventSeq = 0;
+
   authListeners.add(cb);
   const unsubscribeFirebase = onAuthStateChanged(auth, (fbUser) => {
     if (isSigningUp) {
       return;
     }
-    cb(fbUser ? toUserProfile(fbUser) : null);
+    const seq = ++eventSeq;
+    if (!fbUser) {
+      if (active) cb(null);
+      return;
+    }
+    void resolveUserProfile(fbUser).then((profile) => {
+      if (!active || seq !== eventSeq || isSigningUp) {
+        return;
+      }
+      cb(profile);
+    });
   });
 
   return () => {
+    active = false;
     authListeners.delete(cb);
     unsubscribeFirebase();
   };

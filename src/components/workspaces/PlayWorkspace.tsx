@@ -117,6 +117,12 @@ export function PlayWorkspace({
   const recordLevelResult = useProgressStore(
     (state) => state.recordLevelResult
   );
+  const markItemOpened = useProgressStore((state) => state.markItemOpened);
+  const recordLevelAttempt = useProgressStore(
+    (state) => state.recordLevelAttempt
+  );
+  const recordHintUsed = useProgressStore((state) => state.recordHintUsed);
+  const flushPendingSync = useProgressStore((state) => state.flushPendingSync);
 
   // Only bridge levels flagged with prefillStarter preload starterCode + lockedLines; all others stay blank.
   const initialCode = level.prefillStarter ? level.starterCode : '';
@@ -156,6 +162,23 @@ export function PlayWorkspace({
     (totalSteps === 0 || isAtFinalStep || Boolean(execution?.error));
 
   useEffect(() => {
+    markItemOpened(level.id, 'level');
+  }, [level.id, markItemOpened]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void flushPendingSync();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      void flushPendingSync();
+    };
+  }, [flushPendingSync]);
+
+  useEffect(() => {
     if (!isPlaying || totalSteps <= 1) return;
     const intervalMs = Math.round(800 / speed);
     const timer = window.setInterval(() => {
@@ -190,6 +213,10 @@ export function PlayWorkspace({
   const handleRun = () => {
     const result = runPython(code, level.initialWorld);
     const evalResult = evaluateLevel(level, code, result, usedHints);
+    const errMsg =
+      result.error?.messageVi ??
+      (evalResult.passed ? null : evalResult.reasonsVi[0] ?? null);
+    recordLevelAttempt(level.id, evalResult.passed, errMsg);
     executedCodeRef.current = code;
     setExecution(result);
     setEvaluation(evalResult);
@@ -245,7 +272,11 @@ export function PlayWorkspace({
   };
 
   const handleRevealNextHint = () => {
-    setRevealedHints((prev) => Math.min(level.hintsVi.length, prev + 1));
+    const nextCount = Math.min(level.hintsVi.length, revealedHints + 1);
+    setRevealedHints(nextCount);
+    if (nextCount > revealedHints) {
+      recordHintUsed(level.id, nextCount);
+    }
   };
 
   const handleReplay = () => {

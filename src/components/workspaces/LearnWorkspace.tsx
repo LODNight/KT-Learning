@@ -125,6 +125,8 @@ export function LearnWorkspace({
   const markLessonCompleted = useProgressStore(
     (state) => state.markLessonCompleted
   );
+  const markItemOpened = useProgressStore((state) => state.markItemOpened);
+  const flushPendingSync = useProgressStore((state) => state.flushPendingSync);
 
   // Module 1 (I Do): Start with guided core-concept walkthrough, then transition to preloaded 2.5D Lab.
   const [stage, setStage] = useState<LearnStage>(guide ? 'guide' : 'practice');
@@ -141,6 +143,23 @@ export function LearnWorkspace({
   useEffect(() => {
     setSelectedPredict(null);
   }, [lesson.id]);
+
+  useEffect(() => {
+    markItemOpened(lesson.id, 'lesson');
+  }, [lesson.id, markItemOpened]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void flushPendingSync();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      void flushPendingSync();
+    };
+  }, [flushPendingSync]);
 
   // Live 2.5D preview trace for Stage 1 (1. Kiến thức) so concepts are visual-first
   const previewTrace = useMemo(() => runPython(lesson.starterCode).steps, [lesson.starterCode]);
