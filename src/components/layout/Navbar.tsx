@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Shield,
   Star,
   Sun,
   Trophy,
@@ -104,6 +105,24 @@ export function Navbar() {
                   </Link>
                 );
               })}
+              {user?.isAdmin === true && (
+                <Link
+                  href="/admin"
+                  aria-current={
+                    pathname === '/admin' || pathname.startsWith('/admin/')
+                      ? 'page'
+                      : undefined
+                  }
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    pathname === '/admin' || pathname.startsWith('/admin/')
+                      ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                      : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]'
+                  }`}
+                >
+                  <Shield className="h-4 w-4" aria-hidden="true" />
+                  <span>Admin</span>
+                </Link>
+              )}
             </nav>
           </div>
 
@@ -218,6 +237,25 @@ export function Navbar() {
                 <User className="h-4 w-4" aria-hidden="true" />
                 <span>Hồ sơ học tập</span>
               </Link>
+              {user?.isAdmin === true && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-current={
+                    pathname === '/admin' || pathname.startsWith('/admin/')
+                      ? 'page'
+                      : undefined
+                  }
+                  className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                    pathname === '/admin' || pathname.startsWith('/admin/')
+                      ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                      : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]'
+                  }`}
+                >
+                  <Shield className="h-4 w-4" aria-hidden="true" />
+                  <span>Admin</span>
+                </Link>
+              )}
             </div>
           </nav>
         )}
