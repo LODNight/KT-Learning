@@ -11,6 +11,7 @@ import {
 } from '@/components/iso-stage/isoMath';
 import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
 import { IsoPuzzleStage } from '@/components/iso-stage/IsoPuzzleStage';
+import { runPython } from '@/engine/python';
 import { createEmptyWorldState, type TraceStep, type WorldState } from '@/types/trace';
 import type { LabSceneType } from '@/types/content';
 
@@ -665,6 +666,63 @@ describe('IsoLabStage', () => {
       />
     );
     expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'loop-fallback');
+  });
+
+  it('tracks real ch3-l4 nested loop trace accurately even on non-loop assign steps (step 24/30)', () => {
+    const code = [
+      'for ly in range(1, 4):',
+      '    so_va = 0',
+      '    while so_va < 3:',
+      '        so_va += 1',
+      '    print("Xong ly", ly)',
+    ].join('\n');
+    const trace = runPython(code).steps;
+    expect(trace.length).toBe(30);
+
+    // Step index 23 (display 24/30): `so_va += 1` inside ly=3, first scoop -> assign event with loopInfo undefined
+    const step24 = trace[23];
+    expect(step24.loopInfo).toBeUndefined();
+    const { rerender } = render(
+      <IsoLabStage sceneType="loop" visualMode="tea-tray" step={step24} allSteps={trace} />
+    );
+
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-tray');
+    expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-scoops', '3');
+    expect(screen.getByTestId('loop-slot-1')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByTestId('loop-slot-1')).toHaveAttribute('data-scoops', '3');
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-state', 'active');
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-scoops', '1');
+    expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
+
+    // Final step: all 3 cups done with 3 scoops each
+    const lastStep = trace[trace.length - 1];
+    rerender(
+      <IsoLabStage sceneType="loop" visualMode="tea-tray" step={lastStep} allSteps={trace} />
+    );
+    expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-scoops', '3');
+    expect(screen.getByTestId('loop-slot-1')).toHaveAttribute('data-scoops', '3');
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-scoops', '3');
+  });
+
+  it('shows cups 2 and 3 as empty (0 scoops) when so_va = 0 is mistakenly placed outside the for loop', () => {
+    const buggyCode = [
+      'so_va = 0',
+      'for ly in range(1, 4):',
+      '    while so_va < 3:',
+      '        so_va += 1',
+      '    print("Xong ly", ly)',
+    ].join('\n');
+    const trace = runPython(buggyCode).steps;
+    const lastStep = trace[trace.length - 1];
+    render(
+      <IsoLabStage sceneType="loop" visualMode="tea-tray" step={lastStep} allSteps={trace} />
+    );
+
+    expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-scoops', '3');
+    expect(screen.getByTestId('loop-slot-1')).toHaveAttribute('data-scoops', '0');
+    expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-scoops', '0');
   });
 });
 

@@ -74,9 +74,9 @@ export interface LearnWorkspaceProps {
 
 type LearnStage = 'guide' | 'practice';
 
-/** Renders lightweight inline `code` spans and **bold** spans in Vietnamese mentor copy. */
+/** Renders lightweight inline `code`, **bold**, and *italic* spans in Vietnamese mentor copy. */
 function RichInlineText({ text }: { text: string }) {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return (
     <>
       {parts.map((part, idx) => {
@@ -95,6 +95,13 @@ function RichInlineText({ text }: { text: string }) {
             <strong key={idx} className="font-bold text-[var(--text-ink)]">
               {part.slice(2, -2)}
             </strong>
+          );
+        }
+        if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+          return (
+            <em key={idx} className="italic">
+              {part.slice(1, -1)}
+            </em>
           );
         }
         return <React.Fragment key={idx}>{part}</React.Fragment>;

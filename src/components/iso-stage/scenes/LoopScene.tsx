@@ -265,61 +265,65 @@ export function renderLoopScene({
     );
   };
 
-  const renderLoopHeader = (subtitle: string, showLoopBack = true) => (
-    <g transform="translate(320, 38)">
-      <rect
-        x={-Math.max(118, (loopInfo?.label.length ?? 12) * 4 + 44)}
-        y={-14}
-        width={Math.max(236, (loopInfo?.label.length ?? 12) * 8 + 88)}
-        height={28}
-        rx={14}
-        fill="var(--bg-elevated)"
-        stroke={
-          currentAction === 'break'
-            ? 'var(--accent-rose)'
-            : currentAction === 'continue'
-              ? 'var(--accent-amber)'
-              : currentAction === 'exit'
-                ? 'var(--accent-emerald)'
-                : 'var(--accent-blue)'
-        }
-        strokeWidth={1.5}
-      />
-      <text
-        x={0}
-        y={4}
-        textAnchor="middle"
-        fill="var(--text-ink)"
-        fontSize="11.5"
-        fontWeight="700"
-        className="font-mono"
-      >
-        {loopInfo ? `${truncateText(loopInfo.label, 26)} • ${badgeText}` : 'Sẵn sàng lặp'}
-      </text>
-      {showLoopBack && loopInfo && currentAction !== 'break' && currentAction !== 'exit' && (
+  const renderLoopHeader = (subtitle: string, showLoopBack = true) => {
+    const labelLen = Math.min(loopInfo?.label.length ?? 12, 26);
+    const halfW = Math.max(118, labelLen * 4 + 44);
+    return (
+      <g transform="translate(320, 38)">
+        <rect
+          x={-halfW}
+          y={-14}
+          width={halfW * 2}
+          height={28}
+          rx={14}
+          fill="var(--bg-elevated)"
+          stroke={
+            currentAction === 'break'
+              ? 'var(--accent-rose)'
+              : currentAction === 'continue'
+                ? 'var(--accent-amber)'
+                : currentAction === 'exit'
+                  ? 'var(--accent-emerald)'
+                  : 'var(--accent-blue)'
+          }
+          strokeWidth={1.5}
+        />
         <text
-          x={Math.max(118, (loopInfo.label.length ?? 12) * 4 + 44) + 14}
+          x={0}
           y={4}
-          textAnchor="start"
-          fontSize="10"
+          textAnchor="middle"
+          fill="var(--text-ink)"
+          fontSize="11.5"
           fontWeight="700"
-          fill="var(--accent-blue)"
+          className="font-mono"
         >
-          ↺ quay lại đầu
+          {loopInfo ? `${truncateText(loopInfo.label, 26)} • ${badgeText}` : 'Sẵn sàng lặp'}
         </text>
-      )}
-      <text
-        x={0}
-        y={25}
-        textAnchor="middle"
-        fill="var(--text-muted)"
-        fontSize="10"
-        fontWeight="600"
-      >
-        {subtitle}
-      </text>
-    </g>
-  );
+        {showLoopBack && loopInfo && currentAction !== 'break' && currentAction !== 'exit' && (
+          <text
+            x={halfW + 12}
+            y={4}
+            textAnchor="start"
+            fontSize="10"
+            fontWeight="700"
+            fill="var(--accent-blue)"
+          >
+            ↺ quay lại đầu
+          </text>
+        )}
+        <text
+          x={0}
+          y={25}
+          textAnchor="middle"
+          fill="var(--text-muted)"
+          fontSize="10"
+          fontWeight="600"
+        >
+          {subtitle}
+        </text>
+      </g>
+    );
+  };
 
   const renderStateShelf = (shelfVars: LabVarEntry[]) =>
     shelfVars.length > 0 ? (
@@ -548,7 +552,11 @@ export function renderLoopScene({
     const numVal = typeof runnerVar?.value === 'number' ? runnerVar.value : 0;
     const ratio = Math.min(1, Math.max(0, numVal / targetMax));
     const fillHeight = numVal > 0 ? Math.max(10, Math.round(ratio * 76)) : 0;
-    const isFull = step?.conditionEval?.result === false || numVal >= targetMax;
+    const isLeq = /<=/.test(loopInfo?.label ?? '');
+    const effectiveMax = isLeq ? targetMax + 1 : targetMax;
+    const isFull = step?.conditionEval
+      ? step.conditionEval.result === false
+      : numVal >= effectiveMax;
     const cupColor = isFull ? 'var(--accent-emerald)' : 'var(--accent-blue)';
     const condExpr = step?.conditionEval?.expr ?? loopInfo?.label?.replace(/^while\s+/, '') ?? 'so_va < 3';
     const condResult = step?.conditionEval?.result;
@@ -777,37 +785,232 @@ export function renderLoopScene({
 
   // ── MODE 4: `tea-tray` (B.4 — Khay ly lồng `for` + `while`) ──
   if (resolvedMode === 'tea-tray') {
-    const outerSteps = pastSteps.filter((s) => (s.loopInfo?.depth ?? 1) === 1);
-    const latestOuter = outerSteps[outerSteps.length - 1]?.loopInfo;
-    const cupCount = Math.min(Math.max(latestOuter?.total ?? 3, 2), 4);
-    const activeCupIdx = latestOuter ? Math.min(latestOuter.iteration - 1, cupCount - 1) : -1;
+    let outerLabel = 'for ly in range(1, 4)';
+    let outerTotal = 3;
+    let outerIter = 0;
+    let activeCupIdx = -1;
+    let innerLabel = 'while so_va < 3';
+    let innerCondEval: { expr: string; result: boolean } | undefined;
+    let innerAction: 'iter' | 'continue' | 'break' | 'exit' | undefined;
+    let inInnerBody = false;
 
-    // Count completed inner pearl scoops per cup strictly from pastSteps
-    const innerSteps = pastSteps.filter((s) => (s.loopInfo?.depth ?? 1) >= 2);
-    const latestInner = innerSteps[innerSteps.length - 1]?.loopInfo;
-    const scoopsPerCup = 3;
-    const activeCupScoopVar = vars.find((v) => v.name === 'so_va' || v.name.includes('va'));
-    const activeScoopVal =
-      typeof activeCupScoopVar?.value === 'number'
-        ? Math.min(scoopsPerCup, Math.max(0, activeCupScoopVar.value))
-        : latestInner
-          ? Math.min(scoopsPerCup, latestInner.iteration)
-          : 0;
+    const MAX_CUPS = 4;
+    const scoopsAssignPerCup = Array.from({ length: MAX_CUPS }, () => 0);
+    const innerIterPerCup = Array.from({ length: MAX_CUPS }, () => 0);
+    const cupDone = Array.from({ length: MAX_CUPS }, () => false);
+    let sawAnyInnerAssign = false;
 
-    const spacing = cupCount >= 4 ? 108 : 138;
+    for (const s of pastSteps) {
+      const info = s.loopInfo;
+      if (info) {
+        const depth = info.depth ?? 1;
+        if (depth === 1) {
+          outerLabel = info.label;
+          if (info.total !== undefined && info.total >= 1) {
+            outerTotal = Math.min(Math.max(info.total, 2), MAX_CUPS);
+          }
+          if (info.action === 'exit' || info.action === 'break') {
+            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
+              cupDone[activeCupIdx] = true;
+            }
+            inInnerBody = false;
+          } else {
+            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
+              cupDone[activeCupIdx] = true;
+            }
+            outerIter = info.iteration;
+            activeCupIdx =
+              info.iteration > 0
+                ? Math.min(MAX_CUPS - 1, info.iteration - 1)
+                : -1;
+            inInnerBody = false;
+            innerCondEval = undefined;
+            innerAction = undefined;
+          }
+        } else if (depth >= 2) {
+          innerLabel = info.label;
+          innerAction = info.action;
+          if (s.conditionEval) innerCondEval = s.conditionEval;
+          if (info.action === 'iter') {
+            inInnerBody = true;
+            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
+              innerIterPerCup[activeCupIdx] += 1;
+            }
+          } else if (info.action === 'exit' || info.action === 'break') {
+            inInnerBody = false;
+            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
+              cupDone[activeCupIdx] = true;
+            }
+          } else if (info.action === 'continue') {
+            inInnerBody = false;
+          }
+        }
+      } else if (s.event === 'assign' && inInnerBody && activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
+        sawAnyInnerAssign = true;
+        scoopsAssignPerCup[activeCupIdx] += 1;
+      }
+    }
+
+    const cupCount = outerTotal;
+    const targetScoops = Math.max(1, Math.min(6, Math.round(extractNumericTarget(innerLabel))));
+    const scoopsPerCup = Array.from({ length: cupCount }, (_, i) =>
+      sawAnyInnerAssign ? scoopsAssignPerCup[i] : innerIterPerCup[i]
+    );
+    const totalScoopsDone = scoopsPerCup.reduce((sum, n) => sum + n, 0);
+    const totalScoopsTarget = cupCount * targetScoops;
+    const allCupsDone =
+      activeCupIdx >= cupCount - 1 &&
+      activeCupIdx >= 0 &&
+      cupDone[activeCupIdx];
+
+    const innerStatusText = innerCondEval
+      ? `${innerCondEval.expr} → ${innerCondEval.result ? 'Đúng ✓' : 'Sai (xong)'}`
+      : innerAction === 'exit'
+        ? 'Xong ly ✓'
+        : innerAction === 'break'
+          ? '■ Thoát vòng trong'
+          : 'Chờ tới lượt ly';
+    const innerToneColor =
+      innerCondEval?.result === false || innerAction === 'exit'
+        ? 'var(--accent-emerald)'
+        : innerAction === 'break'
+          ? 'var(--accent-rose)'
+          : inInnerBody
+            ? 'var(--accent-blue)'
+            : 'var(--text-muted)';
+
+    const spacing = cupCount >= 4 ? 116 : 148;
     const startX = 320 - ((cupCount - 1) * spacing) / 2;
+    const trayTopW = cupCount * spacing + 56;
+    const cupY = 212;
+    const cupHeight = 64;
+    const slotSpacing = Math.min(18, Math.floor(48 / targetScoops));
+    const slotH = Math.max(8, slotSpacing - 4);
 
     return (
       <g data-testid="loop-scene-root" data-loop-mode="tea-tray">
-        {renderLoopHeader('Khay trà sữa lồng — xong hết 3 vá của 1 ly mới sang ly kế tiếp')}
+        {/* 2-Level Nested Loop Header */}
+        <g transform="translate(320, 28)">
+          {/* Outer Loop Pill */}
+          <rect
+            x={-205}
+            y={-13}
+            width={410}
+            height={26}
+            rx={13}
+            fill="var(--bg-elevated)"
+            stroke={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
+            strokeWidth={1.6}
+          />
+          <text
+            x={-188}
+            y={4}
+            textAnchor="start"
+            fontSize="9.5"
+            fontWeight="800"
+            fill={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
+          >
+            VÒNG NGOÀI
+          </text>
+          <text
+            x={10}
+            y={4}
+            textAnchor="middle"
+            fontSize="11"
+            fontWeight="700"
+            className="font-mono"
+            fill="var(--text-ink)"
+          >
+            {`${truncateText(outerLabel, 24)} • Ly ${outerIter}/${cupCount}`}
+          </text>
+          <text
+            x={192}
+            y={4}
+            textAnchor="end"
+            fontSize="10"
+            fontWeight="800"
+            fill={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
+          >
+            {allCupsDone ? '✓ Xong' : '▶ Đang chạy'}
+          </text>
+
+          {/* Inner Loop Pill + Total Scoops Badge */}
+          <g transform="translate(0, 31)">
+            <rect
+              x={-205}
+              y={-12}
+              width={296}
+              height={24}
+              rx={12}
+              fill="var(--bg-elevated)"
+              stroke={innerToneColor}
+              strokeWidth={1.3}
+            />
+            <text
+              x={-190}
+              y={3.5}
+              textAnchor="start"
+              fontSize="9.5"
+              fontWeight="800"
+              fill={innerToneColor}
+            >
+              ↳ VÒNG TRONG
+            </text>
+            <text
+              x={-106}
+              y={3.5}
+              textAnchor="start"
+              fontSize="10"
+              fontWeight="700"
+              className="font-mono"
+              fill="var(--text-ink)"
+            >
+              {truncateText(innerStatusText, 28)}
+            </text>
+
+            <rect
+              x={101}
+              y={-12}
+              width={104}
+              height={24}
+              rx={12}
+              fill={
+                totalScoopsDone >= totalScoopsTarget
+                  ? 'var(--accent-emerald-soft)'
+                  : 'var(--accent-blue-soft)'
+              }
+              stroke={
+                totalScoopsDone >= totalScoopsTarget
+                  ? 'var(--accent-emerald)'
+                  : 'var(--accent-blue)'
+              }
+              strokeWidth={1.2}
+            />
+            <text
+              x={153}
+              y={3.5}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="800"
+              className="font-mono"
+              fill={
+                totalScoopsDone >= totalScoopsTarget
+                  ? 'var(--accent-emerald)'
+                  : 'var(--accent-blue)'
+              }
+            >
+              {`Tổng: ${totalScoopsDone}/${totalScoopsTarget}`}
+            </text>
+          </g>
+        </g>
 
         {/* Isometric Serving Tray Base */}
-        <g transform="translate(320, 214)">
-          <ellipse cx={0} cy={28} rx={cupCount * 68} ry={22} fill="rgba(15,23,42,0.08)" />
+        <g transform="translate(320, 224)">
+          <ellipse cx={0} cy={30} rx={trayTopW * 0.52} ry={22} fill="rgba(15,23,42,0.08)" />
           <ShadedCube
             cx={0}
             cy={12}
-            w={cupCount * spacing + 40}
+            w={trayTopW}
             h={72}
             depth={14}
             fill="var(--iso-top)"
@@ -818,136 +1021,211 @@ export function renderLoopScene({
 
         {Array.from({ length: cupCount }, (_, cupIdx) => {
           const cx = startX + cupIdx * spacing;
-          const cy = 204;
-          const isDoneCup = activeCupIdx >= 0 && cupIdx < activeCupIdx;
-          const isActiveCup = cupIdx === activeCupIdx;
-          const filledScoops = isDoneCup ? scoopsPerCup : isActiveCup ? activeScoopVal : 0;
-          const cupStroke = isDoneCup
-            ? 'var(--accent-emerald)'
-            : isActiveCup
-              ? 'var(--accent-blue)'
-              : 'var(--border-subtle)';
+          const scoops = scoopsPerCup[cupIdx];
+          const isDoneCup = cupDone[cupIdx];
+          const isEmptyDone = isDoneCup && scoops === 0;
+          const isActiveCup = cupIdx === activeCupIdx && !isDoneCup;
+          const cupState = isDoneCup ? 'done' : isActiveCup ? 'active' : 'pending';
+          const cupStroke = isEmptyDone
+            ? 'var(--accent-amber)'
+            : isDoneCup
+              ? 'var(--accent-emerald)'
+              : isActiveCup
+                ? 'var(--accent-blue)'
+                : 'var(--border-strong)';
+          const cupFill = isEmptyDone
+            ? 'var(--accent-amber-soft)'
+            : isDoneCup
+              ? 'var(--accent-emerald-soft)'
+              : isActiveCup
+                ? 'var(--accent-blue-soft)'
+                : 'var(--bg-subtle)';
+          const pillText = isEmptyDone
+            ? `Ly ${cupIdx + 1} • 0/${targetScoops} (trống!)`
+            : isDoneCup
+              ? `Ly ${cupIdx + 1} ✓ • ${scoops}/${targetScoops} vá`
+              : isActiveCup
+                ? `▶ Ly ${cupIdx + 1} • ${scoops}/${targetScoops} vá`
+                : `Ly ${cupIdx + 1} • Chờ`;
 
           return (
             <g
               key={`tray-cup-${cupIdx}`}
               data-testid={`loop-slot-${cupIdx}`}
-              data-state={isDoneCup ? 'done' : isActiveCup ? 'active' : 'pending'}
-              transform={`translate(${cx}, ${cy})`}
-              opacity={!isDoneCup && !isActiveCup ? 0.55 : 1}
+              data-state={cupState}
+              data-scoops={scoops}
+              transform={`translate(${cx}, ${cupY})`}
+              opacity={!isDoneCup && !isActiveCup ? 0.65 : 1}
               {...interactiveProps({
                 id: `tray-cup-${cupIdx}`,
-                title: `Ly #${cupIdx + 1}`,
-                badge: isDoneCup ? 'Xong ✓' : isActiveCup ? 'Đang múc ▶' : 'Chưa làm',
-                badgeTone: isDoneCup ? 'emerald' : isActiveCup ? 'blue' : 'slate',
-                valueText: `${filledScoops}/${scoopsPerCup} vá`,
-                detail: isDoneCup
-                  ? `Ly #${cupIdx + 1} đã đủ cả ${scoopsPerCup} vá trân châu.`
-                  : isActiveCup
-                    ? `Vòng ngoài ở ly #${cupIdx + 1}, vòng trong đang múc vá ${filledScoops}/${scoopsPerCup}.`
-                    : `Chờ vòng lặp ngoài chuyển tới ly #${cupIdx + 1}.`,
+                title: `Ly trà sữa #${cupIdx + 1}`,
+                badge: isEmptyDone
+                  ? 'Bỏ sót (trống)'
+                  : isDoneCup
+                    ? 'Xong ✓'
+                    : isActiveCup
+                      ? 'Đang múc ▶'
+                      : 'Chờ lượt',
+                badgeTone: isEmptyDone
+                  ? 'amber'
+                  : isDoneCup
+                    ? 'emerald'
+                    : isActiveCup
+                      ? 'blue'
+                      : 'slate',
+                valueText: `${scoops}/${targetScoops} vá`,
+                detail: isEmptyDone
+                  ? `Ly #${cupIdx + 1} không được múc vá nào — hãy kiểm tra xem biến đếm có được reset về 0 bên trong vòng for không!`
+                  : isDoneCup
+                    ? `Ly #${cupIdx + 1} đã hoàn tất với ${scoops}/${targetScoops} vá trân châu.`
+                    : isActiveCup
+                      ? `Vòng ngoài ở ly #${cupIdx + 1}, vòng trong đã múc ${scoops}/${targetScoops} vá.`
+                      : `Đang chờ vòng lặp ngoài chuyển tới ly #${cupIdx + 1}.`,
               })}
             >
-              {/* Cup shell */}
+              {/* Active spotlight ring under current cup */}
+              {isActiveCup && (
+                <ellipse
+                  cx={0}
+                  cy={6}
+                  rx={38}
+                  ry={15}
+                  fill="none"
+                  stroke="var(--accent-blue)"
+                  strokeWidth={2}
+                  strokeDasharray="5 3"
+                />
+              )}
+
+              {/* Translucent 2.5D cup shell */}
               <ShadedCube
                 cx={0}
-                cy={-48}
-                w={54}
-                h={27}
-                depth={56}
-                fill={
-                  isDoneCup
-                    ? 'var(--accent-emerald-soft)'
-                    : isActiveCup
-                      ? 'var(--accent-blue-soft)'
-                      : 'var(--bg-subtle)'
-                }
+                cy={-cupHeight + 8}
+                w={58}
+                h={29}
+                depth={cupHeight}
+                fill={cupFill}
                 stroke={cupStroke}
-                strokeWidth={isActiveCup ? 2 : 1.2}
+                strokeWidth={isActiveCup ? 2.2 : 1.4}
                 highlightTop={false}
+                glowFilter={isActiveCup ? `url(#${softGlowId})` : undefined}
               />
 
-              {/* 3 Inner Pearl Slots */}
-              {Array.from({ length: scoopsPerCup }, (_, sIdx) => {
-                const isSlotFilled = sIdx < filledScoops;
-                const sy = -8 - sIdx * 16;
+              {/* Stacked milk-tea + tapioca pearl layers (1..targetScoops) */}
+              {Array.from({ length: targetScoops }, (_, sIdx) => {
+                const isSlotFilled = sIdx < scoops;
+                const sy = -4 - sIdx * slotSpacing;
+                const bandFill = isEmptyDone
+                  ? 'var(--bg-elevated)'
+                  : isSlotFilled
+                    ? isDoneCup
+                      ? 'var(--accent-emerald)'
+                      : 'var(--accent-blue)'
+                    : 'var(--bg-elevated)';
                 return (
-                  <rect
-                    key={`scoop-${sIdx}`}
-                    x={-17}
-                    y={sy - 6}
-                    width={34}
-                    height={11}
-                    rx={4}
-                    fill={
-                      isSlotFilled
-                        ? isDoneCup
-                          ? 'var(--accent-emerald)'
-                          : 'var(--accent-blue)'
-                        : 'var(--bg-elevated)'
-                    }
-                    stroke={cupStroke}
-                    strokeWidth={0.9}
-                    style={{ transition: 'fill 300ms ease' }}
-                  />
+                  <g key={`scoop-${sIdx}`}>
+                    <rect
+                      x={-19}
+                      y={sy - slotH}
+                      width={38}
+                      height={slotH}
+                      rx={4}
+                      fill={bandFill}
+                      fillOpacity={isSlotFilled ? 0.92 : 0.75}
+                      stroke={cupStroke}
+                      strokeWidth={isSlotFilled ? 1 : 0.9}
+                      strokeDasharray={isSlotFilled ? undefined : '2 2'}
+                      style={{ transition: 'fill 280ms ease, fill-opacity 280ms ease' }}
+                    />
+                    {isSlotFilled && (
+                      <>
+                        <circle cx={-9} cy={sy - slotH / 2} r={2.4} fill="#1E293B" fillOpacity={0.75} />
+                        <circle cx={0} cy={sy - slotH / 2 + 1} r={2.5} fill="#0F172A" fillOpacity={0.8} />
+                        <circle cx={9} cy={sy - slotH / 2} r={2.4} fill="#1E293B" fillOpacity={0.75} />
+                      </>
+                    )}
+                  </g>
                 );
               })}
 
+              {/* Active scooping cue above cup */}
+              {isActiveCup && inInnerBody && (
+                <text
+                  x={0}
+                  y={-cupHeight - 10}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="800"
+                  fill="var(--accent-blue)"
+                >
+                  ↓ +1 vá
+                </text>
+              )}
+
+              {/* High-contrast label pill below cup (no overlap with tray lines) */}
+              <rect
+                x={-54}
+                y={26}
+                width={108}
+                height={24}
+                rx={12}
+                fill="var(--bg-elevated)"
+                stroke={cupStroke}
+                strokeWidth={isActiveCup ? 1.6 : 1.1}
+              />
               <text
                 x={0}
-                y={28}
+                y={41.5}
                 textAnchor="middle"
-                fontSize="10.5"
+                fontSize="9.5"
                 fontWeight="800"
                 className="font-mono"
-                fill={cupStroke}
+                fill={
+                  isEmptyDone
+                    ? 'var(--accent-amber)'
+                    : isDoneCup
+                      ? 'var(--accent-emerald)'
+                      : isActiveCup
+                        ? 'var(--accent-blue)'
+                        : 'var(--text-muted)'
+                }
               >
-                {`Ly ${cupIdx + 1} ${isDoneCup ? '✓' : isActiveCup ? '▶' : ''}`}
-              </text>
-              <text
-                x={0}
-                y={41}
-                textAnchor="middle"
-                fontSize="9"
-                fontWeight="600"
-                fill="var(--text-muted)"
-              >
-                {`${filledScoops}/${scoopsPerCup} vá`}
+                {pillText}
               </text>
             </g>
           );
         })}
 
-        {/* Active outer/inner variable badge */}
-        {activeCupIdx >= 0 && (
+        {/* Gliding active outer/inner badge cleanly positioned below header */}
+        {activeCupIdx >= 0 && activeCupIdx < cupCount && (
           <g
             data-testid="loop-runner-var"
             style={{
               cursor: 'pointer',
-              transform: `translate(${startX + activeCupIdx * spacing}px, 118px)`,
+              transform: `translate(${startX + activeCupIdx * spacing}px, 102px)`,
               transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             <rect
-              x={-54}
-              y={-13}
-              width={108}
+              x={-58}
+              y={-12}
+              width={116}
               height={24}
               rx={12}
               fill="var(--bg-elevated)"
-              stroke="var(--accent-blue)"
+              stroke={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
               strokeWidth={1.6}
             />
             <text
               x={0}
-              y={3}
+              y={3.5}
               textAnchor="middle"
               fontSize="10"
               fontWeight="800"
               className="font-mono"
               fill="var(--text-ink)"
             >
-              {`ly=${activeCupIdx + 1} • va=${activeScoopVal}`}
+              {`ly=${activeCupIdx + 1} • vá=${scoopsPerCup[activeCupIdx]}/${targetScoops}`}
             </text>
           </g>
         )}
@@ -977,7 +1255,7 @@ export function renderLoopScene({
   const stepX = slotCount >= 6 ? 1.1 : 1.24;
   const midIso = projectIso(((slotCount - 1) * stepX) / 2, 0, 0);
   const originX = 320 - midIso.sx;
-  const originY = 212 - midIso.sy;
+  const originY = 200 - midIso.sy;
 
   const slotPositions = Array.from({ length: slotCount }, (_, idx) => {
     const p = projectIso(idx * stepX, 0, 0);
@@ -1000,11 +1278,11 @@ export function renderLoopScene({
       {renderRangeStrip(runnerVar ? formatPyValue(runnerVar.value) : undefined)}
 
       {resolvedMode === 'tea-orders' && (
-        <g transform="translate(320, 108)">
-          <text x={-72} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-amber)">
+        <g transform="translate(320, 286)">
+          <text x={-76} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-amber)">
             ↷ continue: Bỏ qua
           </text>
-          <text x={72} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-rose)">
+          <text x={76} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-rose)">
             ■ break: Dừng hẳn
           </text>
         </g>
