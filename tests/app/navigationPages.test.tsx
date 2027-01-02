@@ -153,29 +153,53 @@ describe('LearnPage (Unified Hub)', () => {
   });
 });
 
-describe('PlayMapPage', () => {
-  it('renders 5 play-chapter-card elements, mode badges, and links to all 17 puzzle levels', () => {
+describe('PlayMapPage (2.5D Game Overworld)', () => {
+  it('renders 10 island buttons, interactive 2.5D overworld map, mission briefing card, and switches nodes & islands', () => {
     render(<PlayMapPage />);
 
-    const cards = screen.getAllByTestId('play-chapter-card');
-    expect(cards).toHaveLength(CHAPTERS.length);
+    const islands = screen.getAllByTestId('play-chapter-card');
+    expect(islands).toHaveLength(CHAPTERS.length);
 
-    const allLinks = screen.getAllByRole('link');
-    const hrefSet = new Set(allLinks.map((a) => a.getAttribute('href')));
-    for (const level of LEVELS) {
-      expect(hrefSet.has(`/play/${level.chapterId}/${level.id}`)).toBe(true);
-      expect(screen.getByText(level.title)).toBeInTheDocument();
+    const overworld = screen.getByTestId('iso-overworld-map');
+    expect(overworld).toBeInTheDocument();
+
+    const ch1Levels = LEVELS.filter((l) => l.chapterId === 'ch1');
+    for (const lvl of ch1Levels) {
+      expect(screen.getByTestId(`overworld-node-${lvl.id}`)).toBeInTheDocument();
     }
 
-    expect(screen.getAllByText('Điền khuyết').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Sửa lỗi').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Tự viết').length).toBeGreaterThan(0);
+    // Default selected level is ch1-lv1 (fill-blank)
+    expect(screen.getByTestId('play-mission-cta')).toHaveAttribute(
+      'href',
+      '/play/ch1/ch1-lv1'
+    );
+    expect(screen.getByTestId('mission-briefing-card')).toHaveTextContent('Điền khuyết');
+
+    // Click node Màn 2 -> briefing updates to debug level
+    fireEvent.click(screen.getByTestId('overworld-node-ch1-lv2'));
+    expect(screen.getByTestId('play-mission-cta')).toHaveAttribute(
+      'href',
+      '/play/ch1/ch1-lv2'
+    );
+    expect(screen.getByTestId('mission-briefing-card')).toHaveTextContent('Sửa lỗi');
+
+    // Click node Màn 3 -> briefing updates to free level
+    fireEvent.click(screen.getByTestId('overworld-node-ch1-lv3'));
+    expect(screen.getByTestId('mission-briefing-card')).toHaveTextContent('Tự viết');
+
+    // Click Island 6 -> overworld switches to ch6 levels
+    fireEvent.click(islands[5]);
+    expect(screen.getByTestId('overworld-node-ch6-lv1')).toBeInTheDocument();
+    expect(screen.getByTestId('play-mission-cta')).toHaveAttribute(
+      'href',
+      '/play/ch6/ch6-lv1'
+    );
   });
 
-  it('renders 2 main navigation tabs (chapters + Robot challenges) and switches cleanly', async () => {
+  it('renders 2 main navigation tabs (campaign islands + Robot challenges) and switches cleanly', async () => {
     render(<PlayMapPage />);
 
-    const chaptersTab = screen.getByRole('tab', { name: /Bài tập theo chương/i });
+    const chaptersTab = screen.getByRole('tab', { name: /Bản đồ Chiến dịch/i });
     const challengesTab = screen.getByRole('tab', { name: /Thử thách & Bài thi Robot/i });
     expect(chaptersTab).toHaveAttribute('aria-selected', 'true');
     expect(challengesTab).toHaveAttribute('aria-selected', 'false');
@@ -185,7 +209,7 @@ describe('PlayMapPage', () => {
     expect(await screen.findByText(/Chinh phục đề thi Python cùng Robot/i)).toBeInTheDocument();
   });
 
-  it('displays earned stars for completed levels', () => {
+  it('displays earned stars for completed levels when selected on the overworld map', () => {
     useProgressStore.setState({
       progress: {
         'ch1-lv1': {
@@ -200,6 +224,12 @@ describe('PlayMapPage', () => {
 
     render(<PlayMapPage />);
 
+    // Auto-resume targets ch1-lv2; clicking ch1-lv1 node inspects its 3-star trophy
+    expect(screen.getByTestId('play-resume-cta')).toHaveAttribute(
+      'href',
+      '/play/ch1/ch1-lv2'
+    );
+    fireEvent.click(screen.getByTestId('overworld-node-ch1-lv1'));
     const starsBadge = screen.getByTestId('level-stars-ch1-lv1');
     expect(starsBadge).toHaveAttribute('data-stars', '3');
     expect(starsBadge).toHaveTextContent('3/3');
