@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import type { LabSceneType, LoopVisualMode } from '@/types/content';
 import type { PyValue, TraceStep } from '@/types/trace';
 import { isoCubeFaces, isoDiamondPoints } from './isoMath';
@@ -8,6 +9,7 @@ import { renderAlgoScene } from './scenes/AlgoScene';
 import { renderBranchingScene } from './scenes/BranchingScene';
 import { renderDictScene } from './scenes/DictScene';
 import { renderFunctionScene } from './scenes/FunctionScene';
+import { IsoStageDefs } from './scenes/isoPrimitives';
 import {
   BADGE_CLASS,
   DEFAULT_LAB_VIEWBOX,
@@ -36,6 +38,8 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
   const glowId = `lab-glow-${reactId}`;
   const softGlowId = `lab-soft-${reactId}`;
   const gridId = `lab-grid-${reactId}`;
+  const vignetteGradId = `lab-vignette-grad-${reactId}`;
+  const vignetteMaskId = `lab-vignette-mask-${reactId}`;
   const beamPathId = `lab-beam-path-${reactId}`;
 
   const [hoveredTipId, setHoveredTipId] = useState<string | null>(null);
@@ -125,6 +129,7 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
   };
 
   const sceneHelpers: LabSceneHelpers = {
+    defsPrefix: reactId,
     glowId,
     softGlowId,
     beamPathId,
@@ -258,13 +263,14 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
     sceneType === 'variables' || (sceneType === 'list' && listVars.length > 1);
 
   return (
-    <div
-      data-testid="iso-lab-stage"
-      data-scene-type={sceneType}
-      data-layout-mode={sceneType === 'variables' ? layoutMode : undefined}
-      onClick={() => setPinnedTipId(null)}
-      className="relative flex w-full flex-1 flex-col justify-center overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-stage)] shadow-sm select-none"
-    >
+    <MotionConfig reducedMotion="user">
+      <div
+        data-testid="iso-lab-stage"
+        data-scene-type={sceneType}
+        data-layout-mode={sceneType === 'variables' ? layoutMode : undefined}
+        onClick={() => setPinnedTipId(null)}
+        className="relative flex w-full flex-1 flex-col justify-center overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-stage)] shadow-sm select-none"
+      >
       {/* Top header overlay */}
       <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2">
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/90 px-3 py-1.5 backdrop-blur-sm">
@@ -373,12 +379,32 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
           `}</style>
           <pattern
             id={gridId}
-            width="28"
-            height="28"
+            width="48"
+            height="24"
             patternUnits="userSpaceOnUse"
           >
-            <circle cx="14" cy="14" r="1" fill="var(--border-strong)" opacity="0.45" />
+            <path
+              d="M24 0 L48 12 L24 24 L0 12 Z"
+              fill="none"
+              stroke="var(--border-strong)"
+              strokeWidth="0.7"
+              strokeOpacity="0.28"
+            />
           </pattern>
+          <radialGradient id={vignetteGradId} cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stopColor="white" stopOpacity="1" />
+            <stop offset="65%" stopColor="white" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="white" stopOpacity="0" />
+          </radialGradient>
+          <mask id={vignetteMaskId}>
+            <rect
+              x={viewBox.minX}
+              y={viewBox.minY}
+              width={viewBox.width}
+              height={viewBox.height}
+              fill={`url(#${vignetteGradId})`}
+            />
+          </mask>
           <filter id={glowId} x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation="4" result="blur" />
             <feMerge>
@@ -393,6 +419,7 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <IsoStageDefs prefix={reactId} viewBox={viewBox} />
         </defs>
 
         <rect
@@ -400,7 +427,16 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
           y={viewBox.minY}
           width={viewBox.width}
           height={viewBox.height}
-          fill={`url(#${gridId})`}
+          fill={
+            sceneType === 'loop' || sceneType === 'branching'
+              ? `url(#${reactId}-iso-grid)`
+              : `url(#${gridId})`
+          }
+          mask={
+            sceneType === 'loop' || sceneType === 'branching'
+              ? `url(#${reactId}-grid-mask)`
+              : `url(#${vignetteMaskId})`
+          }
         />
         {sceneContent}
       </svg>
@@ -434,6 +470,7 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
           </p>
         </div>
       )}
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

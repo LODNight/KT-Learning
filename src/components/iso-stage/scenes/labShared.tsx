@@ -1,4 +1,7 @@
+'use client';
+
 import React from 'react';
+import { motion } from 'framer-motion';
 import { pyTypeName } from '@/engine/python/builtins';
 import type { LabSceneType } from '@/types/content';
 import type { PyValue, TraceStep } from '@/types/trace';
@@ -47,6 +50,7 @@ export interface LabInteractiveProps {
 }
 
 export interface LabSceneHelpers {
+  defsPrefix: string;
   glowId: string;
   softGlowId: string;
   beamPathId: string;
@@ -192,6 +196,9 @@ export function ShadedCube({
   highlightTop = true,
 }: ShadedCubeProps) {
   const faces = isoCubeFaces(cx, cy, w, h, depth);
+  const faceTransition: React.CSSProperties = {
+    transition: 'fill 350ms ease, stroke 350ms ease',
+  };
   return (
     <g filter={glowFilter}>
       <polygon
@@ -200,6 +207,7 @@ export function ShadedCube({
         stroke={stroke}
         strokeWidth={strokeWidth}
         strokeLinejoin="round"
+        style={faceTransition}
       />
       {highlightTop && (
         <polygon
@@ -214,6 +222,7 @@ export function ShadedCube({
         stroke={stroke}
         strokeWidth={strokeWidth}
         strokeLinejoin="round"
+        style={faceTransition}
       />
       <polygon points={faces.left} fill="rgba(15,23,42,0.14)" pointerEvents="none" />
       <polygon
@@ -222,8 +231,252 @@ export function ShadedCube({
         stroke={stroke}
         strokeWidth={strokeWidth}
         strokeLinejoin="round"
+        style={faceTransition}
       />
       <polygon points={faces.right} fill="rgba(15,23,42,0.28)" pointerEvents="none" />
+    </g>
+  );
+}
+
+export interface IsoCalloutProps {
+  anchorX: number;
+  anchorY: number;
+  labelX: number;
+  labelY: number;
+  text: string;
+  tone?: 'active' | 'muted' | 'emerald';
+  align?: 'left' | 'right';
+  delay?: number;
+}
+
+const CALLOUT_TONE_STYLE: Record<
+  NonNullable<IsoCalloutProps['tone']>,
+  { fill: string; stroke: string; line: string; text: string }
+> = {
+  active: {
+    fill: 'var(--accent-blue)',
+    stroke: 'var(--accent-blue)',
+    line: 'var(--accent-blue)',
+    text: '#FFFFFF',
+  },
+  emerald: {
+    fill: 'var(--accent-emerald)',
+    stroke: 'var(--accent-emerald)',
+    line: 'var(--accent-emerald)',
+    text: '#FFFFFF',
+  },
+  muted: {
+    fill: 'var(--bg-elevated)',
+    stroke: 'var(--border-strong)',
+    line: 'var(--border-strong)',
+    text: 'var(--text-muted)',
+  },
+};
+
+export function IsoCallout({
+  anchorX,
+  anchorY,
+  labelX,
+  labelY,
+  text,
+  tone = 'active',
+  align = 'right',
+  delay = 0.16,
+}: IsoCalloutProps) {
+  const palette = CALLOUT_TONE_STYLE[tone];
+  const pillW = Math.max(58, text.length * 6.8 + 18);
+  const pillH = 22;
+
+  // Position in local coordinates anchored at (anchorX, anchorY) so bloom scales cleanly from the dot
+  const relLabelX = labelX - anchorX;
+  const relLabelY = labelY - anchorY;
+  const pillX = align === 'left' ? relLabelX - pillW : relLabelX;
+  const pillY = relLabelY - pillH / 2;
+  const textX = pillX + pillW / 2;
+
+  const elbowStep = Math.min(14, Math.abs(relLabelX) * 0.45);
+  const elbowX =
+    relLabelX === 0 ? relLabelX : relLabelX - Math.sign(relLabelX) * elbowStep;
+
+  return (
+    <g
+      data-testid="iso-callout"
+      data-tone={tone}
+      transform={`translate(${anchorX}, ${anchorY})`}
+      pointerEvents="none"
+    >
+      <motion.g
+        key={`${tone}-${text}`}
+        style={{ transformOrigin: '0px 0px' }}
+        initial={{ opacity: 0, scale: 0.45 }}
+        animate={{ opacity: 1, scale: [0.45, 1.065, 1] }}
+        transition={{
+          duration: 0.34,
+          delay,
+          times: [0, 0.72, 1],
+          ease: [0.22, 1, 0.36, 1],
+        }}
+      >
+        <polyline
+          points={`0,0 ${elbowX},${relLabelY} ${relLabelX},${relLabelY}`}
+          fill="none"
+          stroke={palette.line}
+          strokeWidth={1.35}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx={0} cy={0} r={3.2} fill={palette.line} />
+        <rect
+          x={pillX}
+          y={pillY}
+          width={pillW}
+          height={pillH}
+          rx={7}
+          fill={palette.fill}
+          stroke={palette.stroke}
+          strokeWidth={1}
+          style={{ transition: 'fill 300ms ease, stroke 300ms ease' }}
+        />
+        <text
+          x={textX}
+          y={relLabelY + 3.5}
+          textAnchor="middle"
+          fill={palette.text}
+          fontSize="10.5"
+          fontWeight="600"
+          className="font-mono"
+        >
+          {text}
+        </text>
+      </motion.g>
+    </g>
+  );
+}
+
+export interface IsoMotionSlabProps {
+  x?: number;
+  y?: number;
+  liftY?: number;
+  spawnOffsetY?: number;
+  originY?: number;
+  delay?: number;
+  pulseKey?: string | number;
+  children: React.ReactNode;
+}
+
+export function IsoMotionSlab({
+  x = 0,
+  y = 0,
+  liftY = 0,
+  spawnOffsetY = -40,
+  originY = 24,
+  delay = 0,
+  pulseKey,
+  children,
+}: IsoMotionSlabProps) {
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <motion.g
+        style={{ transformOrigin: `0px ${originY}px` }}
+        initial={{ y: spawnOffsetY, opacity: 0, scaleX: 0.98, scaleY: 1.02 }}
+        animate={{
+          y: [spawnOffsetY, liftY, liftY, liftY],
+          opacity: [0, 1, 1, 1],
+          scaleX: [0.98, 1.045, 0.992, 1],
+          scaleY: [1.02, 0.91, 1.016, 1],
+        }}
+        transition={{
+          duration: 0.44,
+          delay,
+          times: [0, 0.48, 0.78, 1],
+          ease: [0.22, 1, 0.36, 1],
+        }}
+      >
+        {pulseKey !== undefined ? (
+          <motion.g
+            key={pulseKey}
+            style={{ transformOrigin: `0px ${originY}px` }}
+            initial={{ scaleX: 1, scaleY: 1 }}
+            animate={{
+              scaleX: [1, 1.036, 0.994, 1],
+              scaleY: [1, 0.928, 1.014, 1],
+            }}
+            transition={{
+              duration: 0.32,
+              times: [0, 0.38, 0.74, 1],
+              ease: 'easeOut',
+            }}
+          >
+            {children}
+          </motion.g>
+        ) : (
+          children
+        )}
+      </motion.g>
+    </g>
+  );
+}
+
+export interface IsoPacketProps {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  color: string;
+  stepKey: string | number;
+  arcLift?: number;
+}
+
+export function IsoPacket({
+  fromX,
+  fromY,
+  toX,
+  toY,
+  color,
+  stepKey,
+  arcLift = 20,
+}: IsoPacketProps) {
+  const midX = (fromX + toX) / 2;
+  const midY = Math.min(fromY, toY) - arcLift;
+
+  return (
+    <g key={stepKey} pointerEvents="none">
+      {/* Traveling energy bead along subtle arc */}
+      <motion.circle
+        data-testid="iso-packet"
+        r={5}
+        fill={color}
+        stroke="var(--bg-elevated)"
+        strokeWidth={1.6}
+        initial={{ cx: fromX, cy: fromY, opacity: 0, scale: 0.7 }}
+        animate={{
+          cx: [fromX, midX, toX],
+          cy: [fromY, midY, toY],
+          opacity: [0, 1, 0.95, 0],
+          scale: [0.75, 1.1, 1, 0.8],
+        }}
+        transition={{
+          duration: 0.36,
+          times: [0, 0.5, 0.88, 1],
+          ease: [0.22, 1, 0.36, 1],
+        }}
+      />
+      {/* Arrival energy ripple ring at destination */}
+      <motion.circle
+        cx={toX}
+        cy={toY}
+        fill="none"
+        stroke={color}
+        strokeWidth={2}
+        initial={{ r: 4, opacity: 0 }}
+        animate={{ r: [4, 15], opacity: [0, 0.85, 0] }}
+        transition={{
+          delay: 0.24,
+          duration: 0.34,
+          times: [0, 0.25, 1],
+          ease: 'easeOut',
+        }}
+      />
     </g>
   );
 }

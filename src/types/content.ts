@@ -12,10 +12,10 @@ export type LabSceneType =
   | 'algo';
 
 export type LoopVisualMode =
-  | 'tea-cups'
-  | 'tea-pearls'
-  | 'tea-orders'
-  | 'tea-tray'
+  | 'garden-for'
+  | 'garden-while'
+  | 'garden-orders'
+  | 'garden-nested'
   | 'loop-fallback';
 
 export interface PredictPrompt {

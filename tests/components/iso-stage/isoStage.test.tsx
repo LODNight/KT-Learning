@@ -11,6 +11,11 @@ import {
 } from '@/components/iso-stage/isoMath';
 import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
 import { IsoPuzzleStage } from '@/components/iso-stage/IsoPuzzleStage';
+import {
+  IsoCallout,
+  IsoMotionSlab,
+  IsoPacket,
+} from '@/components/iso-stage/scenes/labShared';
 import { runPython } from '@/engine/python';
 import { createEmptyWorldState, type TraceStep, type WorldState } from '@/types/trace';
 import type { LabSceneType } from '@/types/content';
@@ -470,64 +475,64 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('branch-travelling-var')).toHaveAttribute('data-phase', 'routed');
   });
 
-  it('renders tea-cups for-loop model with range stop strip, runner var, and accumulator shelf', () => {
+  it('renders garden-for loop model with range stop strip, runner var, and accumulator shelf', () => {
     const loopStep = makeStep({
       stepIndex: 1,
       line: 2,
       event: 'loop',
       loopInfo: {
-        label: 'for ly in range(1, 6)',
+        label: 'for luong in range(1, 6)',
         iteration: 2,
         total: 5,
         action: 'iter',
         depth: 1,
         kind: 'for',
-        varName: 'ly',
+        varName: 'luong',
         items: [1, 2, 3, 4, 5],
         rangeStop: 6,
       },
-      variables: { global: { ly: 2, da_pha: 1 } },
-      changedVars: ['ly'],
+      variables: { global: { luong: 2, da_tuoi: 1 } },
+      changedVars: ['luong'],
     });
     render(
       <IsoLabStage
         sceneType="loop"
-        visualMode="tea-cups"
+        visualMode="garden-for"
         step={loopStep}
         allSteps={[loopStep]}
       />
     );
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-cups');
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'garden-for');
     expect(screen.getByTestId('loop-range-strip')).toBeInTheDocument();
     expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
-    expect(screen.getByTestId('loop-var-cube-da_pha')).toBeInTheDocument();
+    expect(screen.getByTestId('loop-var-cube-da_tuoi')).toBeInTheDocument();
   });
 
-  it('renders tea-pearls while model, tea-orders continue/break strictly respecting stepIndex, tea-tray nested model, and loop-fallback', () => {
+  it('renders garden-while cylinder model, garden-orders continue/break strictly respecting stepIndex, garden-nested model, and loop-fallback', () => {
     const whileStep = makeStep({
       stepIndex: 1,
       line: 2,
       event: 'loop',
-      conditionEval: { expr: 'so_va < 3', result: false },
+      conditionEval: { expr: 'nuoc < 3', result: false },
       loopInfo: {
-        label: 'while so_va < 3',
+        label: 'while nuoc < 3',
         iteration: 3,
         action: 'exit',
         depth: 1,
         kind: 'while',
       },
-      variables: { global: { so_va: 3 } },
-      changedVars: ['so_va'],
+      variables: { global: { nuoc: 3 } },
+      changedVars: ['nuoc'],
     });
     const { rerender } = render(
       <IsoLabStage
         sceneType="loop"
-        visualMode="tea-pearls"
+        visualMode="garden-while"
         step={whileStep}
         allSteps={[whileStep]}
       />
     );
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-pearls');
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'garden-while');
     expect(screen.getByTestId('loop-runner-var')).toHaveAttribute('data-stopped', 'true');
 
     // Time-travel test: step 0 must NOT see future continue/break at steps 1 and 2
@@ -536,65 +541,65 @@ describe('IsoLabStage', () => {
       line: 2,
       event: 'loop',
       loopInfo: {
-        label: 'for don in range(1, 7)',
+        label: 'for luong in range(1, 7)',
         iteration: 2,
         total: 6,
         action: 'iter',
         depth: 1,
         kind: 'for',
-        varName: 'don',
+        varName: 'luong',
         items: [1, 2, 3, 4, 5, 6],
         rangeStop: 7,
       },
-      variables: { global: { don: 2, da_pha: 1 } },
+      variables: { global: { luong: 2, da_tuoi: 1 } },
     });
     const contStep = makeStep({
       stepIndex: 1,
       line: 4,
       event: 'loop',
       loopInfo: {
-        label: 'for don in range(1, 7)',
+        label: 'for luong in range(1, 7)',
         iteration: 3,
         total: 6,
         action: 'continue',
         depth: 1,
         kind: 'for',
-        varName: 'don',
+        varName: 'luong',
       },
-      variables: { global: { don: 3, da_pha: 2 } },
+      variables: { global: { luong: 3, da_tuoi: 2 } },
     });
     const breakStep = makeStep({
       stepIndex: 2,
       line: 6,
       event: 'loop',
       loopInfo: {
-        label: 'for don in range(1, 7)',
+        label: 'for luong in range(1, 7)',
         iteration: 5,
         total: 6,
         action: 'break',
         depth: 1,
         kind: 'for',
-        varName: 'don',
+        varName: 'luong',
       },
-      variables: { global: { don: 5, da_pha: 3 } },
+      variables: { global: { luong: 5, da_tuoi: 3 } },
     });
 
     rerender(
       <IsoLabStage
         sceneType="loop"
-        visualMode="tea-orders"
+        visualMode="garden-orders"
         step={iterStep}
         allSteps={[iterStep, contStep, breakStep]}
       />
     );
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-orders');
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'garden-orders');
     expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-state', 'pending');
     expect(screen.getByTestId('loop-slot-4')).toHaveAttribute('data-state', 'pending');
 
     rerender(
       <IsoLabStage
         sceneType="loop"
-        visualMode="tea-orders"
+        visualMode="garden-orders"
         step={breakStep}
         allSteps={[iterStep, contStep, breakStep]}
       />
@@ -603,44 +608,44 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('loop-slot-4')).toHaveAttribute('data-state', 'break');
     expect(screen.getByTestId('loop-slot-5')).toHaveAttribute('data-state', 'blocked');
 
-    // Nested tea-tray model
+    // Nested garden-nested model
     const outerStep = makeStep({
       stepIndex: 0,
       line: 1,
       event: 'loop',
       loopInfo: {
-        label: 'for ly in range(1, 4)',
+        label: 'for luong in range(1, 4)',
         iteration: 2,
         total: 3,
         action: 'iter',
         depth: 1,
         kind: 'for',
-        varName: 'ly',
+        varName: 'luong',
       },
-      variables: { global: { ly: 2, so_va: 0 } },
+      variables: { global: { luong: 2, nuoc: 0 } },
     });
     const innerStep = makeStep({
       stepIndex: 1,
       line: 3,
       event: 'loop',
       loopInfo: {
-        label: 'while so_va < 3',
+        label: 'while nuoc < 3',
         iteration: 2,
         action: 'iter',
         depth: 2,
         kind: 'while',
       },
-      variables: { global: { ly: 2, so_va: 2 } },
+      variables: { global: { luong: 2, nuoc: 2 } },
     });
     rerender(
       <IsoLabStage
         sceneType="loop"
-        visualMode="tea-tray"
+        visualMode="garden-nested"
         step={innerStep}
         allSteps={[outerStep, innerStep]}
       />
     );
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-tray');
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'garden-nested');
 
     // Fallback for decreasing while `so_buoc > 0`
     const countdownStep = makeStep({
@@ -660,7 +665,7 @@ describe('IsoLabStage', () => {
     rerender(
       <IsoLabStage
         sceneType="loop"
-        visualMode="tea-pearls"
+        visualMode="garden-while"
         step={countdownStep}
         allSteps={[countdownStep]}
       />
@@ -670,23 +675,22 @@ describe('IsoLabStage', () => {
 
   it('tracks real ch3-l4 nested loop trace accurately even on non-loop assign steps (step 24/30)', () => {
     const code = [
-      'for ly in range(1, 4):',
-      '    so_va = 0',
-      '    while so_va < 3:',
-      '        so_va += 1',
-      '    print("Xong ly", ly)',
+      'for luong in range(1, 4):',
+      '    nuoc = 0',
+      '    while nuoc < 3:',
+      '        nuoc += 1',
+      '    print("Xong luống", luong)',
     ].join('\n');
     const trace = runPython(code).steps;
     expect(trace.length).toBe(30);
 
-    // Step index 23 (display 24/30): `so_va += 1` inside ly=3, first scoop -> assign event with loopInfo undefined
     const step24 = trace[23];
     expect(step24.loopInfo).toBeUndefined();
     const { rerender } = render(
-      <IsoLabStage sceneType="loop" visualMode="tea-tray" step={step24} allSteps={trace} />
+      <IsoLabStage sceneType="loop" visualMode="garden-nested" step={step24} allSteps={trace} />
     );
 
-    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'tea-tray');
+    expect(screen.getByTestId('loop-scene-root')).toHaveAttribute('data-loop-mode', 'garden-nested');
     expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-state', 'done');
     expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-scoops', '3');
     expect(screen.getByTestId('loop-slot-1')).toHaveAttribute('data-state', 'done');
@@ -695,10 +699,9 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-scoops', '1');
     expect(screen.getByTestId('loop-runner-var')).toBeInTheDocument();
 
-    // Final step: all 3 cups done with 3 scoops each
     const lastStep = trace[trace.length - 1];
     rerender(
-      <IsoLabStage sceneType="loop" visualMode="tea-tray" step={lastStep} allSteps={trace} />
+      <IsoLabStage sceneType="loop" visualMode="garden-nested" step={lastStep} allSteps={trace} />
     );
     expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-scoops', '3');
     expect(screen.getByTestId('loop-slot-1')).toHaveAttribute('data-scoops', '3');
@@ -706,23 +709,221 @@ describe('IsoLabStage', () => {
     expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-scoops', '3');
   });
 
-  it('shows cups 2 and 3 as empty (0 scoops) when so_va = 0 is mistakenly placed outside the for loop', () => {
+  it('shows garden beds 2 and 3 as empty (0 waterings) when nuoc = 0 is mistakenly placed outside the for loop', () => {
     const buggyCode = [
-      'so_va = 0',
-      'for ly in range(1, 4):',
-      '    while so_va < 3:',
-      '        so_va += 1',
-      '    print("Xong ly", ly)',
+      'nuoc = 0',
+      'for luong in range(1, 4):',
+      '    while nuoc < 3:',
+      '        nuoc += 1',
+      '    print("Xong luống", luong)',
     ].join('\n');
     const trace = runPython(buggyCode).steps;
     const lastStep = trace[trace.length - 1];
     render(
-      <IsoLabStage sceneType="loop" visualMode="tea-tray" step={lastStep} allSteps={trace} />
+      <IsoLabStage sceneType="loop" visualMode="garden-nested" step={lastStep} allSteps={trace} />
     );
 
     expect(screen.getByTestId('loop-slot-0')).toHaveAttribute('data-scoops', '3');
     expect(screen.getByTestId('loop-slot-1')).toHaveAttribute('data-scoops', '0');
     expect(screen.getByTestId('loop-slot-2')).toHaveAttribute('data-scoops', '0');
+  });
+
+  it('renders isometric diamond grid pattern and radial vignette mask on IsoLabStage', () => {
+    const { container } = render(<IsoLabStage sceneType="variables" step={null} />);
+    const pattern = container.querySelector('svg defs pattern');
+    expect(pattern).toBeTruthy();
+    expect(pattern?.getAttribute('width')).toBe('48');
+    expect(pattern?.getAttribute('height')).toBe('24');
+    const shape = pattern?.querySelector('path, polygon');
+    expect(shape).toBeTruthy();
+
+    const mask = container.querySelector('svg defs mask');
+    const radial = container.querySelector('svg defs radialGradient');
+    expect(mask).toBeTruthy();
+    expect(radial).toBeTruthy();
+
+    const bgRect = container.querySelector('svg > rect');
+    expect(bgRect?.getAttribute('fill')).toContain(pattern?.getAttribute('id') ?? '');
+    expect(bgRect?.getAttribute('mask')).toContain(mask?.getAttribute('id') ?? '');
+  });
+
+  it('renders 3-frame recursive FunctionScene with stacked 3D tower, callouts, and return packet', () => {
+    const recursiveStack = [
+      { functionName: 'fact', args: { n: 3 }, locals: { n: 3 }, callLine: 1 },
+      { functionName: 'fact', args: { n: 2 }, locals: { n: 2 }, callLine: 3 },
+      { functionName: 'fact', args: { n: 1 }, locals: { n: 1 }, callLine: 3 },
+    ];
+
+    const callStep = makeStep({
+      stepIndex: 4,
+      line: 3,
+      event: 'call',
+      explanationVi: 'Gọi đệ quy fact(1).',
+      variables: { global: {}, local: { n: 1 } },
+      callStack: recursiveStack,
+    });
+
+    const { rerender } = render(<IsoLabStage sceneType="function" step={callStep} />);
+
+    const tower = screen.getByTestId('recursion-stack-tower');
+    expect(tower).toBeInTheDocument();
+    expect(tower).toHaveTextContent('fact(3)');
+    expect(tower).toHaveTextContent('fact(2)');
+    expect(tower).toHaveTextContent('fact(1)');
+
+    const callCallouts = screen.getAllByTestId('iso-callout');
+    expect(callCallouts.length).toBeGreaterThanOrEqual(2);
+    expect(callCallouts.some((el) => el.getAttribute('data-tone') === 'active')).toBe(true);
+    expect(callCallouts.some((el) => el.getAttribute('data-tone') === 'muted')).toBe(true);
+    expect(screen.getByTestId('iso-packet')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-return-pad')).toHaveAttribute('data-active', 'false');
+
+    const returnStep = makeStep({
+      stepIndex: 5,
+      line: 2,
+      event: 'return',
+      explanationVi: 'fact(1) trả về 1.',
+      variables: { global: {}, local: { n: 1 } },
+      callStack: recursiveStack,
+    });
+
+    rerender(<IsoLabStage sceneType="function" step={returnStep} />);
+
+    const returnCallouts = screen.getAllByTestId('iso-callout');
+    expect(
+      returnCallouts.some(
+        (el) =>
+          el.getAttribute('data-tone') === 'emerald' ||
+          el.getAttribute('data-tone') === 'active'
+      )
+    ).toBe(true);
+    expect(returnCallouts.some((el) => el.getAttribute('data-tone') === 'muted')).toBe(true);
+    expect(screen.getByTestId('iso-packet')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-return-pad')).toHaveAttribute('data-active', 'true');
+  });
+
+  it('renders VariablesScene with IsoCallout for changedVars and IsoPacket on print event', () => {
+    const assignStep = makeStep({
+      stepIndex: 0,
+      line: 1,
+      event: 'assign',
+      variables: { global: { energy: 5, label: 'Lõi' } },
+      changedVars: ['energy'],
+    });
+
+    const { rerender } = render(<IsoLabStage sceneType="variables" step={assignStep} />);
+
+    const callout = screen.getByTestId('iso-callout');
+    expect(callout).toHaveAttribute('data-tone', 'active');
+    expect(callout).toHaveTextContent('energy = 5');
+
+    const printStep = makeStep({
+      stepIndex: 1,
+      line: 2,
+      event: 'print',
+      variables: { global: { energy: 5, label: 'Lõi' } },
+      changedVars: [],
+      output: ['5'],
+    });
+
+    rerender(<IsoLabStage sceneType="variables" step={printStep} />);
+    expect(screen.getByTestId('iso-packet')).toBeInTheDocument();
+  });
+});
+
+describe('labShared 2.5D primitives', () => {
+  it('renders IsoCallout with tone, leader polyline, anchor dot, and label text', () => {
+    const { rerender } = render(
+      <svg>
+        <IsoCallout
+          anchorX={120}
+          anchorY={140}
+          labelX={180}
+          labelY={100}
+          text="x = 42"
+          tone="active"
+        />
+      </svg>
+    );
+
+    const callout = screen.getByTestId('iso-callout');
+    expect(callout).toHaveAttribute('data-tone', 'active');
+    expect(callout).toHaveAttribute('transform', 'translate(120, 140)');
+    expect(callout).toHaveTextContent('x = 42');
+    expect(callout.querySelector('polyline')).toBeTruthy();
+    expect(callout.querySelector('circle')).toBeTruthy();
+
+    const rectRight = callout.querySelector('rect');
+    expect(Number(rectRight?.getAttribute('x'))).toBe(60);
+    expect(Number(rectRight?.getAttribute('width'))).toBeGreaterThanOrEqual(58);
+
+    rerender(
+      <svg>
+        <IsoCallout
+          anchorX={120}
+          anchorY={140}
+          labelX={90}
+          labelY={100}
+          text="return 84"
+          tone="emerald"
+          align="left"
+        />
+      </svg>
+    );
+    const calloutLeft = screen.getByTestId('iso-callout');
+    expect(calloutLeft).toHaveAttribute('data-tone', 'emerald');
+    const rectLeft = calloutLeft.querySelector('rect');
+    const leftWidth = Number(rectLeft?.getAttribute('width'));
+    expect(Number(rectLeft?.getAttribute('x'))).toBeCloseTo(-30 - leftWidth, 1);
+
+    rerender(
+      <svg>
+        <IsoCallout
+          anchorX={10}
+          anchorY={20}
+          labelX={50}
+          labelY={20}
+          text="idle"
+          tone="muted"
+        />
+      </svg>
+    );
+    expect(screen.getByTestId('iso-callout')).toHaveAttribute('data-tone', 'muted');
+  });
+
+  it('renders IsoMotionSlab with outer translate group wrapping animated inner group', () => {
+    const { container } = render(
+      <svg>
+        <IsoMotionSlab x={120} y={85} liftY={-6}>
+          <rect data-testid="slab-child" width={20} height={20} />
+        </IsoMotionSlab>
+      </svg>
+    );
+
+    const outer = container.querySelector('svg > g');
+    expect(outer).toHaveAttribute('transform', 'translate(120, 85)');
+    const inner = outer?.querySelector('g');
+    expect(inner).toBeTruthy();
+    expect(screen.getByTestId('slab-child')).toBeInTheDocument();
+  });
+
+  it('renders IsoPacket motion circle with data-testid', () => {
+    render(
+      <svg>
+        <IsoPacket
+          fromX={100}
+          fromY={180}
+          toX={260}
+          toY={180}
+          color="var(--accent-blue)"
+          stepKey="step-1"
+        />
+      </svg>
+    );
+
+    const packet = screen.getByTestId('iso-packet');
+    expect(packet.tagName.toLowerCase()).toBe('circle');
+    expect(packet).toHaveAttribute('fill', 'var(--accent-blue)');
   });
 });
 

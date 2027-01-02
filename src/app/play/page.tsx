@@ -131,7 +131,7 @@ export default function PlayMapPage() {
                         <div>
                           <div className="mb-2.5 flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
-                              <span>Màn {level.order}</span>
+                              <span>{level.order === 0 ? 'Màn đệm' : `Màn ${level.order}`}</span>
                               {isCompleted && (
                                 <CheckCircle2
                                   className="h-3.5 w-3.5 text-[var(--accent-emerald)]"

@@ -2,7 +2,19 @@ import React from 'react';
 import { formatPyValue } from '@/engine/python/builtins';
 import type { LoopVisualMode } from '@/types/content';
 import type { TraceStep } from '@/types/trace';
-import { isoCubeFaces, projectIso } from '../isoMath';
+import { projectIso } from '../isoMath';
+import {
+  HardShadowPill,
+  ISO_INK,
+  ISO_MUTED,
+  IsoCylinder,
+  IsoPacketLayer,
+  type IsoPacketSpec,
+  type IsoTone,
+  PlantGrowth,
+  RobotEmblem,
+  RoundedIsoBlock,
+} from './isoPrimitives';
 import {
   type IsoTooltipInfo,
   type LabSceneHelpers,
@@ -52,43 +64,42 @@ function resolveVisualMode(
 
   const latest = loopSteps[loopSteps.length - 1].loopInfo!;
   const maxDepth = Math.max(...loopSteps.map((s) => s.loopInfo?.depth ?? 1));
-  const kinds = new Set(
-    loopSteps
-      .map((s) => s.loopInfo?.kind)
-      .filter((k): k is 'for' | 'while' => k === 'for' || k === 'while')
-  );
   const inferKind = (info: NonNullable<TraceStep['loopInfo']>): 'for' | 'while' | undefined => {
     if (info.kind) return info.kind;
     if (info.label.startsWith('for ')) return 'for';
     if (info.label.startsWith('while ')) return 'while';
     return undefined;
   };
+  const kinds = new Set(
+    loopSteps
+      .map((s) => inferKind(s.loopInfo!))
+      .filter((k): k is 'for' | 'while' => k === 'for' || k === 'while')
+  );
   const latestKind = inferKind(latest);
 
   switch (requested) {
-    case 'tea-cups':
-    case 'tea-orders':
+    case 'garden-for':
+    case 'garden-orders':
       if (maxDepth > 1 || latestKind === 'while' || kinds.has('while')) {
         return 'loop-fallback';
       }
       return requested;
-    case 'tea-pearls':
+    case 'garden-while':
       if (maxDepth > 1 || latestKind === 'for' || kinds.has('for')) {
         return 'loop-fallback';
       }
       if (latestKind === 'while' && !isIncreasingWhile(latest.label)) {
         return 'loop-fallback';
       }
-      return 'tea-pearls';
-    case 'tea-tray': {
-      // Allow before inner loop starts as long as outer is `for`
+      return 'garden-while';
+    case 'garden-nested': {
       const outerSteps = loopSteps.filter((s) => (s.loopInfo?.depth ?? 1) === 1);
       const latestOuter = outerSteps[outerSteps.length - 1]?.loopInfo;
       if (latestOuter && inferKind(latestOuter) === 'while' && maxDepth === 1) {
         return 'loop-fallback';
       }
       if (maxDepth > 2) return 'loop-fallback';
-      return 'tea-tray';
+      return 'garden-nested';
     }
   }
 }
@@ -133,1209 +144,1109 @@ function readLoopAction(s: TraceStep): 'iter' | 'continue' | 'break' | 'exit' | 
   return undefined;
 }
 
-/**
- * Renders 5 context-matched 2.5D Isometric Tea Shop loop models:
- * 1. `tea-cups` (B.1): Row of milk-tea cups for `for` + `range` strip with excluded stop struck through.
- * 2. `tea-pearls` (B.2): Large cup with pearl scoops & graduated marks for increasing `while`.
- * 3. `tea-orders` (B.3): Counter order tickets with `continue` (↷ Bỏ qua) and `break` (■ Dừng hẳn).
- * 4. `tea-tray` (B.4): Nested tray of cups × pearl slots for `for` + `while`.
- * 5. `loop-fallback`: Clean general-purpose loop counter & condition readout for custom/edited code.
- */
-export function renderLoopScene({
-  step,
-  allSteps,
-  vars,
-  changedSet,
-  visualMode,
-  helpers,
-}: LoopSceneArgs): React.ReactNode {
-  const { glowId, softGlowId, interactiveProps } = helpers;
-  const pastSteps = getPastSteps(step, allSteps);
-  const resolvedMode = resolveVisualMode(visualMode, pastSteps);
-  const loopInfo = getLatestLoopInfo(pastSteps);
-  const iteration = loopInfo?.iteration ?? 0;
-  const total = loopInfo?.total;
-  const runnerVar = pickLoopRunnerVar(vars, loopInfo);
-  const currentAction = step ? readLoopAction(step) : undefined;
-
-  const badgeText = loopInfo
-    ? total !== undefined
-      ? `${iteration}/${total}`
-      : `Lượt ${iteration}`
-    : 'Chờ';
-
-  const renderRangeStrip = (activeItem: string | number | undefined) => {
-    if (!loopInfo?.items || loopInfo.items.length === 0) return null;
-    const shown = loopInfo.items.slice(0, 7);
-    const hasStop = loopInfo.rangeStop !== undefined;
-    const pillCount = shown.length + (hasStop ? 1 : 0);
-    const spacing = 36;
-    const width = Math.max(150, pillCount * spacing + (hasStop ? 70 : 28));
-    const startX = -width / 2 + 24;
-
-    return (
-      <g data-testid="loop-range-strip" transform="translate(320, 78)">
-        <rect
-          x={-width / 2}
-          y={-13}
-          width={width}
-          height={26}
-          rx={13}
-          fill="var(--bg-elevated)"
-          stroke="var(--border-subtle)"
-          strokeWidth={1.2}
-        />
-        {shown.map((val, idx) => {
-          const valStr = formatPyValue(val);
-          const isCurrent = activeItem !== undefined && String(activeItem) === valStr;
-          const isDone = idx + 1 < iteration;
-          const cx = startX + idx * spacing;
-          return (
-            <g key={`rng-${idx}`} transform={`translate(${cx}, 0)`}>
-              <rect
-                x={-13}
-                y={-9.5}
-                width={26}
-                height={19}
-                rx={6}
-                fill={
-                  isCurrent
-                    ? 'var(--accent-blue)'
-                    : isDone
-                      ? 'var(--accent-emerald-soft)'
-                      : 'var(--bg-subtle)'
-                }
-              />
-              <text
-                x={0}
-                y={4}
-                textAnchor="middle"
-                fontSize="10.5"
-                fontWeight="800"
-                className="font-mono"
-                fill={
-                  isCurrent
-                    ? '#ffffff'
-                    : isDone
-                      ? 'var(--accent-emerald)'
-                      : 'var(--text-ink)'
-                }
-              >
-                {truncateText(valStr, 3)}
-              </text>
-            </g>
-          );
-        })}
-        {hasStop && (
-          <g transform={`translate(${startX + shown.length * spacing + 22}, 0)`}>
-            <line
-              x1={-16}
-              y1={0}
-              x2={-4}
-              y2={0}
-              stroke="var(--accent-rose)"
-              strokeWidth={1.5}
-              strokeDasharray="2 2"
-            />
-            <text
-              x={14}
-              y={4}
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="800"
-              className="font-mono"
-              fill="var(--accent-rose)"
-              textDecoration="line-through"
-            >
-              {`${loopInfo.rangeStop}`}
-            </text>
-            <text
-              x={14}
-              y={22}
-              textAnchor="middle"
-              fontSize="8.5"
-              fontWeight="700"
-              fill="var(--accent-rose)"
-            >
-              {`dừng trước ${loopInfo.rangeStop}`}
-            </text>
-          </g>
-        )}
-      </g>
-    );
-  };
-
-  const renderLoopHeader = (subtitle: string, showLoopBack = true) => {
-    const labelLen = Math.min(loopInfo?.label.length ?? 12, 26);
-    const halfW = Math.max(118, labelLen * 4 + 44);
-    return (
-      <g transform="translate(320, 38)">
-        <rect
-          x={-halfW}
-          y={-14}
-          width={halfW * 2}
-          height={28}
-          rx={14}
-          fill="var(--bg-elevated)"
-          stroke={
-            currentAction === 'break'
-              ? 'var(--accent-rose)'
-              : currentAction === 'continue'
-                ? 'var(--accent-amber)'
-                : currentAction === 'exit'
-                  ? 'var(--accent-emerald)'
-                  : 'var(--accent-blue)'
-          }
-          strokeWidth={1.5}
-        />
-        <text
-          x={0}
-          y={4}
-          textAnchor="middle"
-          fill="var(--text-ink)"
-          fontSize="11.5"
-          fontWeight="700"
-          className="font-mono"
-        >
-          {loopInfo ? `${truncateText(loopInfo.label, 26)} • ${badgeText}` : 'Sẵn sàng lặp'}
-        </text>
-        {showLoopBack && loopInfo && currentAction !== 'break' && currentAction !== 'exit' && (
-          <text
-            x={halfW + 12}
-            y={4}
-            textAnchor="start"
-            fontSize="10"
-            fontWeight="700"
-            fill="var(--accent-blue)"
-          >
-            ↺ quay lại đầu
-          </text>
-        )}
-        <text
-          x={0}
-          y={25}
-          textAnchor="middle"
-          fill="var(--text-muted)"
-          fontSize="10"
-          fontWeight="600"
-        >
-          {subtitle}
-        </text>
-      </g>
-    );
-  };
-
-  const renderStateShelf = (shelfVars: LabVarEntry[]) =>
-    shelfVars.length > 0 ? (
-      <g data-testid="loop-var-shelf">
-        {shelfVars.map((v, idx) => {
-          const style = getTypeStyle(v.value);
-          const valText = formatPyValue(v.value);
-          const isChanged = changedSet.has(v.name);
-          const spacing = shelfVars.length >= 4 ? 132 : 148;
-          const sx = 320 - ((shelfVars.length - 1) * spacing) / 2 + idx * spacing;
-          const sy = 318;
-          return (
-            <g
-              key={v.name}
-              data-testid={`loop-var-cube-${v.name}`}
-              transform={`translate(${sx}, ${sy})`}
-              {...interactiveProps({
-                id: `loop-state-${v.name}`,
-                title: `Biến ${v.name}`,
-                badge: style.typeName,
-                badgeTone: style.badgeTone,
-                valueText: valText,
-                detail: `Biến '${v.name}' đang mang giá trị ${valText} và cập nhật qua từng lượt lặp.`,
-              })}
-            >
-              <ShadedCube
-                cx={-40}
-                cy={-2}
-                w={26}
-                h={13}
-                depth={14}
-                fill={style.fill}
-                stroke={isChanged ? 'var(--accent-emerald)' : '#ffffff'}
-                strokeWidth={isChanged ? 1.8 : 1}
-                glowFilter={isChanged ? `url(#${softGlowId})` : undefined}
-              />
-              <rect
-                x={-18}
-                y={-15}
-                width={80}
-                height={30}
-                rx={10}
-                fill="var(--bg-elevated)"
-                stroke={isChanged ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
-                strokeWidth={isChanged ? 1.6 : 1}
-              />
-              <text
-                x={22}
-                y={-3}
-                textAnchor="middle"
-                fontSize="9.5"
-                fontWeight="700"
-                className="font-mono"
-                fill="var(--text-muted)"
-              >
-                {truncateText(v.name, 10)}
-              </text>
-              <text
-                x={22}
-                y={10}
-                textAnchor="middle"
-                fontSize="11.5"
-                fontWeight="800"
-                className="font-mono"
-                fill="var(--text-ink)"
-              >
-                {truncateText(valText, 9)}
-              </text>
-            </g>
-          );
-        })}
-      </g>
-    ) : null;
-
-  // ── MODE 5: FALLBACK (custom/edited code that diverges from the Tea Shop scenario) ──
-  if (resolvedMode === 'loop-fallback') {
-    const condEval = step?.conditionEval;
-    const isStopped = currentAction === 'break' || currentAction === 'exit' || condEval?.result === false;
-    const statusColor =
-      currentAction === 'break'
-        ? 'var(--accent-rose)'
-        : currentAction === 'continue'
-          ? 'var(--accent-amber)'
-          : isStopped
-            ? 'var(--accent-emerald)'
-            : 'var(--accent-blue)';
-    const statusLabel =
-      currentAction === 'break'
-        ? '■ Dừng hẳn (break)'
-        : currentAction === 'continue'
-          ? '↷ Bỏ qua (continue)'
-          : isStopped
-            ? '✓ Đã kết thúc'
-            : '▶ Đang lặp';
-
-    return (
-      <g data-testid="loop-scene-root" data-loop-mode="loop-fallback">
-        {renderLoopHeader('Bộ đếm vòng lặp tổng quát — theo dõi điều kiện và biến trực tiếp', false)}
-
-        <g transform="translate(320, 186)">
-          <ellipse cx={0} cy={38} rx={124} ry={28} fill="rgba(15,23,42,0.08)" />
-          <ShadedCube
-            cx={0}
-            cy={12}
-            w={208}
-            h={90}
-            depth={18}
-            fill="var(--iso-top)"
-            stroke={statusColor}
-            strokeWidth={1.6}
-          />
-
-          {/* Loop iteration counter disc */}
+function renderStateShelf(
+  shelfVars: LabVarEntry[],
+  changedSet: Set<string>,
+  helpers: LabSceneHelpers
+) {
+  if (shelfVars.length === 0) return null;
+  const { softGlowId, interactiveProps } = helpers;
+  return (
+    <g data-testid="loop-var-shelf">
+      {shelfVars.map((v, idx) => {
+        const style = getTypeStyle(v.value);
+        const valText = formatPyValue(v.value);
+        const isChanged = changedSet.has(v.name);
+        const spacing = shelfVars.length >= 4 ? 132 : 148;
+        const sx = 320 - ((shelfVars.length - 1) * spacing) / 2 + idx * spacing;
+        const sy = 326;
+        return (
           <g
-            data-testid="loop-runner-var"
-            transform="translate(-44, -22)"
+            key={v.name}
+            data-testid={`loop-var-cube-${v.name}`}
+            transform={`translate(${sx}, ${sy})`}
             {...interactiveProps({
-              id: 'loop-fallback-counter',
-              title: 'Bộ đếm lượt lặp',
-              badge: statusLabel,
-              badgeTone:
-                currentAction === 'break'
-                  ? 'rose'
-                  : currentAction === 'continue'
-                    ? 'amber'
-                    : isStopped
-                      ? 'emerald'
-                      : 'blue',
-              valueText: badgeText,
-              detail: loopInfo
-                ? `Vòng '${loopInfo.label}' đang ở ${badgeText}.`
-                : 'Chưa bước vào vòng lặp.',
+              id: `loop-state-${v.name}`,
+              title: `Biến ${v.name}`,
+              badge: style.typeName,
+              badgeTone: style.badgeTone,
+              valueText: valText,
+              detail: `Biến '${v.name}' đang mang giá trị ${valText} và cập nhật qua từng lượt lặp.`,
             })}
           >
-            <circle
-              cx={0}
-              cy={0}
-              r={32}
+            <ShadedCube
+              cx={-40}
+              cy={-2}
+              w={24}
+              h={12}
+              depth={13}
+              fill={style.fill}
+              stroke={isChanged ? 'var(--accent-emerald)' : '#ffffff'}
+              strokeWidth={isChanged ? 1.8 : 1}
+              glowFilter={isChanged ? `url(#${softGlowId})` : undefined}
+            />
+            <rect
+              x={-18}
+              y={-14}
+              width={80}
+              height={28}
+              rx={10}
               fill="var(--bg-elevated)"
-              stroke={statusColor}
-              strokeWidth={3}
-              filter={currentAction === 'iter' ? `url(#${softGlowId})` : undefined}
+              stroke={isChanged ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
+              strokeWidth={isChanged ? 1.6 : 1.1}
             />
             <text
-              x={0}
-              y={-5}
+              x={22}
+              y={-2.5}
               textAnchor="middle"
               fontSize="9"
               fontWeight="700"
+              className="font-mono"
               fill="var(--text-muted)"
             >
-              LƯỢT
+              {truncateText(v.name, 10)}
             </text>
             <text
-              x={0}
-              y={12}
+              x={22}
+              y={10}
               textAnchor="middle"
-              fontSize="16"
+              fontSize="11"
               fontWeight="800"
               className="font-mono"
               fill="var(--text-ink)"
             >
-              {total !== undefined ? `${iteration}/${total}` : `${iteration}`}
+              {truncateText(valText, 9)}
             </text>
           </g>
+        );
+      })}
+    </g>
+  );
+}
 
-          {/* Status & live condition pill */}
-          <g transform="translate(56, -24)">
+function renderRangeStrip(
+  loopInfo: TraceStep['loopInfo'] | undefined,
+  activeItem: string | number | undefined,
+  iteration: number
+) {
+  if (!loopInfo?.items || loopInfo.items.length === 0) return null;
+  const shown = loopInfo.items.slice(0, 7);
+  const hasStop = loopInfo.rangeStop !== undefined;
+  const pillCount = shown.length + (hasStop ? 1 : 0);
+  const spacing = 34;
+  const width = Math.max(150, pillCount * spacing + (hasStop ? 68 : 26));
+  const startX = -width / 2 + 22;
+
+  return (
+    <g data-testid="loop-range-strip" transform="translate(320, 76)">
+      <rect
+        x={-width / 2}
+        y={-12}
+        width={width}
+        height={24}
+        rx={12}
+        fill="var(--bg-elevated)"
+        stroke={ISO_INK}
+        strokeWidth={1.2}
+      />
+      {shown.map((val, idx) => {
+        const valStr = formatPyValue(val);
+        const isCurrent = activeItem !== undefined && String(activeItem) === valStr;
+        const isDone = idx + 1 < iteration;
+        const cx = startX + idx * spacing;
+        return (
+          <g key={`rng-${idx}`} transform={`translate(${cx}, 0)`}>
             <rect
-              x={-68}
-              y={-22}
-              width={136}
-              height={46}
-              rx={12}
-              fill="var(--bg-elevated)"
-              stroke={statusColor}
-              strokeWidth={1.4}
+              x={-12}
+              y={-8.5}
+              width={24}
+              height={17}
+              rx={5.5}
+              fill={
+                isCurrent
+                  ? 'var(--accent-blue)'
+                  : isDone
+                    ? 'var(--accent-emerald-soft)'
+                    : 'var(--bg-subtle)'
+              }
             />
             <text
               x={0}
-              y={-4}
-              textAnchor="middle"
-              fontSize="10.5"
-              fontWeight="800"
-              fill={statusColor}
-            >
-              {statusLabel}
-            </text>
-            <text
-              x={0}
-              y={14}
+              y={3.5}
               textAnchor="middle"
               fontSize="10"
-              fontWeight="700"
+              fontWeight="800"
               className="font-mono"
-              fill="var(--text-ink)"
+              fill={
+                isCurrent
+                  ? '#ffffff'
+                  : isDone
+                    ? 'var(--accent-emerald)'
+                    : 'var(--text-ink)'
+              }
             >
-              {condEval
-                ? truncateText(`${condEval.expr} → ${condEval.result ? 'Đúng' : 'Sai'}`, 20)
-                : runnerVar
-                  ? truncateText(`${runnerVar.name} = ${formatPyValue(runnerVar.value)}`, 18)
-                  : 'Chờ điều kiện'}
+              {truncateText(valStr, 3)}
             </text>
           </g>
-
-          {/* Loop-back curved arrow hint when still looping */}
-          {!isStopped && (
-            <path
-              d="M -44 -56 C -10 -78, 36 -78, 56 -50"
-              fill="none"
-              stroke="var(--accent-blue)"
-              strokeWidth={1.8}
-              strokeDasharray="4 3"
-            />
-          )}
-        </g>
-
-        {renderStateShelf(vars.slice(0, 4))}
-      </g>
-    );
-  }
-
-  // ── MODE 2: `tea-pearls` (B.2 — Múc trân châu theo điều kiện `while`) ──
-  if (resolvedMode === 'tea-pearls') {
-    const targetMax = Math.max(1, Math.min(8, Math.round(extractNumericTarget(loopInfo?.label))));
-    const numVal = typeof runnerVar?.value === 'number' ? runnerVar.value : 0;
-    const ratio = Math.min(1, Math.max(0, numVal / targetMax));
-    const fillHeight = numVal > 0 ? Math.max(10, Math.round(ratio * 76)) : 0;
-    const isLeq = /<=/.test(loopInfo?.label ?? '');
-    const effectiveMax = isLeq ? targetMax + 1 : targetMax;
-    const isFull = step?.conditionEval
-      ? step.conditionEval.result === false
-      : numVal >= effectiveMax;
-    const cupColor = isFull ? 'var(--accent-emerald)' : 'var(--accent-blue)';
-    const condExpr = step?.conditionEval?.expr ?? loopInfo?.label?.replace(/^while\s+/, '') ?? 'so_va < 3';
-    const condResult = step?.conditionEval?.result;
-    const condText =
-      condResult !== undefined
-        ? `${condExpr} → ${condResult ? 'Đúng ✓' : 'Sai ■'}`
-        : `${numVal} < ${targetMax} → ${numVal < targetMax ? 'Đúng ✓' : 'Sai ■'}`;
-    const stateVars = vars.filter((v) => v.name !== runnerVar?.name).slice(0, 3);
-
-    return (
-      <g data-testid="loop-scene-root" data-loop-mode="tea-pearls">
-        {renderLoopHeader('Quầy múc trân châu — còn chưa đủ vạch thì còn múc tiếp', !isFull)}
-
-        {/* Left: Pearl Jar */}
-        <g transform="translate(152, 226)">
-          <ellipse cx={0} cy={18} rx={42} ry={13} fill="rgba(15,23,42,0.08)" />
-          <ShadedCube
-            cx={0}
-            cy={-28}
-            w={54}
-            h={27}
-            depth={40}
-            fill="var(--iso-wall-top)"
-            stroke="var(--border-strong)"
-            strokeWidth={1.1}
+        );
+      })}
+      {hasStop && (
+        <g transform={`translate(${startX + shown.length * spacing + 20}, 0)`}>
+          <line
+            x1={-14}
+            y1={0}
+            x2={-3}
+            y2={0}
+            stroke="var(--accent-rose)"
+            strokeWidth={1.4}
+            strokeDasharray="2 2"
           />
-          <circle cx={-8} cy={-26} r={4.5} fill="#334155" />
-          <circle cx={6} cy={-24} r={4.5} fill="#1E293B" />
-          <circle cx={0} cy={-32} r={4.5} fill="#475569" />
           <text
-            x={0}
-            y={38}
+            x={14}
+            y={3.5}
             textAnchor="middle"
             fontSize="10"
-            fontWeight="700"
-            fill="var(--text-muted)"
-          >
-            Hũ trân châu
-          </text>
-        </g>
-
-        {/* Center: Large Graduated Milk-Tea Cup */}
-        <g transform="translate(298, 228)">
-          <ellipse cx={0} cy={22} rx={78} ry={22} fill="rgba(15,23,42,0.09)" />
-          <ShadedCube
-            cx={0}
-            cy={0}
-            w={136}
-            h={68}
-            depth={14}
-            fill="var(--iso-top)"
-            stroke={cupColor}
-            strokeWidth={1.4}
-          />
-
-          {/* Outer glass cup shell */}
-          <ShadedCube
-            cx={0}
-            cy={-82}
-            w={78}
-            h={39}
-            depth={82}
-            fill="var(--bg-subtle)"
-            stroke="var(--border-strong)"
-            strokeWidth={1.2}
-            highlightTop={false}
-          />
-
-          {/* Graduated mark lines up to targetMax */}
-          {Array.from({ length: targetMax }, (_, idx) => {
-            const level = idx + 1;
-            const y = -Math.round((level / targetMax) * 76);
-            const reached = numVal >= level;
-            return (
-              <g key={`mark-${level}`}>
-                <line
-                  x1={-46}
-                  y1={y}
-                  x2={-32}
-                  y2={y}
-                  stroke={reached ? 'var(--accent-emerald)' : 'var(--border-strong)'}
-                  strokeWidth={level === targetMax ? 2.2 : 1.3}
-                />
-                <text
-                  x={-52}
-                  y={y + 3}
-                  textAnchor="end"
-                  fontSize="9.5"
-                  fontWeight="700"
-                  className="font-mono"
-                  fill={reached ? 'var(--accent-emerald)' : 'var(--text-muted)'}
-                >
-                  {level}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Dynamic pearl/tea stack inside cup */}
-          {runnerVar && (
-            <g
-              data-testid="loop-runner-var"
-              data-stopped={isFull ? 'true' : 'false'}
-              {...interactiveProps({
-                id: `loop-runner-${runnerVar.name}`,
-                title: `Ly lớn: ${runnerVar.name}`,
-                badge: `${numVal}/${targetMax} vá`,
-                badgeTone: isFull ? 'emerald' : 'blue',
-                valueText: formatPyValue(runnerVar.value),
-                detail: isFull
-                  ? `Đã đủ vạch (${numVal} ≥ ${targetMax}) — điều kiện while thành Sai và dừng múc!`
-                  : `Đang ở vá ${numVal}/${targetMax} — điều kiện còn Đúng nên tiếp tục múc.`,
-              })}
-            >
-              {fillHeight > 0 && (
-                <ShadedCube
-                  cx={0}
-                  cy={-fillHeight}
-                  w={68}
-                  h={34}
-                  depth={fillHeight}
-                  fill={cupColor}
-                  stroke="rgba(255,255,255,0.55)"
-                  strokeWidth={1.3}
-                  glowFilter={`url(#${softGlowId})`}
-                />
-              )}
-              <rect
-                x={-52}
-                y={-122}
-                width={104}
-                height={24}
-                rx={12}
-                fill="var(--bg-elevated)"
-                stroke={cupColor}
-                strokeWidth={1.8}
-              />
-              <text
-                x={0}
-                y={-106}
-                textAnchor="middle"
-                fontSize="11.5"
-                fontWeight="800"
-                className="font-mono"
-                fill="var(--text-ink)"
-              >
-                {`${runnerVar.name} = ${numVal}`}
-              </text>
-            </g>
-          )}
-
-          {/* Ladle cue when actively scooping */}
-          {!isFull && iteration > 0 && (
-            <g
-              style={{
-                transform: 'translate(34px, -96px) rotate(-18deg)',
-                transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }}
-            >
-              <line x1={0} y1={0} x2={34} y2={-16} stroke="#92400E" strokeWidth={3.5} strokeLinecap="round" />
-              <circle cx={-4} cy={3} r={7} fill="#334155" stroke="#FFFFFF" strokeWidth={1.2} />
-            </g>
-          )}
-        </g>
-
-        {/* Right: Condition Check Tower */}
-        <g transform="translate(486, 198)">
-          <ShadedCube
-            cx={0}
-            cy={18}
-            w={92}
-            h={46}
-            depth={14}
-            fill="var(--iso-top)"
-            stroke="var(--border-subtle)"
-          />
-          <circle
-            cx={0}
-            cy={-22}
-            r={16}
-            fill={isFull ? 'var(--accent-rose)' : 'var(--accent-emerald)'}
-            stroke="var(--bg-elevated)"
-            strokeWidth={2.5}
-            filter={`url(#${glowId})`}
-          />
-          <text x={0} y={-18} textAnchor="middle" fontSize="11" fontWeight="800" fill="#ffffff">
-            {isFull ? '■' : '▶'}
-          </text>
-          <rect
-            x={-76}
-            y={-64}
-            width={152}
-            height={25}
-            rx={12}
-            fill="var(--bg-elevated)"
-            stroke={isFull ? 'var(--accent-rose)' : 'var(--accent-emerald)'}
-            strokeWidth={1.5}
-          />
-          <text
-            x={0}
-            y={-48}
-            textAnchor="middle"
-            fontSize="10.5"
-            fontWeight="700"
+            fontWeight="800"
             className="font-mono"
-            fill="var(--text-ink)"
+            fill="var(--accent-rose)"
+            textDecoration="line-through"
           >
-            {truncateText(condText, 22)}
+            {`${loopInfo.rangeStop}`}
           </text>
           <text
-            x={0}
-            y={54}
+            x={14}
+            y={20}
             textAnchor="middle"
-            fontSize="10.5"
+            fontSize="8.5"
             fontWeight="700"
-            fill={isFull ? 'var(--accent-rose)' : 'var(--text-muted)'}
+            fill="var(--accent-rose)"
           >
-            {isFull ? 'Điều kiện Sai → Dừng hẳn' : `Còn múc tiếp (vá ${numVal + 1})`}
+            {`dừng trước ${loopInfo.rangeStop}`}
           </text>
         </g>
+      )}
+    </g>
+  );
+}
 
-        {renderStateShelf(stateVars)}
+function renderLoopHeader(
+  loopInfo: TraceStep['loopInfo'] | undefined,
+  badgeText: string,
+  subtitle: string,
+  currentAction: ReturnType<typeof readLoopAction>,
+  showLoopBack = true
+) {
+  const labelLen = Math.min(loopInfo?.label.length ?? 12, 26);
+  const halfW = Math.max(116, labelLen * 4 + 42);
+  const stroke =
+    currentAction === 'break'
+      ? 'var(--accent-rose)'
+      : currentAction === 'continue'
+        ? 'var(--accent-amber)'
+        : currentAction === 'exit'
+          ? 'var(--accent-emerald)'
+          : 'var(--accent-blue)';
+  return (
+    <g transform="translate(320, 36)">
+      <rect
+        x={-halfW}
+        y={-13}
+        width={halfW * 2}
+        height={26}
+        rx={13}
+        fill="var(--bg-elevated)"
+        stroke={stroke}
+        strokeWidth={1.5}
+      />
+      <text
+        x={0}
+        y={3.5}
+        textAnchor="middle"
+        fill="var(--text-ink)"
+        fontSize="11"
+        fontWeight="700"
+        className="font-mono"
+      >
+        {loopInfo ? `${truncateText(loopInfo.label, 26)} • ${badgeText}` : 'Sẵn sàng lặp'}
+      </text>
+      {showLoopBack && loopInfo && currentAction !== 'break' && currentAction !== 'exit' && (
+        <text
+          x={halfW + 10}
+          y={3.5}
+          textAnchor="start"
+          fontSize="9.5"
+          fontWeight="700"
+          fill="var(--accent-blue)"
+        >
+          ↺ quay lại đầu
+        </text>
+      )}
+      <text
+        x={0}
+        y={23}
+        textAnchor="middle"
+        fill="var(--text-muted)"
+        fontSize="9.5"
+        fontWeight="600"
+      >
+        {subtitle}
+      </text>
+    </g>
+  );
+}
+
+/**
+ * MODE 5: `loop-fallback` — Clean 9-layer Robot counter station when custom code
+ * diverges from the structured garden scenario (e.g. `while so_buoc > 0`).
+ */
+function renderLoopFallbackScene(
+  step: TraceStep | null,
+  loopInfo: TraceStep['loopInfo'] | undefined,
+  vars: LabVarEntry[],
+  changedSet: Set<string>,
+  runnerVar: LabVarEntry | null,
+  badgeText: string,
+  currentAction: ReturnType<typeof readLoopAction>,
+  helpers: LabSceneHelpers
+) {
+  const { defsPrefix, interactiveProps } = helpers;
+  const iteration = loopInfo?.iteration ?? 0;
+  const total = loopInfo?.total;
+  const condEval = step?.conditionEval;
+  const isStopped =
+    currentAction === 'break' || currentAction === 'exit' || condEval?.result === false;
+  const tone: IsoTone =
+    currentAction === 'break'
+      ? 'rose'
+      : currentAction === 'continue'
+        ? 'amber'
+        : isStopped
+          ? 'green'
+          : 'blue';
+  const statusLabel =
+    currentAction === 'break'
+      ? '■ Dừng hẳn (break)'
+      : currentAction === 'continue'
+        ? '↷ Bỏ qua (continue)'
+        : isStopped
+          ? '✓ Đã kết thúc'
+          : '▶ Đang lặp';
+
+  return (
+    <g data-testid="loop-scene-root" data-loop-mode="loop-fallback">
+      {renderLoopHeader(
+        loopInfo,
+        badgeText,
+        'Trạm điều khiển tổng quát — theo dõi điều kiện và biến trực tiếp',
+        currentAction,
+        !isStopped
+      )}
+
+      <g
+        data-testid="loop-runner-var"
+        {...interactiveProps({
+          id: 'loop-fallback-counter',
+          title: 'Trạm đếm vòng lặp',
+          badge: statusLabel,
+          badgeTone:
+            tone === 'rose'
+              ? 'rose'
+              : tone === 'amber'
+                ? 'amber'
+                : tone === 'green'
+                  ? 'emerald'
+                  : 'blue',
+          valueText: badgeText,
+          detail: loopInfo
+            ? `Vòng '${loopInfo.label}' đang ở ${badgeText}.`
+            : 'Chưa bước vào vòng lặp.',
+        })}
+      >
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={260}
+          cy={186}
+          rx={56}
+          h={24}
+          tone={tone}
+          activeRing={!isStopped}
+        >
+          <RobotEmblem cx={260} cy={176} scale={0.95} />
+        </RoundedIsoBlock>
+
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={418}
+          cy={186}
+          rx={54}
+          h={20}
+          tone={isStopped ? 'green' : 'soil'}
+        >
+          <text
+            x={418}
+            y={184}
+            textAnchor="middle"
+            fontSize="9"
+            fontWeight="700"
+            fill={ISO_INK}
+          >
+            LƯỢT
+          </text>
+          <text
+            x={418}
+            y={199}
+            textAnchor="middle"
+            fontSize="14"
+            fontWeight="800"
+            className="font-mono"
+            fill={ISO_INK}
+          >
+            {total !== undefined ? `${iteration}/${total}` : `${iteration}`}
+          </text>
+        </RoundedIsoBlock>
+
+        <HardShadowPill
+          cx={338}
+          cy={256}
+          text={
+            condEval
+              ? truncateText(`${condEval.expr} → ${condEval.result ? 'Đúng' : 'Sai'}`, 26)
+              : runnerVar
+                ? truncateText(`${runnerVar.name} = ${formatPyValue(runnerVar.value)}`, 22)
+                : statusLabel
+          }
+          bg={isStopped ? '#DCFCE7' : '#DBEAFE'}
+          color={isStopped ? '#047857' : '#1D4ED8'}
+        />
       </g>
-    );
+
+      {renderStateShelf(vars.slice(0, 4), changedSet, helpers)}
+    </g>
+  );
+}
+
+/**
+ * MODE 2: `garden-while` (B.2) — 2.5D Water Tank Cylinder + Growing Plant + Condition Sensor.
+ */
+function renderGardenWhileScene(
+  step: TraceStep | null,
+  loopInfo: TraceStep['loopInfo'] | undefined,
+  vars: LabVarEntry[],
+  changedSet: Set<string>,
+  runnerVar: LabVarEntry | null,
+  badgeText: string,
+  currentAction: ReturnType<typeof readLoopAction>,
+  helpers: LabSceneHelpers
+) {
+  const { defsPrefix, interactiveProps } = helpers;
+  const targetMax = Math.max(1, Math.min(8, Math.round(extractNumericTarget(loopInfo?.label))));
+  const isLeq = /<=/.test(loopInfo?.label ?? '');
+  const effectiveMax = isLeq ? targetMax + 1 : targetMax;
+  const numVal = typeof runnerVar?.value === 'number' ? runnerVar.value : 0;
+  const ratio = Math.min(1, Math.max(0.08, numVal / effectiveMax));
+  const isFull = step?.conditionEval
+    ? step.conditionEval.result === false
+    : currentAction === 'exit' || numVal >= effectiveMax;
+  const plantStage = isFull ? 3 : Math.min(2, Math.round((numVal / effectiveMax) * 3));
+  const condExpr =
+    step?.conditionEval?.expr ?? loopInfo?.label?.replace(/^while\s+/, '') ?? 'nuoc < 3';
+  const condResult = step?.conditionEval?.result;
+  const condText =
+    condResult !== undefined
+      ? `${condExpr} → ${condResult ? 'Đúng ✓' : 'Sai ■'}`
+      : `${numVal} < ${targetMax} → ${!isFull ? 'Đúng ✓' : 'Sai ■'}`;
+  const stateVars = vars.filter((v) => v.name !== runnerVar?.name).slice(0, 3);
+  const pipeId = `${defsPrefix}-while-pipe`;
+  const packets: IsoPacketSpec[] =
+    !isFull && numVal > 0 ? [{ pathId: pipeId, kind: 'water', phase: 0 }] : [];
+
+  return (
+    <g data-testid="loop-scene-root" data-loop-mode="garden-while">
+      {renderLoopHeader(
+        loopInfo,
+        badgeText,
+        'Bơm nước theo điều kiện while — còn chưa đủ vạch thì còn bơm tiếp',
+        currentAction,
+        !isFull
+      )}
+
+      {/* Layer 3: 2:1 Pipe from Cylinder Tank to Plant Bed */}
+      <g>
+        <path
+          id={pipeId}
+          d="M 222 204 L 318 204"
+          fill="none"
+          stroke={isFull ? '#10B981' : '#2563EB'}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          markerEnd={`url(#${defsPrefix}-arrow-ink)`}
+        />
+        <path
+          d="M 416 196 L 468 196"
+          fill="none"
+          stroke={isFull ? '#10B981' : ISO_MUTED}
+          strokeWidth={1.6}
+          strokeDasharray={isFull ? undefined : '5 4'}
+          markerEnd={`url(#${defsPrefix}-${isFull ? 'arrow-ink' : 'arrow-muted'})`}
+        />
+      </g>
+
+      {/* Layer 4: rAF Water Droplets */}
+      <IsoPacketLayer packets={packets} />
+
+      {/* Layer 5: 2.5D Cylinder Tank + Plant Bed + Condition Sensor */}
+      <g>
+        {/* Left: Water Tank Cylinder */}
+        <g
+          data-testid="loop-runner-var"
+          data-stopped={isFull ? 'true' : 'false'}
+          {...interactiveProps({
+            id: `loop-runner-${runnerVar?.name ?? 'nuoc'}`,
+            title: `Bình nước: ${runnerVar?.name ?? 'nuoc'}`,
+            badge: `${numVal}/${effectiveMax}`,
+            badgeTone: isFull ? 'emerald' : 'blue',
+            valueText: runnerVar ? formatPyValue(runnerVar.value) : String(numVal),
+            detail: isFull
+              ? `Đã đủ nước (${numVal}/${effectiveMax}) — điều kiện while thành Sai và dừng bơm!`
+              : `Đang bơm: ${runnerVar?.name ?? 'nuoc'} = ${numVal} — điều kiện còn Đúng nên tiếp tục lặp.`,
+          })}
+        >
+          <IsoCylinder
+            prefix={defsPrefix}
+            cx={176}
+            cy={142}
+            rx={42}
+            h={78}
+            waterRatio={ratio}
+          />
+        </g>
+
+        {/* Center: Growing Plant Bed */}
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={366}
+          cy={196}
+          rx={50}
+          h={20}
+          tone={isFull ? 'green' : numVal > 0 ? 'amber' : 'soil'}
+          activeRing={!isFull && numVal > 0}
+        >
+          <PlantGrowth cx={366} cy={200} stage={plantStage} />
+        </RoundedIsoBlock>
+
+        {/* Right: Condition Sensor Station */}
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={522}
+          cy={192}
+          rx={48}
+          h={20}
+          tone={isFull ? 'rose' : 'blue'}
+        >
+          <RobotEmblem cx={522} cy={180} scale={0.85} />
+        </RoundedIsoBlock>
+      </g>
+
+      {/* Layer 6: Hard-Shadow Pills */}
+      <g>
+        <HardShadowPill
+          cx={176}
+          cy={256}
+          text={`${runnerVar?.name ?? 'nuoc'} = ${numVal}/${effectiveMax}`}
+          bg={isFull ? '#DCFCE7' : '#E8F7F9'}
+          color={isFull ? '#047857' : '#0E7490'}
+        />
+        <HardShadowPill
+          cx={366}
+          cy={256}
+          text={isFull ? 'Cây đủ nước ✓' : 'Đang tưới…'}
+          bg={isFull ? '#DCFCE7' : '#FEF3C7'}
+          color={isFull ? '#047857' : '#B45309'}
+        />
+        <HardShadowPill
+          cx={522}
+          cy={256}
+          text={truncateText(condText, 20)}
+          bg={isFull ? '#FFE4E6' : '#DBEAFE'}
+          color={isFull ? '#BE123C' : '#1D4ED8'}
+          width={144}
+        />
+      </g>
+
+      {renderStateShelf(stateVars, changedSet, helpers)}
+    </g>
+  );
+}
+
+/**
+ * MODE 4: `garden-nested` (B.4) — Approved 9-layer Robot & Garden Nested Loop:
+ * 2.5D Water Tank Cylinder -> 2.5D Robot Coordinator -> 3 Growing Garden Beds + rAF droplets!
+ */
+function renderGardenNestedScene(
+  pastSteps: TraceStep[],
+  vars: LabVarEntry[],
+  changedSet: Set<string>,
+  helpers: LabSceneHelpers
+) {
+  const { defsPrefix, interactiveProps } = helpers;
+
+  let outerLabel = 'for luong in range(1, 4)';
+  let outerTotal = 3;
+  let outerIter = 0;
+  let activeBedIdx = -1;
+  let innerLabel = 'while nuoc < 3';
+  let innerCondEval: { expr: string; result: boolean } | undefined;
+  let innerAction: 'iter' | 'continue' | 'break' | 'exit' | undefined;
+  let inInnerBody = false;
+
+  const MAX_BEDS = 4;
+  const waterAssignPerBed = Array.from({ length: MAX_BEDS }, () => 0);
+  const innerIterPerBed = Array.from({ length: MAX_BEDS }, () => 0);
+  const bedDone = Array.from({ length: MAX_BEDS }, () => false);
+  let sawAnyInnerAssign = false;
+
+  for (const s of pastSteps) {
+    const info = s.loopInfo;
+    if (info) {
+      const depth = info.depth ?? 1;
+      if (depth === 1) {
+        outerLabel = info.label;
+        if (info.total !== undefined && info.total >= 1) {
+          outerTotal = Math.min(Math.max(info.total, 2), MAX_BEDS);
+        }
+        if (info.action === 'exit' || info.action === 'break') {
+          if (activeBedIdx >= 0 && activeBedIdx < MAX_BEDS) bedDone[activeBedIdx] = true;
+          inInnerBody = false;
+        } else {
+          if (activeBedIdx >= 0 && activeBedIdx < MAX_BEDS) bedDone[activeBedIdx] = true;
+          outerIter = info.iteration;
+          activeBedIdx = info.iteration > 0 ? Math.min(MAX_BEDS - 1, info.iteration - 1) : -1;
+          inInnerBody = false;
+          innerCondEval = undefined;
+          innerAction = undefined;
+        }
+      } else if (depth >= 2) {
+        innerLabel = info.label;
+        innerAction = info.action;
+        if (s.conditionEval) innerCondEval = s.conditionEval;
+        if (info.action === 'iter') {
+          inInnerBody = true;
+          if (activeBedIdx >= 0 && activeBedIdx < MAX_BEDS) innerIterPerBed[activeBedIdx] += 1;
+        } else if (info.action === 'exit' || info.action === 'break') {
+          inInnerBody = false;
+          if (activeBedIdx >= 0 && activeBedIdx < MAX_BEDS) bedDone[activeBedIdx] = true;
+        } else if (info.action === 'continue') {
+          inInnerBody = false;
+        }
+      }
+    } else if (s.event === 'assign' && inInnerBody && activeBedIdx >= 0 && activeBedIdx < MAX_BEDS) {
+      sawAnyInnerAssign = true;
+      waterAssignPerBed[activeBedIdx] += 1;
+    }
   }
 
-  // ── MODE 4: `tea-tray` (B.4 — Khay ly lồng `for` + `while`) ──
-  if (resolvedMode === 'tea-tray') {
-    let outerLabel = 'for ly in range(1, 4)';
-    let outerTotal = 3;
-    let outerIter = 0;
-    let activeCupIdx = -1;
-    let innerLabel = 'while so_va < 3';
-    let innerCondEval: { expr: string; result: boolean } | undefined;
-    let innerAction: 'iter' | 'continue' | 'break' | 'exit' | undefined;
-    let inInnerBody = false;
+  const bedCount = outerTotal;
+  const targetWater = Math.max(1, Math.min(6, Math.round(extractNumericTarget(innerLabel))));
+  const waterPerBed = Array.from({ length: bedCount }, (_, i) =>
+    sawAnyInnerAssign ? waterAssignPerBed[i] : innerIterPerBed[i]
+  );
+  const totalWaterDone = waterPerBed.reduce((sum, n) => sum + n, 0);
+  const totalWaterTarget = bedCount * targetWater;
+  const allBedsDone = activeBedIdx >= bedCount - 1 && activeBedIdx >= 0 && bedDone[activeBedIdx];
+  const tankRatio = Math.max(0.18, 0.92 - (totalWaterDone / Math.max(1, totalWaterTarget)) * 0.72);
 
-    const MAX_CUPS = 4;
-    const scoopsAssignPerCup = Array.from({ length: MAX_CUPS }, () => 0);
-    const innerIterPerCup = Array.from({ length: MAX_CUPS }, () => 0);
-    const cupDone = Array.from({ length: MAX_CUPS }, () => false);
-    let sawAnyInnerAssign = false;
+  const innerStatusText = innerCondEval
+    ? `${innerCondEval.expr} → ${innerCondEval.result ? 'Đúng ✓' : 'Sai (xong)'}`
+    : innerAction === 'exit'
+      ? 'Xong luống ✓'
+      : innerAction === 'break'
+        ? '■ Thoát vòng trong'
+        : 'Chờ tới lượt luống';
+  const innerToneColor =
+    innerCondEval?.result === false || innerAction === 'exit'
+      ? 'var(--accent-emerald)'
+      : innerAction === 'break'
+        ? 'var(--accent-rose)'
+        : inInnerBody
+          ? 'var(--accent-blue)'
+          : 'var(--text-muted)';
 
-    for (const s of pastSteps) {
-      const info = s.loopInfo;
-      if (info) {
-        const depth = info.depth ?? 1;
-        if (depth === 1) {
-          outerLabel = info.label;
-          if (info.total !== undefined && info.total >= 1) {
-            outerTotal = Math.min(Math.max(info.total, 2), MAX_CUPS);
-          }
-          if (info.action === 'exit' || info.action === 'break') {
-            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
-              cupDone[activeCupIdx] = true;
-            }
-            inInnerBody = false;
-          } else {
-            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
-              cupDone[activeCupIdx] = true;
-            }
-            outerIter = info.iteration;
-            activeCupIdx =
-              info.iteration > 0
-                ? Math.min(MAX_CUPS - 1, info.iteration - 1)
-                : -1;
-            inInnerBody = false;
-            innerCondEval = undefined;
-            innerAction = undefined;
-          }
-        } else if (depth >= 2) {
-          innerLabel = info.label;
-          innerAction = info.action;
-          if (s.conditionEval) innerCondEval = s.conditionEval;
-          if (info.action === 'iter') {
-            inInnerBody = true;
-            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
-              innerIterPerCup[activeCupIdx] += 1;
-            }
-          } else if (info.action === 'exit' || info.action === 'break') {
-            inInnerBody = false;
-            if (activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
-              cupDone[activeCupIdx] = true;
-            }
-          } else if (info.action === 'continue') {
-            inInnerBody = false;
-          }
-        }
-      } else if (s.event === 'assign' && inInnerBody && activeCupIdx >= 0 && activeCupIdx < MAX_CUPS) {
-        sawAnyInnerAssign = true;
-        scoopsAssignPerCup[activeCupIdx] += 1;
-      }
-    }
+  // Coordinates for 3 (or 2..4) beds cleanly fitted in 640x360
+  const bedCoords = Array.from({ length: bedCount }, (_, idx) => {
+    const startY = bedCount === 2 ? 154 : bedCount === 4 ? 120 : 128;
+    const stepY = bedCount === 2 ? 92 : bedCount === 4 ? 54 : 72;
+    return { cx: 438 + idx * 14, cy: startY + idx * stepY, idx };
+  });
 
-    const cupCount = outerTotal;
-    const targetScoops = Math.max(1, Math.min(6, Math.round(extractNumericTarget(innerLabel))));
-    const scoopsPerCup = Array.from({ length: cupCount }, (_, i) =>
-      sawAnyInnerAssign ? scoopsAssignPerCup[i] : innerIterPerCup[i]
+  const tankLinkId = `${defsPrefix}-nested-tank-robot`;
+  const bedLinkIds = bedCoords.map((b) => `${defsPrefix}-nested-r-b${b.idx}`);
+  const activeBed = activeBedIdx >= 0 && activeBedIdx < bedCount ? bedCoords[activeBedIdx] : null;
+  const isActivelyWatering = Boolean(activeBed && !bedDone[activeBedIdx] && inInnerBody);
+
+  const packets: IsoPacketSpec[] = [];
+  if (isActivelyWatering && activeBed) {
+    packets.push(
+      { pathId: tankLinkId, kind: 'water', phase: 0 },
+      { pathId: bedLinkIds[activeBed.idx], kind: 'water', phase: 0.45 }
     );
-    const totalScoopsDone = scoopsPerCup.reduce((sum, n) => sum + n, 0);
-    const totalScoopsTarget = cupCount * targetScoops;
-    const allCupsDone =
-      activeCupIdx >= cupCount - 1 &&
-      activeCupIdx >= 0 &&
-      cupDone[activeCupIdx];
+  } else if (activeBed && !bedDone[activeBedIdx]) {
+    packets.push({ pathId: bedLinkIds[activeBed.idx], kind: 'cmd', phase: 0 });
+  }
 
-    const innerStatusText = innerCondEval
-      ? `${innerCondEval.expr} → ${innerCondEval.result ? 'Đúng ✓' : 'Sai (xong)'}`
-      : innerAction === 'exit'
-        ? 'Xong ly ✓'
-        : innerAction === 'break'
-          ? '■ Thoát vòng trong'
-          : 'Chờ tới lượt ly';
-    const innerToneColor =
-      innerCondEval?.result === false || innerAction === 'exit'
-        ? 'var(--accent-emerald)'
-        : innerAction === 'break'
-          ? 'var(--accent-rose)'
-          : inInnerBody
-            ? 'var(--accent-blue)'
-            : 'var(--text-muted)';
+  return (
+    <g data-testid="loop-scene-root" data-loop-mode="garden-nested">
+      {/* Compact 2-Level Nested Header */}
+      <g transform="translate(320, 22)">
+        <rect
+          x={-206}
+          y={-12}
+          width={412}
+          height={24}
+          rx={12}
+          fill="var(--bg-elevated)"
+          stroke={allBedsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
+          strokeWidth={1.5}
+        />
+        <text
+          x={-190}
+          y={3.5}
+          textAnchor="start"
+          fontSize="9"
+          fontWeight="800"
+          fill={allBedsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
+        >
+          VÒNG NGOÀI
+        </text>
+        <text
+          x={10}
+          y={3.5}
+          textAnchor="middle"
+          fontSize="10.5"
+          fontWeight="700"
+          className="font-mono"
+          fill="var(--text-ink)"
+        >
+          {`${truncateText(outerLabel, 24)} • Luống ${outerIter}/${bedCount}`}
+        </text>
+        <text
+          x={194}
+          y={3.5}
+          textAnchor="end"
+          fontSize="9.5"
+          fontWeight="800"
+          fill={allBedsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
+        >
+          {allBedsDone ? '✓ Xong' : '▶ Đang tưới'}
+        </text>
 
-    const spacing = cupCount >= 4 ? 116 : 148;
-    const startX = 320 - ((cupCount - 1) * spacing) / 2;
-    const trayTopW = cupCount * spacing + 56;
-    const cupY = 212;
-    const cupHeight = 64;
-    const slotSpacing = Math.min(18, Math.floor(48 / targetScoops));
-    const slotH = Math.max(8, slotSpacing - 4);
-
-    return (
-      <g data-testid="loop-scene-root" data-loop-mode="tea-tray">
-        {/* 2-Level Nested Loop Header */}
-        <g transform="translate(320, 28)">
-          {/* Outer Loop Pill */}
+        <g transform="translate(0, 28)">
           <rect
-            x={-205}
-            y={-13}
-            width={410}
-            height={26}
-            rx={13}
+            x={-206}
+            y={-11}
+            width={300}
+            height={22}
+            rx={11}
             fill="var(--bg-elevated)"
-            stroke={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
-            strokeWidth={1.6}
+            stroke={innerToneColor}
+            strokeWidth={1.25}
           />
           <text
-            x={-188}
-            y={4}
+            x={-192}
+            y={3}
+            textAnchor="start"
+            fontSize="9"
+            fontWeight="800"
+            fill={innerToneColor}
+          >
+            ↳ VÒNG TRONG
+          </text>
+          <text
+            x={-110}
+            y={3}
             textAnchor="start"
             fontSize="9.5"
-            fontWeight="800"
-            fill={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
-          >
-            VÒNG NGOÀI
-          </text>
-          <text
-            x={10}
-            y={4}
-            textAnchor="middle"
-            fontSize="11"
             fontWeight="700"
             className="font-mono"
             fill="var(--text-ink)"
           >
-            {`${truncateText(outerLabel, 24)} • Ly ${outerIter}/${cupCount}`}
-          </text>
-          <text
-            x={192}
-            y={4}
-            textAnchor="end"
-            fontSize="10"
-            fontWeight="800"
-            fill={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
-          >
-            {allCupsDone ? '✓ Xong' : '▶ Đang chạy'}
+            {truncateText(innerStatusText, 28)}
           </text>
 
-          {/* Inner Loop Pill + Total Scoops Badge */}
-          <g transform="translate(0, 31)">
-            <rect
-              x={-205}
-              y={-12}
-              width={296}
-              height={24}
-              rx={12}
-              fill="var(--bg-elevated)"
-              stroke={innerToneColor}
-              strokeWidth={1.3}
-            />
-            <text
-              x={-190}
-              y={3.5}
-              textAnchor="start"
-              fontSize="9.5"
-              fontWeight="800"
-              fill={innerToneColor}
-            >
-              ↳ VÒNG TRONG
-            </text>
-            <text
-              x={-106}
-              y={3.5}
-              textAnchor="start"
-              fontSize="10"
-              fontWeight="700"
-              className="font-mono"
-              fill="var(--text-ink)"
-            >
-              {truncateText(innerStatusText, 28)}
-            </text>
-
-            <rect
-              x={101}
-              y={-12}
-              width={104}
-              height={24}
-              rx={12}
-              fill={
-                totalScoopsDone >= totalScoopsTarget
-                  ? 'var(--accent-emerald-soft)'
-                  : 'var(--accent-blue-soft)'
-              }
-              stroke={
-                totalScoopsDone >= totalScoopsTarget
-                  ? 'var(--accent-emerald)'
-                  : 'var(--accent-blue)'
-              }
-              strokeWidth={1.2}
-            />
-            <text
-              x={153}
-              y={3.5}
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="800"
-              className="font-mono"
-              fill={
-                totalScoopsDone >= totalScoopsTarget
-                  ? 'var(--accent-emerald)'
-                  : 'var(--accent-blue)'
-              }
-            >
-              {`Tổng: ${totalScoopsDone}/${totalScoopsTarget}`}
-            </text>
-          </g>
-        </g>
-
-        {/* Isometric Serving Tray Base */}
-        <g transform="translate(320, 224)">
-          <ellipse cx={0} cy={30} rx={trayTopW * 0.52} ry={22} fill="rgba(15,23,42,0.08)" />
-          <ShadedCube
-            cx={0}
-            cy={12}
-            w={trayTopW}
-            h={72}
-            depth={14}
-            fill="var(--iso-top)"
-            stroke="var(--border-subtle)"
-            strokeWidth={1.3}
+          <rect
+            x={102}
+            y={-11}
+            width={104}
+            height={22}
+            rx={11}
+            fill={
+              totalWaterDone >= totalWaterTarget
+                ? 'var(--accent-emerald-soft)'
+                : 'var(--accent-blue-soft)'
+            }
+            stroke={
+              totalWaterDone >= totalWaterTarget
+                ? 'var(--accent-emerald)'
+                : 'var(--accent-blue)'
+            }
+            strokeWidth={1.2}
           />
+          <text
+            x={154}
+            y={3}
+            textAnchor="middle"
+            fontSize="9.5"
+            fontWeight="800"
+            className="font-mono"
+            fill={
+              totalWaterDone >= totalWaterTarget
+                ? 'var(--accent-emerald)'
+                : 'var(--accent-blue)'
+            }
+          >
+            {`Tổng: ${totalWaterDone}/${totalWaterTarget}`}
+          </text>
         </g>
+      </g>
 
-        {Array.from({ length: cupCount }, (_, cupIdx) => {
-          const cx = startX + cupIdx * spacing;
-          const scoops = scoopsPerCup[cupIdx];
-          const isDoneCup = cupDone[cupIdx];
-          const isEmptyDone = isDoneCup && scoops === 0;
-          const isActiveCup = cupIdx === activeCupIdx && !isDoneCup;
-          const cupState = isDoneCup ? 'done' : isActiveCup ? 'active' : 'pending';
-          const cupStroke = isEmptyDone
-            ? 'var(--accent-amber)'
-            : isDoneCup
-              ? 'var(--accent-emerald)'
-              : isActiveCup
-                ? 'var(--accent-blue)'
-                : 'var(--border-strong)';
-          const cupFill = isEmptyDone
-            ? 'var(--accent-amber-soft)'
-            : isDoneCup
-              ? 'var(--accent-emerald-soft)'
-              : isActiveCup
-                ? 'var(--accent-blue-soft)'
-                : 'var(--bg-subtle)';
-          const pillText = isEmptyDone
-            ? `Ly ${cupIdx + 1} • 0/${targetScoops} (trống!)`
-            : isDoneCup
-              ? `Ly ${cupIdx + 1} ✓ • ${scoops}/${targetScoops} vá`
-              : isActiveCup
-                ? `▶ Ly ${cupIdx + 1} • ${scoops}/${targetScoops} vá`
-                : `Ly ${cupIdx + 1} • Chờ`;
+      {/* Layer 2: Floor Garden Zone */}
+      <g>
+        <path
+          d="M 380 86 L 566 138 Q 578 142 570 152 L 490 318 Q 480 326 468 320 L 348 264 Q 338 258 346 248 L 368 94 Q 371 84 380 86 Z"
+          fill="var(--bg-subtle)"
+          fillOpacity={0.42}
+          stroke="var(--border-strong)"
+          strokeOpacity={0.45}
+          strokeWidth={1.2}
+          strokeDasharray="6 4"
+        />
+      </g>
+
+      {/* Layer 3: 2:1 Isometric Pipes */}
+      <g>
+        <path
+          id={tankLinkId}
+          d="M 118 214 L 204 176"
+          fill="none"
+          stroke={isActivelyWatering ? '#2563EB' : totalWaterDone > 0 ? '#10B981' : ISO_MUTED}
+          strokeWidth={isActivelyWatering ? 2.4 : 1.7}
+          strokeDasharray={totalWaterDone === 0 && !isActivelyWatering ? '5 4' : undefined}
+          strokeLinecap="round"
+          markerEnd={`url(#${defsPrefix}-${isActivelyWatering || totalWaterDone > 0 ? 'arrow-ink' : 'arrow-muted'})`}
+        />
+        {bedCoords.map((b) => {
+          const isAct = b.idx === activeBedIdx && !bedDone[b.idx];
+          const isDone = bedDone[b.idx] && waterPerBed[b.idx] > 0;
+          const midX = 326;
+          const d = `M 282 178 L ${midX} ${b.cy} L ${b.cx - 42} ${b.cy}`;
+          return (
+            <path
+              key={`pipe-${b.idx}`}
+              id={bedLinkIds[b.idx]}
+              d={d}
+              fill="none"
+              stroke={isAct ? '#2563EB' : isDone ? '#10B981' : ISO_MUTED}
+              strokeWidth={isAct ? 2.4 : isDone ? 1.9 : 1.4}
+              strokeDasharray={isAct || isDone ? undefined : '5 4'}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              markerEnd={`url(#${defsPrefix}-${isAct || isDone ? 'arrow-ink' : 'arrow-muted'})`}
+            />
+          );
+        })}
+      </g>
+
+      {/* Layer 4: rAF Moving Water Droplets */}
+      <IsoPacketLayer packets={packets} />
+
+      {/* Layer 5: Water Tank Cylinder + Robot Station + Growing Garden Beds */}
+      <g>
+        <IsoCylinder prefix={defsPrefix} cx={84} cy={176} rx={32} h={54} waterRatio={tankRatio} />
+
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={236}
+          cy={176}
+          rx={44}
+          h={20}
+          tone="blue"
+          activeRing={activeBedIdx >= 0 && !allBedsDone}
+        >
+          <RobotEmblem cx={236} cy={168} scale={0.86} />
+        </RoundedIsoBlock>
+
+        {bedCoords.map((b) => {
+          const sc = waterPerBed[b.idx];
+          const isDone = bedDone[b.idx];
+          const isEmptyDone = isDone && sc === 0;
+          const isAct = b.idx === activeBedIdx && !isDone;
+          const bedState = isDone ? 'done' : isAct ? 'active' : 'pending';
+          const tone: IsoTone = isEmptyDone
+            ? 'amber'
+            : isDone
+              ? 'green'
+              : isAct
+                ? 'amber'
+                : 'soil';
+          const plantStage = isEmptyDone
+            ? 0
+            : isDone
+              ? 3
+              : Math.min(3, Math.round((sc / targetWater) * 3));
 
           return (
             <g
-              key={`tray-cup-${cupIdx}`}
-              data-testid={`loop-slot-${cupIdx}`}
-              data-state={cupState}
-              data-scoops={scoops}
-              transform={`translate(${cx}, ${cupY})`}
-              opacity={!isDoneCup && !isActiveCup ? 0.65 : 1}
+              key={`bed-${b.idx}`}
+              data-testid={`loop-slot-${b.idx}`}
+              data-state={bedState}
+              data-scoops={sc}
               {...interactiveProps({
-                id: `tray-cup-${cupIdx}`,
-                title: `Ly trà sữa #${cupIdx + 1}`,
+                id: `garden-bed-${b.idx}`,
+                title: `Luống cây #${b.idx + 1}`,
                 badge: isEmptyDone
-                  ? 'Bỏ sót (trống)'
-                  : isDoneCup
-                    ? 'Xong ✓'
-                    : isActiveCup
-                      ? 'Đang múc ▶'
-                      : 'Chờ lượt',
+                  ? 'Bỏ sót (0)'
+                  : isDone
+                    ? 'Đủ nước ✓'
+                    : isAct
+                      ? 'Đang tưới ▶'
+                      : 'Chờ',
                 badgeTone: isEmptyDone
                   ? 'amber'
-                  : isDoneCup
+                  : isDone
                     ? 'emerald'
-                    : isActiveCup
+                    : isAct
                       ? 'blue'
                       : 'slate',
-                valueText: `${scoops}/${targetScoops} vá`,
+                valueText: `${sc}/${targetWater} lượt`,
                 detail: isEmptyDone
-                  ? `Ly #${cupIdx + 1} không được múc vá nào — hãy kiểm tra xem biến đếm có được reset về 0 bên trong vòng for không!`
-                  : isDoneCup
-                    ? `Ly #${cupIdx + 1} đã hoàn tất với ${scoops}/${targetScoops} vá trân châu.`
-                    : isActiveCup
-                      ? `Vòng ngoài ở ly #${cupIdx + 1}, vòng trong đã múc ${scoops}/${targetScoops} vá.`
-                      : `Đang chờ vòng lặp ngoài chuyển tới ly #${cupIdx + 1}.`,
+                  ? `Luống #${b.idx + 1} chưa được tưới lượt nào — hãy kiểm tra xem biến đếm có được reset về 0 bên trong vòng for không!`
+                  : isDone
+                    ? `Luống #${b.idx + 1} đã tưới đủ ${sc}/${targetWater} lượt và cây đã trổ hoa.`
+                    : `Vòng ngoài ở luống #${b.idx + 1}, vòng trong đã tưới ${sc}/${targetWater} lượt.`,
               })}
             >
-              {/* Active spotlight ring under current cup */}
-              {isActiveCup && (
-                <ellipse
-                  cx={0}
-                  cy={6}
-                  rx={38}
-                  ry={15}
-                  fill="none"
-                  stroke="var(--accent-blue)"
-                  strokeWidth={2}
-                  strokeDasharray="5 3"
-                />
-              )}
-
-              {/* Translucent 2.5D cup shell */}
-              <ShadedCube
-                cx={0}
-                cy={-cupHeight + 8}
-                w={58}
-                h={29}
-                depth={cupHeight}
-                fill={cupFill}
-                stroke={cupStroke}
-                strokeWidth={isActiveCup ? 2.2 : 1.4}
-                highlightTop={false}
-                glowFilter={isActiveCup ? `url(#${softGlowId})` : undefined}
-              />
-
-              {/* Stacked milk-tea + tapioca pearl layers (1..targetScoops) */}
-              {Array.from({ length: targetScoops }, (_, sIdx) => {
-                const isSlotFilled = sIdx < scoops;
-                const sy = -4 - sIdx * slotSpacing;
-                const bandFill = isEmptyDone
-                  ? 'var(--bg-elevated)'
-                  : isSlotFilled
-                    ? isDoneCup
-                      ? 'var(--accent-emerald)'
-                      : 'var(--accent-blue)'
-                    : 'var(--bg-elevated)';
-                return (
-                  <g key={`scoop-${sIdx}`}>
-                    <rect
-                      x={-19}
-                      y={sy - slotH}
-                      width={38}
-                      height={slotH}
-                      rx={4}
-                      fill={bandFill}
-                      fillOpacity={isSlotFilled ? 0.92 : 0.75}
-                      stroke={cupStroke}
-                      strokeWidth={isSlotFilled ? 1 : 0.9}
-                      strokeDasharray={isSlotFilled ? undefined : '2 2'}
-                      style={{ transition: 'fill 280ms ease, fill-opacity 280ms ease' }}
-                    />
-                    {isSlotFilled && (
-                      <>
-                        <circle cx={-9} cy={sy - slotH / 2} r={2.4} fill="#1E293B" fillOpacity={0.75} />
-                        <circle cx={0} cy={sy - slotH / 2 + 1} r={2.5} fill="#0F172A" fillOpacity={0.8} />
-                        <circle cx={9} cy={sy - slotH / 2} r={2.4} fill="#1E293B" fillOpacity={0.75} />
-                      </>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/* Active scooping cue above cup */}
-              {isActiveCup && inInnerBody && (
-                <text
-                  x={0}
-                  y={-cupHeight - 10}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fontWeight="800"
-                  fill="var(--accent-blue)"
-                >
-                  ↓ +1 vá
-                </text>
-              )}
-
-              {/* High-contrast label pill below cup (no overlap with tray lines) */}
-              <rect
-                x={-54}
-                y={26}
-                width={108}
-                height={24}
-                rx={12}
-                fill="var(--bg-elevated)"
-                stroke={cupStroke}
-                strokeWidth={isActiveCup ? 1.6 : 1.1}
-              />
-              <text
-                x={0}
-                y={41.5}
-                textAnchor="middle"
-                fontSize="9.5"
-                fontWeight="800"
-                className="font-mono"
-                fill={
-                  isEmptyDone
-                    ? 'var(--accent-amber)'
-                    : isDoneCup
-                      ? 'var(--accent-emerald)'
-                      : isActiveCup
-                        ? 'var(--accent-blue)'
-                        : 'var(--text-muted)'
-                }
+              <RoundedIsoBlock
+                prefix={defsPrefix}
+                cx={b.cx}
+                cy={b.cy}
+                rx={38}
+                h={15}
+                tone={tone}
+                activeRing={isAct}
+                opacity={!isDone && !isAct ? 0.72 : 1}
               >
-                {pillText}
-              </text>
+                <PlantGrowth cx={b.cx} cy={b.cy + 3} stage={plantStage} scale={0.78} />
+              </RoundedIsoBlock>
             </g>
           );
         })}
+      </g>
 
-        {/* Gliding active outer/inner badge cleanly positioned below header */}
-        {activeCupIdx >= 0 && activeCupIdx < cupCount && (
+      {/* Layer 6: Hard-Shadow Pills & Runner Pill */}
+      <g>
+        <HardShadowPill cx={84} cy={262} text="Bình nước" bg="#E8F7F9" color="#0E7490" width={82} />
+        <HardShadowPill cx={236} cy={226} text="Robot" bg="#DBEAFE" color="#1D4ED8" width={64} />
+
+        {bedCoords.map((b) => {
+          const sc = waterPerBed[b.idx];
+          const isDone = bedDone[b.idx];
+          const isEmptyDone = isDone && sc === 0;
+          const isAct = b.idx === activeBedIdx && !isDone;
+          const bg = isEmptyDone
+            ? '#FEF3C7'
+            : isDone
+              ? '#DCFCE7'
+              : isAct
+                ? '#DBEAFE'
+                : '#FBF7F0';
+          const color = isEmptyDone
+            ? '#B45309'
+            : isDone
+              ? '#047857'
+              : isAct
+                ? '#1D4ED8'
+                : '#5C574F';
+          const txt = isEmptyDone
+            ? `L${b.idx + 1} • 0/${targetWater}!`
+            : isDone
+              ? `L${b.idx + 1} ✓ ${sc}/${targetWater}`
+              : `L${b.idx + 1} • ${sc}/${targetWater}`;
+          return (
+            <HardShadowPill
+              key={`pill-${b.idx}`}
+              cx={b.cx + 82}
+              cy={b.cy + 6}
+              text={txt}
+              bg={bg}
+              color={color}
+              width={88}
+            />
+          );
+        })}
+
+        {activeBed && (
           <g
             data-testid="loop-runner-var"
             style={{
               cursor: 'pointer',
-              transform: `translate(${startX + activeCupIdx * spacing}px, 102px)`,
+              transform: `translate(236px, 114px)`,
               transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <rect
-              x={-58}
-              y={-12}
-              width={116}
-              height={24}
-              rx={12}
-              fill="var(--bg-elevated)"
-              stroke={allCupsDone ? 'var(--accent-emerald)' : 'var(--accent-blue)'}
-              strokeWidth={1.6}
+            <HardShadowPill
+              cx={0}
+              cy={0}
+              text={`luống=${activeBed.idx + 1} • nước=${waterPerBed[activeBed.idx]}/${targetWater}`}
+              bg={allBedsDone ? '#DCFCE7' : '#FFFFFF'}
+              color={allBedsDone ? '#047857' : ISO_INK}
+              width={136}
             />
-            <text
-              x={0}
-              y={3.5}
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="800"
-              className="font-mono"
-              fill="var(--text-ink)"
-            >
-              {`ly=${activeCupIdx + 1} • vá=${scoopsPerCup[activeCupIdx]}/${targetScoops}`}
-            </text>
           </g>
         )}
-
-        {renderStateShelf(vars.slice(0, 3))}
       </g>
-    );
-  }
 
-  // ── MODE 1 (`tea-cups`) & MODE 3 (`tea-orders`) — Linear 2:1 Isometric Counter ──
-  const slotCount = Math.min(Math.max(total ?? (resolvedMode === 'tea-orders' ? 6 : 5), 3), 7);
+      {renderStateShelf(vars.slice(0, 3), changedSet, helpers)}
+    </g>
+  );
+}
+
+/**
+ * MODE 1 (`garden-for`) & MODE 3 (`garden-orders`) — Linear 2:1 Isometric Garden Row
+ * with RoundedIsoBlock beds, PlantGrowth, range strip, and continue/break badges.
+ */
+function renderGardenLinearScene(
+  resolvedMode: 'garden-for' | 'garden-orders',
+  step: TraceStep | null,
+  pastSteps: TraceStep[],
+  loopInfo: TraceStep['loopInfo'] | undefined,
+  vars: LabVarEntry[],
+  changedSet: Set<string>,
+  runnerVar: LabVarEntry | null,
+  badgeText: string,
+  currentAction: ReturnType<typeof readLoopAction>,
+  helpers: LabSceneHelpers
+) {
+  const { defsPrefix, interactiveProps } = helpers;
+  const iteration = loopInfo?.iteration ?? 0;
+  const total = loopInfo?.total;
+  const slotCount = Math.min(Math.max(total ?? (resolvedMode === 'garden-orders' ? 6 : 5), 3), 7);
   const currentSlotIdx = iteration > 0 ? Math.min(iteration - 1, slotCount - 1) : -1;
 
   const skippedSlots = new Set<number>();
   let breakSlotIdx: number | null = null;
-
-  if (resolvedMode === 'tea-orders') {
+  if (resolvedMode === 'garden-orders') {
     let lastIter = 0;
     for (const s of pastSteps) {
       if (s.loopInfo) lastIter = s.loopInfo.iteration;
-      const action = readLoopAction(s);
-      if (action === 'continue' && lastIter > 0) skippedSlots.add(lastIter - 1);
-      if (action === 'break' && lastIter > 0) breakSlotIdx = lastIter - 1;
+      const act = readLoopAction(s);
+      if (act === 'continue' && lastIter > 0) skippedSlots.add(lastIter - 1);
+      if (act === 'break' && lastIter > 0) breakSlotIdx = lastIter - 1;
     }
   }
 
-  const stepX = slotCount >= 6 ? 1.1 : 1.24;
+  // Detect when we have exited the `for` loop onto a trailing line (e.g. final `print`)
+  const lastLoopStep = [...pastSteps].reverse().find((s) => s.loopInfo);
+  const loopFinishedNormally =
+    total !== undefined &&
+    iteration >= total &&
+    breakSlotIdx === null &&
+    Boolean(step && lastLoopStep && step.event === 'print' && step.line > lastLoopStep.line + 2);
+
+  const stepX = slotCount >= 6 ? 1.08 : 1.24;
   const midIso = projectIso(((slotCount - 1) * stepX) / 2, 0, 0);
   const originX = 320 - midIso.sx;
-  const originY = 200 - midIso.sy;
+  const originY = 198 - midIso.sy;
 
   const slotPositions = Array.from({ length: slotCount }, (_, idx) => {
     const p = projectIso(idx * stepX, 0, 0);
     return { sx: originX + p.sx, sy: originY + p.sy };
   });
 
-  const runnerPos =
-    currentSlotIdx >= 0 ? slotPositions[currentSlotIdx] : slotPositions[0];
+  const runnerPos = currentSlotIdx >= 0 ? slotPositions[currentSlotIdx] : slotPositions[0];
   const stateVars = vars.filter((v) => v.name !== runnerVar?.name).slice(0, 3);
+  const railId = `${defsPrefix}-garden-linear-rail`;
+  const railPath =
+    slotPositions.length >= 2
+      ? `M ${slotPositions[0].sx} ${slotPositions[0].sy + 14} L ${slotPositions[slotPositions.length - 1].sx} ${slotPositions[slotPositions.length - 1].sy + 14}`
+      : '';
+  const packets: IsoPacketSpec[] =
+    currentSlotIdx >= 0 && breakSlotIdx === null && !loopFinishedNormally && railPath
+      ? [{ pathId: railId, kind: 'water', phase: 0 }]
+      : [];
 
   return (
     <g data-testid="loop-scene-root" data-loop-mode={resolvedMode}>
       {renderLoopHeader(
-        resolvedMode === 'tea-orders'
-          ? 'Quầy phiếu đơn — đơn 3 bỏ qua (continue), đơn 5 dừng hẳn (break)'
-          : 'Quầy pha trà sữa — 1 vòng lặp for tự động pha lần lượt từng ly',
-        breakSlotIdx === null
+        loopInfo,
+        badgeText,
+        resolvedMode === 'garden-orders'
+          ? 'Kiểm tra từng luống — bỏ qua (continue) & dừng khẩn cấp (break)'
+          : 'Vườn cây tự động — 1 vòng lặp for tưới lần lượt từng luống',
+        loopFinishedNormally ? 'exit' : currentAction,
+        breakSlotIdx === null && !loopFinishedNormally
       )}
 
-      {renderRangeStrip(runnerVar ? formatPyValue(runnerVar.value) : undefined)}
+      {renderRangeStrip(loopInfo, runnerVar ? formatPyValue(runnerVar.value) : undefined, iteration)}
 
-      {resolvedMode === 'tea-orders' && (
-        <g transform="translate(320, 286)">
-          <text x={-76} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-amber)">
-            ↷ continue: Bỏ qua
-          </text>
-          <text x={76} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-rose)">
-            ■ break: Dừng hẳn
-          </text>
-        </g>
+      {/* Layer 3: Irrigation Rail */}
+      {railPath && (
+        <path
+          id={railId}
+          d={railPath}
+          fill="none"
+          stroke={breakSlotIdx !== null ? '#E11D48' : '#2563EB'}
+          strokeOpacity={0.35}
+          strokeWidth={2}
+          strokeDasharray="5 4"
+        />
       )}
 
-      {/* Isometric Tea Counter Slots */}
+      {/* Layer 4: rAF Water Packet */}
+      <IsoPacketLayer packets={packets} />
+
+      {/* Layer 5: Rounded 2.5D Garden Beds + Growing Plants */}
       {slotPositions.map((pt, idx) => {
-        const isCurrent = idx === currentSlotIdx;
         const isSkipped = skippedSlots.has(idx);
         const isBreak = breakSlotIdx === idx;
         const isBlockedAfterBreak = breakSlotIdx !== null && idx > breakSlotIdx;
+        const isCurrent = !loopFinishedNormally && idx === currentSlotIdx;
         const isDone =
           !isSkipped &&
           !isBreak &&
           !isBlockedAfterBreak &&
           currentSlotIdx >= 0 &&
-          idx < currentSlotIdx;
+          (idx < currentSlotIdx || (loopFinishedNormally && idx <= currentSlotIdx));
 
-        const tileTop = isBreak
-          ? 'var(--accent-rose-soft)'
+        const tone: IsoTone = isBreak
+          ? 'rose'
           : isSkipped
-            ? 'var(--accent-amber-soft)'
-            : isCurrent
-              ? 'var(--accent-blue-soft)'
-              : isDone
-                ? 'var(--accent-emerald-soft)'
-                : 'var(--iso-top)';
+            ? 'amber'
+            : isDone
+              ? 'green'
+              : isCurrent
+                ? 'blue'
+                : 'soil';
 
-        const tileStroke = isBreak
-          ? 'var(--accent-rose)'
-          : isSkipped
-            ? 'var(--accent-amber)'
+        const plantStage = isBreak || isSkipped || isBlockedAfterBreak
+          ? 0
+          : isDone
+            ? 3
             : isCurrent
-              ? 'var(--accent-blue)'
-              : isDone
-                ? 'var(--accent-emerald)'
-                : 'var(--border-subtle)';
-
-        const slab = isoCubeFaces(pt.sx, pt.sy, 60, 30, 12);
+              ? 2
+              : 0;
 
         const tip: IsoTooltipInfo = {
           id: `loop-slot-${idx}`,
-          title: resolvedMode === 'tea-orders' ? `Phiếu đơn #${idx + 1}` : `Ly trà sữa #${idx + 1}`,
+          title: `Luống cây #${idx + 1}`,
           badge: isBreak
             ? '■ Dừng hẳn'
             : isSkipped
               ? '↷ Bỏ qua'
               : isCurrent
-                ? '▶ Đang pha'
+                ? '▶ Đang tưới'
                 : isDone
-                  ? '✓ Đã xong'
+                  ? '✓ Đã tưới'
                   : isBlockedAfterBreak
-                    ? 'Chưa làm'
+                    ? 'Chưa tưới'
                     : 'Chờ',
           badgeTone: isBreak
             ? 'rose'
@@ -1347,12 +1258,12 @@ export function renderLoopScene({
                   ? 'emerald'
                   : 'slate',
           detail: isBreak
-            ? 'Gặp lệnh break — tắt đèn dừng hẳn quầy pha ngay tại đơn này!'
+            ? 'Gặp lệnh break — dừng hẳn hệ thống tưới ngay tại luống này!'
             : isSkipped
-              ? 'Gặp lệnh continue — gạch bỏ đơn này và chuyển thẳng sang đơn tiếp theo.'
+              ? 'Gặp lệnh continue — bỏ qua luống này và chuyển thẳng sang luống tiếp theo.'
               : isBlockedAfterBreak
                 ? 'Không chạy tới vì vòng lặp đã dừng sớm bằng break.'
-                : `Lượt thứ ${idx + 1} trên tổng ${slotCount} lượt.`,
+                : `Luống số ${idx + 1} trên tổng ${slotCount} luống.`,
         };
 
         return (
@@ -1375,89 +1286,34 @@ export function renderLoopScene({
             opacity={isBlockedAfterBreak ? 0.35 : 1}
             {...interactiveProps(tip)}
           >
-            <polygon
-              points={slab.top}
-              fill={tileTop}
-              stroke={tileStroke}
-              strokeWidth={isCurrent || isBreak || isSkipped ? 1.8 : 1}
-            />
-            <polygon points={slab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
-            <polygon points={slab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
+            <RoundedIsoBlock
+              prefix={defsPrefix}
+              cx={pt.sx}
+              cy={pt.sy}
+              rx={30}
+              h={13}
+              tone={tone}
+              activeRing={isCurrent}
+            >
+              <PlantGrowth cx={pt.sx} cy={pt.sy + 2} stage={plantStage} scale={0.72} />
+            </RoundedIsoBlock>
 
-            {/* Tea Cup object on tile */}
-            {resolvedMode === 'tea-cups' && (
-              <ShadedCube
-                cx={pt.sx}
-                cy={pt.sy - (isDone ? 24 : isCurrent ? 18 : 10)}
-                w={24}
-                h={12}
-                depth={isDone ? 24 : isCurrent ? 18 : 10}
-                fill={
-                  isDone
-                    ? 'var(--accent-emerald)'
-                    : isCurrent
-                      ? 'var(--accent-blue)'
-                      : 'var(--bg-subtle)'
-                }
-                stroke="#ffffff"
-                strokeWidth={1.1}
-                glowFilter={isCurrent ? `url(#${softGlowId})` : undefined}
-              />
-            )}
-
-            {/* Order Ticket / Cup on tile */}
-            {resolvedMode === 'tea-orders' && !isBreak && (
-              <ShadedCube
-                cx={pt.sx + (isSkipped ? -10 : 0)}
-                cy={pt.sy - (isSkipped ? 26 : 14)}
-                w={26}
-                h={13}
-                depth={18}
-                fill={
-                  isSkipped
-                    ? 'var(--accent-amber)'
-                    : isDone
-                      ? 'var(--accent-emerald)'
-                      : isCurrent
-                        ? 'var(--accent-blue)'
-                        : 'var(--iso-wall-top)'
-                }
-                stroke="#ffffff"
-                strokeWidth={1.1}
-              />
-            )}
-
-            {/* Break barrier */}
             {isBreak && (
-              <g>
-                <ShadedCube
-                  cx={pt.sx}
-                  cy={pt.sy - 20}
-                  w={36}
-                  h={18}
-                  depth={26}
-                  fill="var(--accent-rose)"
-                  stroke="#ffffff"
-                  strokeWidth={1.4}
-                  glowFilter={`url(#${glowId})`}
-                />
-                <text
-                  x={pt.sx}
-                  y={pt.sy - 36}
-                  textAnchor="middle"
-                  fontSize="9.5"
-                  fontWeight="800"
-                  fill="var(--accent-rose)"
-                >
-                  ■ Dừng hẳn
-                </text>
-              </g>
+              <text
+                x={pt.sx}
+                y={pt.sy - 26}
+                textAnchor="middle"
+                fontSize="9.5"
+                fontWeight="800"
+                fill="var(--accent-rose)"
+              >
+                ■ Dừng hẳn
+              </text>
             )}
-
             {isSkipped && (
               <text
-                x={pt.sx - 10}
-                y={pt.sy - 42}
+                x={pt.sx}
+                y={pt.sy - 26}
                 textAnchor="middle"
                 fontSize="9"
                 fontWeight="800"
@@ -1468,11 +1324,11 @@ export function renderLoopScene({
             )}
 
             <text
-              x={pt.sx - 2}
-              y={pt.sy + 33}
+              x={pt.sx}
+              y={pt.sy + 34}
               textAnchor="middle"
               fontSize="9.5"
-              fontWeight="700"
+              fontWeight="800"
               className="font-mono"
               fill={
                 isBreak
@@ -1494,7 +1350,18 @@ export function renderLoopScene({
         );
       })}
 
-      {/* Gliding runner pill above active slot */}
+      {resolvedMode === 'garden-orders' && (
+        <g transform="translate(320, 290)">
+          <text x={-78} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-amber)">
+            ↷ continue: Bỏ qua
+          </text>
+          <text x={78} y={0} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--accent-rose)">
+            ■ break: Dừng hẳn
+          </text>
+        </g>
+      )}
+
+      {/* Gliding runner pill above active garden bed */}
       {runnerVar && currentSlotIdx >= 0 && (() => {
         const style = getTypeStyle(runnerVar.value);
         const valText = formatPyValue(runnerVar.value);
@@ -1507,40 +1374,93 @@ export function renderLoopScene({
               badge: style.typeName,
               badgeTone: style.badgeTone,
               valueText: valText,
-              detail: `Biến lặp '${runnerVar.name} = ${valText}' đang ở ô #${currentSlotIdx + 1}.`,
+              detail: `Biến lặp '${runnerVar.name} = ${valText}' đang ở luống #${currentSlotIdx + 1}.`,
             })}
             style={{
               cursor: 'pointer',
-              transform: `translate(${runnerPos.sx}px, ${runnerPos.sy - 52}px)`,
+              transform: `translate(${runnerPos.sx}px, ${runnerPos.sy - 46}px)`,
               transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <rect
-              x={-40}
-              y={-13}
-              width={80}
-              height={22}
-              rx={11}
-              fill="var(--bg-elevated)"
-              stroke="var(--accent-blue)"
-              strokeWidth={1.6}
+            <HardShadowPill
+              cx={0}
+              cy={0}
+              text={truncateText(`${runnerVar.name}=${valText}`, 12)}
+              bg="#FFFFFF"
+              color={ISO_INK}
+              width={86}
             />
-            <text
-              x={0}
-              y={1.5}
-              textAnchor="middle"
-              fontSize="10.5"
-              fontWeight="800"
-              className="font-mono"
-              fill="var(--text-ink)"
-            >
-              {truncateText(`${runnerVar.name}=${valText}`, 11)}
-            </text>
           </g>
         );
       })()}
 
-      {renderStateShelf(stateVars)}
+      {renderStateShelf(stateVars, changedSet, helpers)}
     </g>
   );
+}
+
+/**
+ * Renders 5 context-matched 9-layer 2.5D Isometric "Robot & Cây xanh" loop models.
+ */
+export function renderLoopScene({
+  step,
+  allSteps,
+  vars,
+  changedSet,
+  visualMode,
+  helpers,
+}: LoopSceneArgs): React.ReactNode {
+  const pastSteps = getPastSteps(step, allSteps);
+  const resolvedMode = resolveVisualMode(visualMode, pastSteps);
+  const loopInfo = getLatestLoopInfo(pastSteps);
+  const iteration = loopInfo?.iteration ?? 0;
+  const total = loopInfo?.total;
+  const runnerVar = pickLoopRunnerVar(vars, loopInfo);
+  const currentAction = step ? readLoopAction(step) : undefined;
+  const badgeText = loopInfo
+    ? total !== undefined
+      ? `${iteration}/${total}`
+      : `Lượt ${iteration}`
+    : 'Chờ';
+
+  switch (resolvedMode) {
+    case 'loop-fallback':
+      return renderLoopFallbackScene(
+        step,
+        loopInfo,
+        vars,
+        changedSet,
+        runnerVar,
+        badgeText,
+        currentAction,
+        helpers
+      );
+    case 'garden-while':
+      return renderGardenWhileScene(
+        step,
+        loopInfo,
+        vars,
+        changedSet,
+        runnerVar,
+        badgeText,
+        currentAction,
+        helpers
+      );
+    case 'garden-nested':
+      return renderGardenNestedScene(pastSteps, vars, changedSet, helpers);
+    case 'garden-for':
+    case 'garden-orders':
+      return renderGardenLinearScene(
+        resolvedMode,
+        step,
+        pastSteps,
+        loopInfo,
+        vars,
+        changedSet,
+        runnerVar,
+        badgeText,
+        currentAction,
+        helpers
+      );
+  }
 }

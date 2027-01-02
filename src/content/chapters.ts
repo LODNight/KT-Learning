@@ -25,9 +25,9 @@ export const CHAPTERS: ChapterMeta[] = [
     id: 'ch3',
     order: 3,
     title: 'Vòng lặp for / while',
-    subtitleVi: 'Vận hành Quán trà sữa tự động chỉ với vài dòng mã',
+    subtitleVi: 'Tự động hóa khu vườn xanh của Robot chỉ với vài dòng mã',
     descriptionVi:
-      'Qua một ca làm ở Quán trà sữa, bạn sẽ làm chủ vòng lặp for, while, continue / break và vòng lặp lồng để tự động hóa công việc lặp lại.',
+      'Cùng Robot chăm sóc Khu vườn xanh, bạn sẽ làm chủ vòng lặp for, while, continue / break và vòng lặp lồng để tự động hóa công việc lặp lại.',
     accentColor: '#f59e0b',
     concepts: ['for ... in range()', 'while điều kiện', 'continue / break', 'Vòng lặp lồng'],
   },

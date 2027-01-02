@@ -5,13 +5,13 @@ export const CH3_LEVELS: LevelSpec[] = [
     id: 'ch3-lv0',
     chapterId: 'ch3',
     order: 0,
-    title: 'Màn đệm: Điền số lượt gom trân châu',
+    title: 'Màn đệm: Điền số lượt nhặt hạt giống',
     descriptionVi:
-      'Robot giao nguyên liệu cho Quán trà sữa cần bước qua 1 ô để nhặt 1 hũ trân châu rồi về đích. Chỉ cần điền đúng số 1 vào range(0) và bấm Chạy!',
+      'Robot chăm sóc Khu vườn xanh cần bước qua 1 ô để nhặt 1 gói hạt giống rồi về đích. Chỉ cần điền đúng số 1 vào range(0) và bấm Chạy!',
     editorMode: 'fill-blank',
     prefillStarter: true,
     starterCode: [
-      '# Sửa số 0 trong range(...) thành 1 để gom 1 hũ trân châu',
+      '# Sửa số 0 trong range(...) thành 1 để nhặt 1 gói hạt giống',
       'for i in range(0):',
       '    move()',
       '    pick()',
@@ -46,16 +46,16 @@ export const CH3_LEVELS: LevelSpec[] = [
     starThresholds: { parLines: 5, maxSteps: 12 },
     hintsVi: [
       'Dòng 2 đang để range(0) nên vòng lặp chưa chạy lần nào.',
-      'Đổi range(0) thành range(1) để Robot tiến 1 bước, nhặt hũ trân châu rồi về đích.',
+      'Đổi range(0) thành range(1) để Robot tiến 1 bước, nhặt hạt giống rồi về đích.',
     ],
   },
   {
     id: 'ch3-lv1',
     chapterId: 'ch3',
     order: 1,
-    title: 'Gom trân châu theo hàng với for',
+    title: 'Gom hạt giống theo hàng với for',
     descriptionVi:
-      'Trên quầy giao nguyên liệu có 4 hũ trân châu xếp thẳng hàng. Hãy dùng vòng lặp for với range(4) để Robot gom đủ cả 4 hũ rồi về ô đích!',
+      'Trên lối đi khu vườn có 4 gói hạt giống xếp thẳng hàng. Hãy dùng vòng lặp for với range(4) để Robot gom đủ cả 4 gói rồi về ô đích!',
     editorMode: 'fill-blank',
     starterCode: [
       '# Sửa số trong range(...) để lặp đủ 4 lần gom nguyên liệu',
@@ -97,17 +97,17 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 5, maxSteps: 18 },
     hintsVi: [
-      'Mỗi lượt lặp Robot tiến 1 ô (move()) và nhặt 1 hũ trân châu (pick()).',
-      'Vì có 4 hũ liên tiếp, hãy viết for i in range(4): kèm move() và pick(), sau đó move() thêm 1 bước về đích.',
+      'Mỗi lượt lặp Robot tiến 1 ô (move()) và nhặt 1 gói hạt giống (pick()).',
+      'Vì có 4 gói liên tiếp, hãy viết for i in range(4): kèm move() và pick(), sau đó move() thêm 1 bước về đích.',
     ],
   },
   {
     id: 'ch3-lv2',
     chapterId: 'ch3',
     order: 2,
-    title: 'Thoát khỏi vòng lặp vô hạn khi giao trà',
+    title: 'Thoát khỏi vòng lặp vô hạn trong khu vườn',
     descriptionVi:
-      'Robot giao hàng cần đi 4 bước bằng while so_buoc > 0: để nhặt hũ topping rồi về đích. Nhớ giảm biến so_buoc -= 1 trong mỗi lượt để tránh lặp vô hạn!',
+      'Robot cần đi 4 bước bằng while so_buoc > 0: để nhặt bình dinh dưỡng cho cây rồi về đích. Nhớ giảm biến so_buoc -= 1 trong mỗi lượt để tránh lặp vô hạn!',
     editorMode: 'debug',
     starterCode: [
       '# Tiến 4 bước tới nguyên liệu, nhặt rồi bước về ô đích',
@@ -155,9 +155,9 @@ export const CH3_LEVELS: LevelSpec[] = [
     id: 'ch3-lv3',
     chapterId: 'ch3',
     order: 3,
-    title: 'Đi 3 cạnh đảo gom nguyên liệu (vòng lặp lồng)',
+    title: 'Tuần tra 3 cạnh khu vườn (vòng lặp lồng)',
     descriptionVi:
-      'Ba hũ nguyên liệu nằm ngay ở 3 góc hòn đảo. Nhớ lại Chương 2: is_blocked() trả về True khi trước mặt là tường, nên while not is_blocked(): nghĩa là cứ đi thẳng khi chưa đụng tường! Hãy lồng while vào trong for 3 lần để nhặt đủ 3 hũ và về đích.',
+      'Ba gói hạt giống nằm ngay ở 3 góc khu vườn. Nhớ lại Chương 2: is_blocked() trả về True khi trước mặt là tường, nên while not is_blocked(): nghĩa là cứ đi thẳng khi chưa đụng tường! Hãy lồng while vào trong for 3 lần để nhặt đủ 3 gói và về đích.',
     editorMode: 'free',
     starterCode: [
       '# Mỗi cạnh: đi thẳng khi chưa bị chặn (while not is_blocked()), nhặt rồi rẽ phải',
@@ -198,7 +198,7 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 8, maxSteps: 52 },
     hintsVi: [
-      'Giống B.4 (3 ly × múc vá): hòn đảo có 3 cạnh giống nhau — mỗi cạnh gồm đi tới khi gặp tường (while not is_blocked():), nhặt nguyên liệu rồi rẽ phải.',
+      'Giống B.4 (3 luống × bơm nước): khu vườn có 3 cạnh giống nhau — mỗi cạnh gồm đi tới khi gặp tường (while not is_blocked():), nhặt hạt giống rồi rẽ phải.',
       'Đặt while not is_blocked(): move() kèm pick() và turn_right() bên trong for canh in range(3):. Cuối cùng gọi thêm 1 lệnh move() bên ngoài để vào đích!',
     ],
   },
@@ -206,9 +206,9 @@ export const CH3_LEVELS: LevelSpec[] = [
     id: 'ch3-lv4',
     chapterId: 'ch3',
     order: 4,
-    title: 'Bỏ qua hũ rỗng với continue',
+    title: 'Lọc mẫu đất rỗng với continue',
     descriptionVi:
-      'Trên đường có 4 hũ đường [10, 0, 25, 15], trong đó hũ 0 là hũ rỗng. Hãy dùng vòng lặp nhặt cả 4 hũ, dùng continue để bỏ qua hũ bằng 0 khi cộng dồn vào tong, in tong ra màn hình rồi về đích!',
+      'Trên đường có 4 mẫu dinh dưỡng [10, 0, 25, 15], trong đó mẫu 0 là mẫu rỗng. Hãy dùng vòng lặp nhặt cả 4 mẫu, dùng continue để bỏ qua mẫu bằng 0 khi cộng dồn vào tong, in tong ra màn hình rồi về đích!',
     editorMode: 'free',
     starterCode: [
       '# Dùng continue để bỏ qua khi gia_tri == 0 và cộng các hũ dương vào tong',
@@ -253,7 +253,7 @@ export const CH3_LEVELS: LevelSpec[] = [
     },
     starThresholds: { parLines: 10, maxSteps: 34 },
     hintsVi: [
-      'Dùng for i in range(4): để đi qua 4 ô, lưu giá trị từng hũ vào gia_tri = pick() và kiểm tra if gia_tri == 0: continue trước dòng cộng tổng.',
+      'Dùng for i in range(4): để đi qua 4 ô, lưu giá trị từng mẫu vào gia_tri = pick() và kiểm tra if gia_tri == 0: continue trước dòng cộng tổng.',
       'Trong vòng lặp: move(), gia_tri = pick(), if gia_tri == 0: continue, rồi tong += gia_tri. Ngoài vòng lặp: print(tong) và move() về đích!',
     ],
   },

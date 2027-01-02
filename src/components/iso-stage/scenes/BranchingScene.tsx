@@ -4,6 +4,14 @@ import { parse, type StmtNode } from '@/engine/python/parser';
 import type { TraceStep } from '@/types/trace';
 import { isoCubeFaces, projectIso } from '../isoMath';
 import {
+  HardShadowPill,
+  ISO_INK,
+  IsoPacketLayer,
+  type IsoPacketSpec,
+  PlantGrowth,
+  RoundedIsoBlock,
+} from './isoPrimitives';
+import {
   DEFAULT_LAB_VIEWBOX,
   type IsoTooltipInfo,
   type LabSceneHelpers,
@@ -270,7 +278,7 @@ export function renderBranchingScene({
   changedSet,
   helpers,
 }: BranchingSceneArgs): { content: React.ReactNode; viewBox: LabViewBox } {
-  const { glowId, softGlowId, interactiveProps } = helpers;
+  const { defsPrefix, glowId, softGlowId, interactiveProps } = helpers;
 
   const sourceChain = extractFirstIfChainFromSource(sourceCode);
   const gates =
@@ -381,11 +389,18 @@ export function renderBranchingScene({
       ? shelfY + 52
       : Math.max(elseTile2.sy + 64, lastBridgeEnd.sy + 58);
 
+  const contentW = maxX - minX;
+  const contentH = maxY - minY;
+  const viewW = Math.max(540, Math.round(contentW));
+  const viewH = Math.max(320, Math.round(contentH));
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+
   const viewBox: LabViewBox = {
-    minX: Math.round(minX),
-    minY: Math.round(minY),
-    width: Math.max(580, Math.round(maxX - minX)),
-    height: Math.max(340, Math.round(maxY - minY)),
+    minX: Math.round(centerX - viewW / 2),
+    minY: Math.round(centerY - viewH / 2),
+    width: viewW,
+    height: viewH,
   };
 
   // Preserve primary gate data-result contract for tests
@@ -449,11 +464,9 @@ export function renderBranchingScene({
 
         const statusLabel = isTrue
           ? 'Đúng (True)'
-          : isFalse
-            ? 'Sai (False)'
-            : isSkipped
-              ? 'Bỏ qua'
-              : 'Đúng (True)';
+          : isFalse || isSkipped
+            ? 'Đúng (Bỏ qua)'
+            : 'Đúng (True)';
 
         const plaqueText = `${spec.keyword} ${truncateText(spec.label, 16)}`;
         const plaqueW = Math.max(96, plaqueText.length * 7.2 + 24);
@@ -564,45 +577,37 @@ export function renderBranchingScene({
               </g>
             </g>
 
-            {/* 2.5D Twin-Pillar Isometric Scanner Gate */}
+            {/* 2.5D Rounded Isometric Scanner Gate */}
             <g
               data-testid={isPrimary ? 'lab-logic-gate' : undefined}
               data-result={isPrimary ? overallResult : undefined}
             >
-              <ellipse
-                cx={gatePos.sx}
-                cy={gatePos.sy + 18}
-                rx={42}
-                ry={13}
-                fill="rgba(15,23,42,0.08)"
-              />
-              <ShadedCube
+              <RoundedIsoBlock
+                prefix={defsPrefix}
                 cx={gatePos.sx}
                 cy={gatePos.sy}
-                w={72}
-                h={36}
-                depth={13}
-                fill="var(--iso-top)"
-                stroke={isTrue || isFalse ? signalColor : 'var(--border-strong)'}
-                strokeWidth={isTrue || isFalse ? 1.5 : 1}
+                rx={40}
+                h={15}
+                tone={isTrue ? 'green' : isFalse ? 'rose' : 'soil'}
+                activeRing={phase === 'evaluating' && activeGateIdx === origIdx}
               />
               <ShadedCube
                 cx={gatePos.sx - 20}
                 cy={gatePos.sy - 32}
-                w={14}
-                h={7}
+                w={13}
+                h={6.5}
                 depth={34}
                 fill="var(--iso-wall-top)"
-                stroke="var(--border-strong)"
+                stroke={ISO_INK}
               />
               <ShadedCube
                 cx={gatePos.sx + 20}
                 cy={gatePos.sy - 32}
-                w={14}
-                h={7}
+                w={13}
+                h={6.5}
                 depth={34}
                 fill="var(--iso-wall-top)"
-                stroke="var(--border-strong)"
+                stroke={ISO_INK}
               />
               <ShadedCube
                 cx={gatePos.sx}
@@ -611,7 +616,7 @@ export function renderBranchingScene({
                 h={20}
                 depth={11}
                 fill={signalColor}
-                stroke="rgba(255,255,255,0.5)"
+                stroke={ISO_INK}
                 glowFilter={isTrue || isFalse ? `url(#${glowId})` : undefined}
               />
               <circle
@@ -619,10 +624,13 @@ export function renderBranchingScene({
                 cy={gatePos.sy - 61}
                 r={7}
                 fill={signalColor}
-                stroke="var(--bg-elevated)"
+                stroke="#FFFFFF"
                 strokeWidth={2}
                 filter={isTrue || isFalse ? `url(#${glowId})` : undefined}
               />
+              {isTrue && (
+                <PlantGrowth cx={bridgeEnd.sx} cy={bridgeEnd.sy - 4} stage={3} scale={0.72} />
+              )}
               {phase === 'evaluating' && activeGateIdx === origIdx && (
                 <line
                   x1={gatePos.sx}
@@ -647,29 +655,14 @@ export function renderBranchingScene({
                 strokeDasharray="3 2"
                 opacity={0.75}
               />
-              <g transform={`translate(${plaqueX}, ${plaqueY})`}>
-                <rect
-                  x={-plaqueW / 2}
-                  y={-13}
-                  width={plaqueW}
-                  height={26}
-                  rx={13}
-                  fill="var(--bg-elevated)"
-                  stroke={signalColor}
-                  strokeWidth={1.5}
-                />
-                <text
-                  x={0}
-                  y={3.5}
-                  textAnchor="middle"
-                  fill="var(--text-ink)"
-                  fontSize="11"
-                  fontWeight="700"
-                  className="font-mono"
-                >
-                  {plaqueText}
-                </text>
-              </g>
+              <HardShadowPill
+                cx={plaqueX}
+                cy={plaqueY}
+                text={plaqueText}
+                bg={isTrue ? '#DCFCE7' : isFalse ? '#FFE4E6' : '#FBF7F0'}
+                color={isTrue ? '#047857' : isFalse ? '#BE123C' : ISO_INK}
+                width={plaqueW}
+              />
             </g>
           </g>
         );
@@ -713,30 +706,61 @@ export function renderBranchingScene({
         ))}
 
         {/* Clean else / Sai label pill to the left of the final red tile */}
-        <g transform={`translate(${elseTile2.sx - 76}, ${elseTile2.sy + 8})`}>
-          <rect
-            x={-48}
-            y={-11}
-            width={96}
-            height={22}
-            rx={11}
-            fill={isElseActive ? 'var(--accent-rose)' : 'var(--bg-elevated)'}
-            stroke="var(--accent-rose)"
-            strokeWidth={1.3}
-          />
-          <text
-            x={0}
-            y={3.5}
-            textAnchor="middle"
-            fontSize="10.5"
-            fontWeight="700"
-            className="font-mono"
-            fill={isElseActive ? '#FFFFFF' : 'var(--accent-rose)'}
-          >
-            {elseEntry ? (isElseSkipped ? 'else (Bỏ qua)' : 'else (Sai)') : 'Sai (False)'}
-          </text>
-        </g>
+        <HardShadowPill
+          cx={elseTile2.sx - 76}
+          cy={elseTile2.sy + 8}
+          text={elseEntry ? (isElseSkipped ? 'else (Bỏ qua)' : 'else (Sai)') : 'Sai (False)'}
+          bg={isElseActive ? '#FFE4E6' : '#FBF7F0'}
+          color={isElseActive ? '#BE123C' : '#9F1239'}
+          width={98}
+        />
       </g>
+
+      {/* Active signal packet flowing along matched branch */}
+      {(() => {
+        const flowPackets: IsoPacketSpec[] = [];
+        const flowPaths: React.ReactNode[] = [];
+        conditionalEntries.forEach(({ item }, gIdx) => {
+          const gPos = toScreen(0, gIdx * stepY);
+          const tEnd = toScreen(1.92, gIdx * stepY);
+          if (item.status === 'true') {
+            const pId = `${defsPrefix}-br-true-${gIdx}`;
+            flowPaths.push(
+              <path
+                key={pId}
+                id={pId}
+                d={`M ${gPos.sx + 24} ${gPos.sy + 12} L ${tEnd.sx} ${tEnd.sy}`}
+                fill="none"
+                stroke="#10B981"
+                strokeWidth={2}
+                strokeOpacity={0.5}
+              />
+            );
+            flowPackets.push({ pathId: pId, kind: 'ok', phase: 0 });
+          } else if (item.status === 'false' && gIdx < condCount - 1) {
+            const nPos = toScreen(0, (gIdx + 1) * stepY);
+            const pId = `${defsPrefix}-br-false-${gIdx}`;
+            flowPaths.push(
+              <path
+                key={pId}
+                id={pId}
+                d={`M ${gPos.sx - 20} ${gPos.sy + 16} L ${nPos.sx + 14} ${nPos.sy - 8}`}
+                fill="none"
+                stroke="#E11D48"
+                strokeWidth={2}
+                strokeOpacity={0.45}
+              />
+            );
+            flowPackets.push({ pathId: pId, kind: 'fail', phase: 0.25 });
+          }
+        });
+        return (
+          <>
+            {flowPaths}
+            <IsoPacketLayer packets={flowPackets} />
+          </>
+        );
+      })()}
 
       {/* Travelling 2.5D Variable Cube */}
       {travellingVar && (() => {
