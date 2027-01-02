@@ -306,19 +306,21 @@ describe('LearnWorkspace', () => {
     expect(view.state.doc.toString()).toBe('');
   });
 
-  it('renders persistent grouped LearnSidebar by default on desktop and toggles via workspace-nav-toggle', () => {
+  it('renders persistent grouped LearnSidebar and top navigation bar by default on desktop and toggles sidebar via workspace-nav-toggle', () => {
     const lesson = LESSONS[0];
     render(<LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />);
+
+    const topNav = screen.getByRole('navigation', { name: /Điều hướng chính/i });
+    expect(within(topNav).getByRole('link', { name: /^Game$/i })).toHaveAttribute(
+      'href',
+      '/play'
+    );
 
     const sidebar = screen.getByTestId('learn-sidebar-desktop');
     expect(sidebar).toBeInTheDocument();
     expect(within(sidebar).getByText(/Chặng 1/i)).toBeInTheDocument();
     expect(within(sidebar).getByText(/Chặng 2/i)).toBeInTheDocument();
     expect(within(sidebar).getByText(/Chặng 3/i)).toBeInTheDocument();
-    expect(within(sidebar).getByRole('link', { name: /^Game$/i })).toHaveAttribute(
-      'href',
-      '/play'
-    );
     expect(
       within(sidebar).getByRole('link', { name: new RegExp(lesson.title) })
     ).toHaveAttribute('aria-current', 'page');

@@ -2,12 +2,15 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { motion, MotionConfig, type Variants } from 'framer-motion';
 import {
   AlertTriangle,
   BookOpen,
+  Bot,
   CheckCircle2,
   Code2,
+  Gamepad2,
   Lightbulb,
   Menu,
   Moon,
@@ -16,6 +19,8 @@ import {
   RotateCcw,
   Sparkles,
   Sun,
+  Trophy,
+  User,
   X,
 } from 'lucide-react';
 import type { PlaybackSpeed } from '@/components/editor/PlaybackBar';
@@ -485,110 +490,81 @@ export function LearnWorkspace({
   };
 
   return (
-    <main className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-[var(--bg-surface)]">
-      {/* Persistent Desktop Grouped Sidebar (Mục lục) */}
-      {isDesktopSidebarOpen && (
-        <aside
-          data-testid="learn-sidebar-desktop"
-          aria-label="Mục lục khóa học"
-          className="hidden h-full w-[268px] shrink-0 border-r border-[var(--border-subtle)] lg:flex"
-        >
-          <LearnSidebar
-            currentChapterId={lesson.chapterId}
-            currentLessonId={lesson.id}
-            onSelectLesson={onSelectLesson}
-          />
-        </aside>
-      )}
-
-      {/* Mobile Slide-Over Sidebar Drawer (< lg) */}
-      {isMobileDrawerOpen && (
-        <div
-          data-testid="lesson-nav-drawer"
-          className="fixed inset-0 z-50 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mục lục khóa học"
-        >
-          <div
-            className="fixed inset-0 bg-black/30 backdrop-blur-[1px]"
-            onClick={() => setIsMobileDrawerOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 flex h-full w-[min(86vw,310px)] border-r border-[var(--border-subtle)] shadow-2xl">
-            <LearnSidebar
-              currentChapterId={lesson.chapterId}
-              currentLessonId={lesson.id}
-              onSelectLesson={onSelectLesson}
-              onCloseMobile={() => setIsMobileDrawerOpen(false)}
-            />
-          </aside>
-        </div>
-      )}
-
-      {/* Main Right Column */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      {/* Slim 48px Focus Header */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2">
+    <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-surface)]">
+      {/* Top Full-Width Editorial Navigation Bar */}
+      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             data-testid="workspace-nav-toggle"
             onClick={handleToggleSidebar}
             aria-label="Mở hoặc thu gọn mục lục"
             aria-expanded={isDesktopSidebarOpen}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-ink)] transition hover:border-[var(--ink-border)] cursor-pointer"
           >
             <Menu className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Mục lục</span>
           </button>
 
-          {chapter && (
-            <span className="hidden shrink-0 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-ink)] sm:inline-flex">
-              Ch.{chapter.order} • B.{lesson.order}
-            </span>
-          )}
-
-          <h1 className="truncate text-sm font-bold text-[var(--text-ink)] sm:text-base">
-            {lesson.title}
-          </h1>
-
-          {isCompleted && (
-            <span
-              title="Đã hoàn thành"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-emerald-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-emerald)]"
-            >
-              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              <span className="hidden xl:inline">Hoàn thành</span>
-            </span>
-          )}
+          <Link
+            href="/"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl px-1 py-0.5 text-sm font-extrabold tracking-tight text-[var(--text-ink)] transition hover:opacity-85"
+          >
+            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true" className="shrink-0">
+              <polygon points="16,3 28,10 16,17 4,10" fill="var(--accent-blue)" stroke="var(--ink-border)" strokeWidth="1.4" />
+              <polygon points="4,10 16,17 16,29 4,22" fill="var(--accent-amber)" stroke="var(--ink-border)" strokeWidth="1.4" />
+              <polygon points="16,17 28,10 28,22 16,29" fill="var(--accent-emerald)" stroke="var(--ink-border)" strokeWidth="1.4" />
+            </svg>
+            <span className="hidden sm:inline">KT-Learning</span>
+          </Link>
         </div>
 
+        {/* Center horizontal navigation pills (inspired by System Design editorial top bar) */}
+        <nav aria-label="Điều hướng chính" className="hidden items-center gap-1.5 md:flex">
+          <Link
+            href="/learn"
+            aria-current="page"
+            className="kt-tactile inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--eco-pill-bg)] px-3 text-xs font-extrabold text-[var(--eco-pill-ink)]"
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Học trực quan</span>
+          </Link>
+          <Link
+            href="/play"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+          >
+            <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Game</span>
+          </Link>
+          <Link
+            href="/challenges"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+          >
+            <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Đấu trường</span>
+          </Link>
+          <Link
+            href="/leaderboard"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+          >
+            <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Xếp hạng</span>
+          </Link>
+          <Link
+            href="/profile"
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)]"
+          >
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Hồ sơ</span>
+          </Link>
+        </nav>
+
         <div className="flex shrink-0 items-center gap-1.5">
-          {guide && (
-            <button
-              type="button"
-              data-testid="core-theory-toggle"
-              onClick={() => setIsTheoryOpen((v) => !v)}
-              aria-expanded={isTheoryOpen}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition cursor-pointer ${
-                isTheoryOpen
-                  ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)]'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">
-                Kiến thức trọng tâm
-                {guide.predictPrompt && selectedPredict !== null ? ' ✓' : ''}
-              </span>
-            </button>
-          )}
           <button
             type="button"
             onClick={toggleTheme}
             aria-label="Chuyển giao diện Sáng / Tối"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:text-[var(--text-ink)] cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--ink-border)] hover:text-[var(--text-ink)] cursor-pointer"
           >
             {theme === 'dark' ? (
               <Sun className="h-3.5 w-3.5" aria-hidden="true" />
@@ -598,6 +574,48 @@ export function LearnWorkspace({
           </button>
         </div>
       </header>
+
+      {/* Body below top bar: 3-Zone Editorial Layout */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Zone 1: Persistent Desktop Grouped Sidebar (Mục lục) */}
+        {isDesktopSidebarOpen && (
+          <aside
+            data-testid="learn-sidebar-desktop"
+            aria-label="Mục lục khóa học"
+            className="hidden h-full w-[256px] shrink-0 border-r border-[var(--border-strong)] lg:flex"
+          >
+            <LearnSidebar
+              currentChapterId={lesson.chapterId}
+              currentLessonId={lesson.id}
+              onSelectLesson={onSelectLesson}
+            />
+          </aside>
+        )}
+
+        {/* Mobile Slide-Over Sidebar Drawer (< lg) */}
+        {isMobileDrawerOpen && (
+          <div
+            data-testid="lesson-nav-drawer"
+            className="fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mục lục khóa học"
+          >
+            <div
+              className="fixed inset-0 bg-black/30 backdrop-blur-[1px]"
+              onClick={() => setIsMobileDrawerOpen(false)}
+              aria-hidden="true"
+            />
+            <aside className="relative z-10 flex h-full w-[min(86vw,310px)] border-r border-[var(--border-strong)] shadow-2xl">
+              <LearnSidebar
+                currentChapterId={lesson.chapterId}
+                currentLessonId={lesson.id}
+                onSelectLesson={onSelectLesson}
+                onCloseMobile={() => setIsMobileDrawerOpen(false)}
+              />
+            </aside>
+          </div>
+        )}
 
       {/* Centered Core Theory Modal Dialog (zero layout footprint) */}
       {guide && isTheoryOpen && (
@@ -754,7 +772,7 @@ export function LearnWorkspace({
                 type="button"
                 data-testid="core-theory-start-btn"
                 onClick={() => setIsTheoryOpen(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+                className="kt-tactile inline-flex items-center gap-1.5 rounded-xl bg-[var(--eco-pill-bg)] px-4 py-2 text-xs font-extrabold text-[var(--eco-pill-ink)] transition hover:brightness-95 cursor-pointer"
               >
                 <span>Bắt đầu thực hành 2.5D</span>
                 <span aria-hidden="true">→</span>
@@ -764,11 +782,68 @@ export function LearnWorkspace({
         </div>
       )}
 
-      {/* Full-Height 2-Column Lab: Left 2.5D Stage / Right Step Narrative + Code + Live State */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1.32fr_1fr] lg:overflow-hidden">
-        {/* Left Column: 2.5D Stage with compact floating playback HUD */}
-        <section className="flex min-h-0 min-w-0 flex-col">
-          <div className="relative flex min-h-[300px] flex-1 flex-col lg:min-h-0">
+      {/* Zones 2 & 3: Center Editorial Stage + Connected Timeline | Right Python Mentor & Editor */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3.5 lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.95fr)] lg:overflow-hidden">
+        {/* Zone 2 (Center): Editorial Title + 2.5D Eco-Lab Stage + Connected Circular Step Timeline */}
+        <section className="flex min-h-0 min-w-0 flex-col gap-2.5">
+          {/* Editorial Lesson Header */}
+          <div className="shrink-0 space-y-1 px-0.5">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold text-[var(--text-muted)]">
+              {chapter && (
+                <span>
+                  {String(chapter.order).padStart(2, '0')}. {chapter.title} / Bài {lesson.order}
+                </span>
+              )}
+              {isCompleted && (
+                <span
+                  title="Đã hoàn thành"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-emerald)]/40 bg-[var(--accent-emerald-soft)] px-2 py-0.5 font-sans text-[10.5px] font-bold text-[var(--accent-emerald)]"
+                >
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Hoàn thành</span>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-lg font-extrabold tracking-tight text-[var(--text-ink)] sm:text-2xl">
+                  {lesson.title}
+                </h1>
+                <p className="truncate text-xs text-[var(--text-muted)]">
+                  {lesson.subtitleVi}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                <span className="hidden items-center rounded-full border border-[var(--ink-border)]/35 bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--text-ink)] tabular-nums sm:inline-flex">
+                  {Math.max(1, totalSteps)} bước
+                </span>
+                {guide && (
+                  <button
+                    type="button"
+                    data-testid="core-theory-toggle"
+                    onClick={() => setIsTheoryOpen((v) => !v)}
+                    aria-expanded={isTheoryOpen}
+                    className={`kt-tactile inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition cursor-pointer ${
+                      isTheoryOpen
+                        ? 'bg-[var(--eco-pill-bg)] text-[var(--eco-pill-ink)]'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-ink)] hover:bg-[var(--eco-pill-bg)]'
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      Kiến thức trọng tâm
+                      {guide.predictPrompt && selectedPredict !== null ? ' ✓' : ''}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 2.5D Eco-Lab Stage with Tactile Playback HUD */}
+          <div className="relative flex min-h-[290px] flex-1 flex-col lg:min-h-0">
             <IsoLabStage
               sceneType={lesson.sceneType}
               visualMode={lesson.visualMode}
@@ -777,16 +852,16 @@ export function LearnWorkspace({
               sourceCode={code}
             />
 
-            {/* Compact floating playback HUD (bottom-right of stage, never collides with top controls) */}
+            {/* Tactile floating playback HUD (bottom-right of stage) */}
             <div
               data-testid="stage-playback-hud"
-              className="absolute right-3 bottom-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/92 p-1.5 shadow-sm backdrop-blur-sm"
+              className="absolute right-3 bottom-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 p-1 shadow-sm backdrop-blur-sm"
             >
               <button
                 type="button"
                 onClick={handleTogglePlay}
                 disabled={totalSteps === 0}
-                className="inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--accent-emerald-soft)] px-3 text-xs font-bold text-[var(--accent-emerald)] transition hover:brightness-95 disabled:opacity-45 cursor-pointer"
+                className="kt-tactile inline-flex h-8 items-center gap-1 rounded-lg bg-[var(--eco-pill-bg)] px-3 text-xs font-extrabold text-[var(--eco-pill-ink)] transition hover:brightness-95 disabled:opacity-45 cursor-pointer"
               >
                 {isPlaying ? (
                   <>
@@ -807,7 +882,7 @@ export function LearnWorkspace({
                 disabled={isAtStart}
                 aria-label="Về bước đầu"
                 title="Về bước đầu"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:text-[var(--text-ink)] disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-ink)] transition hover:border-[var(--ink-border)] disabled:opacity-40 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -818,16 +893,38 @@ export function LearnWorkspace({
                 onClick={handleCycleSpeed}
                 aria-label={`Tốc độ mô phỏng ${speed}x, nhấn để đổi`}
                 title="Nhấn để đổi tốc độ (0.5x / 1x / 1.5x / 2x)"
-                className="inline-flex h-8 min-w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 font-mono text-xs font-bold text-[var(--accent-blue)] transition hover:border-[var(--border-strong)] cursor-pointer"
+                className="inline-flex h-8 min-w-11 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 font-mono text-xs font-bold text-[var(--text-ink)] transition hover:border-[var(--ink-border)] cursor-pointer"
               >
                 {speed}x
               </button>
             </div>
           </div>
+
+          {/* Connected Circular Step Track tucked right under the 2.5D stage */}
+          <div className="shrink-0">
+            <LessonStepTimeline
+              steps={steps}
+              currentStepIndex={clampedStepIndex}
+              onJumpToStep={handleJumpToStep}
+              lessonIndex={lessonNumber}
+              totalLessons={LESSON_CATALOG.length}
+              lessonTitle={lesson.title}
+              onOpenNav={handleToggleSidebar}
+              activeStepLabel={
+                stepTitle || (currentStep ? `Dòng ${currentStep.line}` : undefined)
+              }
+              onStepBack={handleStepBack}
+              onStepForward={handleStepForward}
+              isAtStart={isAtStart}
+              isAtLastStep={isAtLastStep}
+              nextLessonHref={nextLessonHref}
+              nextLevelHref={nextLevelHref}
+            />
+          </div>
         </section>
 
-        {/* Right Column: Card ① Narrative + Guide Overlay, Card ② Code Editor, Card ③ LiveStateCard */}
-        <section className="flex min-h-0 min-w-0 flex-col gap-2.5">
+        {/* Zone 3 (Right): Python Step Mentor + Interactive Code Editor + Live State */}
+        <section className="flex min-h-0 min-w-0 flex-col gap-2.5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-3.5">
           {/* Card ①: Step Narrative + Absolute Floating Guide Overlay */}
           <div
             data-testid="step-narrative-card"
@@ -1085,27 +1182,6 @@ export function LearnWorkspace({
             <LiveStateCard step={currentStep} />
           </div>
         </section>
-      </div>
-      {/* Full-Width Floating Bottom Dock */}
-      <div className="shrink-0 px-3 pb-3 pt-0">
-        <LessonStepTimeline
-          steps={steps}
-          currentStepIndex={clampedStepIndex}
-          onJumpToStep={handleJumpToStep}
-          lessonIndex={lessonNumber}
-          totalLessons={LESSON_CATALOG.length}
-          lessonTitle={lesson.title}
-          onOpenNav={handleToggleSidebar}
-          activeStepLabel={
-            stepTitle || (currentStep ? `Dòng ${currentStep.line}` : undefined)
-          }
-          onStepBack={handleStepBack}
-          onStepForward={handleStepForward}
-          isAtStart={isAtStart}
-          isAtLastStep={isAtLastStep}
-          nextLessonHref={nextLessonHref}
-          nextLevelHref={nextLevelHref}
-        />
       </div>
       </div>
     </main>
