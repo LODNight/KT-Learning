@@ -782,9 +782,10 @@ export function LearnWorkspace({
         </div>
       )}
 
-      {/* Zones 2 & 3: Center Editorial Stage + Connected Timeline | Right Python Mentor & Editor */}
+      {/* Zones 2 & 3 + Full-Width Bottom Dock */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3.5 lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.95fr)] lg:overflow-hidden">
-        {/* Zone 2 (Center): Editorial Title + 2.5D Eco-Lab Stage + Connected Circular Step Timeline */}
+        {/* Zone 2 (Center): Editorial Title + 2.5D Eco-Lab Stage */}
         <section className="flex min-h-0 min-w-0 flex-col gap-2.5">
           {/* Editorial Lesson Header */}
           <div className="shrink-0 space-y-1 px-0.5">
@@ -898,28 +899,6 @@ export function LearnWorkspace({
                 {speed}x
               </button>
             </div>
-          </div>
-
-          {/* Connected Circular Step Track tucked right under the 2.5D stage */}
-          <div className="shrink-0">
-            <LessonStepTimeline
-              steps={steps}
-              currentStepIndex={clampedStepIndex}
-              onJumpToStep={handleJumpToStep}
-              lessonIndex={lessonNumber}
-              totalLessons={LESSON_CATALOG.length}
-              lessonTitle={lesson.title}
-              onOpenNav={handleToggleSidebar}
-              activeStepLabel={
-                stepTitle || (currentStep ? `Dòng ${currentStep.line}` : undefined)
-              }
-              onStepBack={handleStepBack}
-              onStepForward={handleStepForward}
-              isAtStart={isAtStart}
-              isAtLastStep={isAtLastStep}
-              nextLessonHref={nextLessonHref}
-              nextLevelHref={nextLevelHref}
-            />
           </div>
         </section>
 
@@ -1182,6 +1161,28 @@ export function LearnWorkspace({
             <LiveStateCard step={currentStep} />
           </div>
         </section>
+      </div>
+      {/* Original Full-Width Floating Bottom Dock */}
+      <div className="shrink-0 px-3.5 pb-3 pt-0">
+        <LessonStepTimeline
+          steps={steps}
+          currentStepIndex={clampedStepIndex}
+          onJumpToStep={handleJumpToStep}
+          lessonIndex={lessonNumber}
+          totalLessons={LESSON_CATALOG.length}
+          lessonTitle={lesson.title}
+          onOpenNav={handleToggleSidebar}
+          activeStepLabel={
+            stepTitle || (currentStep ? `Dòng ${currentStep.line}` : undefined)
+          }
+          onStepBack={handleStepBack}
+          onStepForward={handleStepForward}
+          isAtStart={isAtStart}
+          isAtLastStep={isAtLastStep}
+          nextLessonHref={nextLessonHref}
+          nextLevelHref={nextLevelHref}
+        />
+      </div>
       </div>
       </div>
     </main>
