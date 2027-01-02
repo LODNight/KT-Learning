@@ -10,7 +10,10 @@ import { useThemeStore } from '@/store/useThemeStore';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
-  const isFocusWorkspace = /^\/(learn|play)\/[^/]+\/[^/]+/.test(pathname);
+  const isFocusWorkspace =
+    pathname === '/learn' ||
+    /^\/(learn|play)\/[^/]+\/[^/]+/.test(pathname) ||
+    /^\/challenges\/[^/]+$/.test(pathname);
   const hydrateTheme = useThemeStore((state) => state.hydrateTheme);
   const hydrateFromLocal = useProgressStore((state) => state.hydrateFromLocal);
   const syncOnLogin = useProgressStore((state) => state.syncOnLogin);

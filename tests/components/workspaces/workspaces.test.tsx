@@ -139,37 +139,30 @@ describe('LearnWorkspace', () => {
     );
   });
 
-  it('toggles the collapsed guide overlay (Cú pháp · Ý chính · Dự đoán) with predict card and closes on Escape or stepping', () => {
+  it('displays core theory panel (Kiến thức trọng tâm) and predict card upfront by default and collapses cleanly', () => {
     const lesson = LESSONS.find((l) => l.id === 'ch3-l1')!;
     const guide = getLessonGuide(lesson.id)!;
     render(<LearnWorkspace lesson={lesson} guide={guide} />);
 
-    // Collapsed by default
-    expect(screen.queryByTestId('lesson-predict-card')).not.toBeInTheDocument();
+    // Core theory and predict prompt are visible immediately on mount (no click needed)
+    const panel = screen.getByTestId('core-theory-panel');
+    expect(panel).toBeInTheDocument();
+    expect(within(panel).getByText(lesson.goalVi)).toBeInTheDocument();
+    expect(within(panel).getByTestId('lesson-predict-card')).toBeInTheDocument();
 
-    const toggleBtn = screen.getByRole('button', {
-      name: /Cú pháp · Ý chính · Dự đoán/i,
-    });
-    fireEvent.click(toggleBtn);
-
-    expect(screen.getByText(lesson.goalVi)).toBeInTheDocument();
-    expect(screen.getByTestId('lesson-predict-card')).toBeInTheDocument();
-
-    // Predict interaction works inside overlay
+    // Predict interaction works directly inside the panel
     fireEvent.click(
       screen.getByTestId(`predict-option-${guide.predictPrompt!.answerIndex}`)
     );
     expect(screen.getByTestId('predict-feedback')).toHaveTextContent(/Chính xác/i);
 
-    // Pressing Escape closes the overlay
-    fireEvent.keyDown(window, { key: 'Escape' });
+    // Collapsing hides the body; expanding brings it back
+    const toggleBtn = screen.getByTestId('core-theory-toggle');
+    fireEvent.click(toggleBtn);
     expect(screen.queryByTestId('lesson-predict-card')).not.toBeInTheDocument();
 
-    // Re-open and verify stepping closes the overlay
     fireEvent.click(toggleBtn);
     expect(screen.getByTestId('lesson-predict-card')).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(screen.queryByTestId('lesson-predict-card')).not.toBeInTheDocument();
   });
 
   it('marks code dirty on edit (data-spotlight="false"), completes on reaching last step after valid Chạy, and shows role="alert" on broken code', () => {
@@ -232,6 +225,27 @@ describe('LearnWorkspace', () => {
       'href',
       '/play/ch1/ch1-lv1'
     );
+
+    // Collapse core theory so the end-of-lesson quick-quiz CTA appears on the final step
+    fireEvent.click(screen.getByTestId('core-theory-toggle'));
+    const quizCta = screen.getByTestId('lesson-quick-quiz-cta');
+    fireEvent.click(quizCta);
+    expect(screen.getByTestId('lesson-predict-card')).toBeInTheDocument();
+  });
+
+  it('switches to a 1-click preset scenario and re-traces live without dirtying spotlight', () => {
+    const lesson = LESSONS[0];
+    const guide = getLessonGuide(lesson.id);
+    expect(guide?.scenarios?.length).toBeGreaterThan(0);
+
+    const { container } = render(<LearnWorkspace lesson={lesson} guide={guide} />);
+
+    const scenarioBtn = screen.getByTestId('lesson-scenario-0');
+    fireEvent.click(scenarioBtn);
+
+    expect(scenarioBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('code-editor')).toHaveAttribute('data-spotlight', 'true');
+    expect(container.querySelector('.cm-content')?.textContent).toContain('+ 50');
   });
 
   it('auto-plays steps at Math.round(800 / speed) ms and stops cleanly at the last step', () => {
@@ -284,29 +298,28 @@ describe('LearnWorkspace', () => {
     expect(view.state.doc.toString()).toBe('');
   });
 
-  it('opens and closes the slide-over LessonNavDrawer from the Focus Header', () => {
+  it('renders persistent grouped LearnSidebar by default on desktop and toggles via workspace-nav-toggle', () => {
     const lesson = LESSONS[0];
     render(<LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />);
 
-    expect(screen.queryByTestId('lesson-nav-drawer')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('workspace-nav-toggle'));
-
-    const drawer = screen.getByTestId('lesson-nav-drawer');
-    expect(drawer).toBeInTheDocument();
-    expect(within(drawer).getByRole('link', { name: /^Học$/i })).toHaveAttribute(
-      'href',
-      '/learn'
-    );
-    expect(within(drawer).getByRole('link', { name: /^Game$/i })).toHaveAttribute(
+    const sidebar = screen.getByTestId('learn-sidebar-desktop');
+    expect(sidebar).toBeInTheDocument();
+    expect(within(sidebar).getByText(/Chặng 1/i)).toBeInTheDocument();
+    expect(within(sidebar).getByText(/Chặng 2/i)).toBeInTheDocument();
+    expect(within(sidebar).getByText(/Chặng 3/i)).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: /^Game$/i })).toHaveAttribute(
       'href',
       '/play'
     );
     expect(
-      within(drawer).getByRole('link', { name: new RegExp(lesson.title) })
+      within(sidebar).getByRole('link', { name: new RegExp(lesson.title) })
     ).toHaveAttribute('aria-current', 'page');
 
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByTestId('lesson-nav-drawer')).not.toBeInTheDocument();
+    // Toggle sidebar off and back on (jsdom default innerWidth is 1024)
+    fireEvent.click(screen.getByTestId('workspace-nav-toggle'));
+    expect(screen.queryByTestId('learn-sidebar-desktop')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workspace-nav-toggle'));
+    expect(screen.getByTestId('learn-sidebar-desktop')).toBeInTheDocument();
   });
 });
 

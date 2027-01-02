@@ -2,11 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { motion, MotionConfig, type Variants } from 'framer-motion';
 import {
   AlertTriangle,
-  ArrowLeft,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -22,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { PlaybackSpeed } from '@/components/editor/PlaybackBar';
 import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
+import { LearnSidebar } from '@/components/workspaces/LearnSidebar';
 import { LessonStepTimeline } from '@/components/workspaces/LessonStepTimeline';
 import { LiveStateCard } from '@/components/workspaces/LiveStateCard';
 import { LESSON_CATALOG } from '@/content/catalog';
@@ -44,20 +43,13 @@ const CodeEditor = dynamic(
   }
 );
 
-const LessonNavDrawer = dynamic(
-  () =>
-    import('@/components/workspaces/LessonNavDrawer').then(
-      (m) => m.LessonNavDrawer
-    ),
-  { ssr: false }
-);
-
 export interface LearnWorkspaceProps {
   lesson: LessonSpec;
   chapter?: ChapterMeta;
   guide?: LessonGuide;
   nextLessonHref?: { href: string; label: string } | null;
   nextLevelHref?: string | null;
+  onSelectLesson?: (lessonId: string) => void;
 }
 
 const EVENT_TAG_MAP: Record<TraceEvent, { label: string; badgeClass: string }> = {
@@ -220,6 +212,7 @@ export function LearnWorkspace({
   guide,
   nextLessonHref = null,
   nextLevelHref = null,
+  onSelectLesson,
 }: LearnWorkspaceProps) {
   const theme = useThemeStore((state) => state.theme);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
@@ -230,9 +223,8 @@ export function LearnWorkspace({
     (state) => state.markLessonCompleted
   );
   const markItemOpened = useProgressStore((state) => state.markItemOpened);
-  const flushPendingSync = useProgressStore((state) => state.flushPendingSync);
 
-  // Unified 1-screen Hướng A: auto-trace starterCode on mount at step 0 (paused)
+  // Unified workspace: auto-trace starterCode on mount at step 0 with core theory open upfront
   const [code, setCode] = useState(lesson.starterCode);
   const [execution, setExecution] = useState<ExecutionResult>(() =>
     runPython(lesson.starterCode)
@@ -242,31 +234,21 @@ export function LearnWorkspace({
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [isCodeDirty, setIsCodeDirty] = useState(false);
-  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [isTheoryOpen, setIsTheoryOpen] = useState(true);
   const [hasStepped, setHasStepped] = useState(false);
-  const [isNavOpen, setIsNavOpen] = useState(false);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [selectedPredict, setSelectedPredict] = useState<number | null>(null);
+  const [activeScenarioIdx, setActiveScenarioIdx] = useState<number | null>(null);
 
   useEffect(() => {
     setSelectedPredict(null);
+    setActiveScenarioIdx(null);
   }, [lesson.id]);
 
   useEffect(() => {
     markItemOpened(lesson.id, 'lesson');
   }, [lesson.id, markItemOpened]);
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        void flushPendingSync();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      void flushPendingSync();
-    };
-  }, [flushPendingSync]);
 
   const steps = execution.steps;
   const totalSteps = steps.length;
@@ -319,13 +301,13 @@ export function LearnWorkspace({
     setHasStepped(true);
     setIsPlaying(result.steps.length > 1);
     setIsCodeDirty(false);
-    setIsGuideOpen(false);
   };
 
   const handleCodeChange = (next: string) => {
     setCode(next);
     setIsCodeDirty(true);
     setIsPlaying(false);
+    setActiveScenarioIdx(null);
   };
 
   const handleRestoreStarter = () => {
@@ -334,7 +316,19 @@ export function LearnWorkspace({
     setCurrentStepIndex(0);
     setIsPlaying(false);
     setIsCodeDirty(false);
-    setIsGuideOpen(false);
+    setActiveScenarioIdx(null);
+  };
+
+  const handleSelectScenario = (index: number) => {
+    const scenario = guide?.scenarios?.[index];
+    if (!scenario) return;
+    setCode(scenario.code);
+    setExecution(runPython(scenario.code));
+    setCurrentStepIndex(0);
+    setHasStepped(true);
+    setIsPlaying(false);
+    setIsCodeDirty(false);
+    setActiveScenarioIdx(index);
   };
 
   const handleClearCode = () => {
@@ -343,6 +337,7 @@ export function LearnWorkspace({
     setCurrentStepIndex(0);
     setIsPlaying(false);
     setIsCodeDirty(true);
+    setActiveScenarioIdx(null);
   };
 
   const handleResetPlayback = () => {
@@ -352,7 +347,6 @@ export function LearnWorkspace({
 
   const handleStepBack = useCallback(() => {
     setIsPlaying(false);
-    setIsGuideOpen(false);
     setHasStepped(true);
     setStepDirection(-1);
     setCurrentStepIndex((prev) => Math.max(0, prev - 1));
@@ -360,7 +354,6 @@ export function LearnWorkspace({
 
   const handleStepForward = useCallback(() => {
     setIsPlaying(false);
-    setIsGuideOpen(false);
     setHasStepped(true);
     setStepDirection(1);
     setCurrentStepIndex((prev) =>
@@ -371,7 +364,6 @@ export function LearnWorkspace({
   const handleJumpToStep = useCallback(
     (index: number) => {
       setIsPlaying(false);
-      setIsGuideOpen(false);
       setHasStepped(true);
       if (totalSteps === 0) return;
       const target = Math.min(Math.max(0, index), totalSteps - 1);
@@ -392,23 +384,22 @@ export function LearnWorkspace({
       setIsPlaying(false);
     } else {
       setHasStepped(true);
-      setIsGuideOpen(false);
       if (clampedStepIndex >= totalSteps - 1) setCurrentStepIndex(0);
       setIsPlaying(true);
     }
   };
 
-  // Global keyboard shortcuts: ArrowLeft / ArrowRight to step, Escape to close guide overlay
+  // Global keyboard shortcuts: ArrowLeft / ArrowRight to step, Escape to close mobile drawer
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isGuideOpen) {
-          setIsGuideOpen(false);
+        if (isMobileDrawerOpen) {
+          setIsMobileDrawerOpen(false);
         }
         return;
       }
 
-      if (isNavOpen || e.metaKey || e.ctrlKey || e.altKey) {
+      if (isMobileDrawerOpen || e.metaKey || e.ctrlKey || e.altKey) {
         return;
       }
 
@@ -439,7 +430,7 @@ export function LearnWorkspace({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isGuideOpen, isNavOpen, handleStepBack, handleStepForward]);
+  }, [isMobileDrawerOpen, handleStepBack, handleStepForward]);
 
   const eventMeta = currentStep
     ? EVENT_TAG_MAP[currentStep.event] ?? EVENT_TAG_MAP.world_action
@@ -458,9 +449,9 @@ export function LearnWorkspace({
 
   let callout: { kind: keyof typeof CALLOUT_STYLE; text: string } | null = null;
   if (!execution.error) {
-    if (clampedStepIndex === 0 && guide?.analogyVi) {
+    if (!isTheoryOpen && clampedStepIndex === 0 && guide?.analogyVi) {
       callout = { kind: 'analogy', text: guide.analogyVi };
-    } else if (isAtLastStep && guide?.pitfallVi) {
+    } else if (!isTheoryOpen && isAtLastStep && guide?.pitfallVi) {
       callout = { kind: 'pitfall', text: guide.pitfallVi };
     } else if (
       lessonLineNote &&
@@ -482,29 +473,72 @@ export function LearnWorkspace({
   const lessonCatalogIdx = LESSON_CATALOG.findIndex((item) => item.id === lesson.id);
   const lessonNumber = lessonCatalogIdx >= 0 ? lessonCatalogIdx + 1 : undefined;
 
+  const handleToggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      setIsDesktopSidebarOpen((v) => !v);
+    } else {
+      setIsMobileDrawerOpen((v) => !v);
+    }
+  };
+
   return (
-    <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--bg-surface)]">
+    <main className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-[var(--bg-surface)]">
+      {/* Persistent Desktop Grouped Sidebar (Mục lục) */}
+      {isDesktopSidebarOpen && (
+        <aside
+          data-testid="learn-sidebar-desktop"
+          aria-label="Mục lục khóa học"
+          className="hidden h-full w-[268px] shrink-0 border-r border-[var(--border-subtle)] lg:flex"
+        >
+          <LearnSidebar
+            currentChapterId={lesson.chapterId}
+            currentLessonId={lesson.id}
+            onSelectLesson={onSelectLesson}
+          />
+        </aside>
+      )}
+
+      {/* Mobile Slide-Over Sidebar Drawer (< lg) */}
+      {isMobileDrawerOpen && (
+        <div
+          data-testid="lesson-nav-drawer"
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mục lục khóa học"
+        >
+          <div
+            className="fixed inset-0 bg-black/30 backdrop-blur-[1px]"
+            onClick={() => setIsMobileDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex h-full w-[min(86vw,310px)] border-r border-[var(--border-subtle)] shadow-2xl">
+            <LearnSidebar
+              currentChapterId={lesson.chapterId}
+              currentLessonId={lesson.id}
+              onSelectLesson={onSelectLesson}
+              onCloseMobile={() => setIsMobileDrawerOpen(false)}
+            />
+          </aside>
+        </div>
+      )}
+
+      {/* Main Right Column */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {/* Slim 48px Focus Header */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             data-testid="workspace-nav-toggle"
-            onClick={() => setIsNavOpen(true)}
-            aria-label="Mở menu chuyển hướng"
+            onClick={handleToggleSidebar}
+            aria-label="Mở hoặc thu gọn mục lục"
+            aria-expanded={isDesktopSidebarOpen}
             className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
           >
             <Menu className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Mục lục</span>
           </button>
-
-          <Link
-            href="/learn"
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Lộ trình</span>
-          </Link>
 
           {chapter && (
             <span className="hidden shrink-0 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-ink)] sm:inline-flex">
@@ -543,21 +577,163 @@ export function LearnWorkspace({
         </div>
       </header>
 
-      {isNavOpen && (
-        <LessonNavDrawer
-          isOpen={isNavOpen}
-          mode="learn"
-          currentChapterId={lesson.chapterId}
-          currentItemId={lesson.id}
-          onClose={() => setIsNavOpen(false)}
-        />
-      )}
+      {/* Scrollable Workspace: Upfront Kiến thức trọng tâm + 2.5D Lab & Code */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3">
+        {/* Upfront Core Theory Panel (OPEN BY DEFAULT) */}
+        <section
+          data-testid="core-theory-panel"
+          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 shadow-2xs"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-blue)]">
+                  <BookOpen className="h-3 w-3" aria-hidden="true" />
+                  <span>Kiến thức trọng tâm</span>
+                </span>
+                <span className="text-xs font-medium text-[var(--text-muted)]">
+                  {lesson.subtitleVi}
+                </span>
+              </div>
+              <p className="text-xs font-semibold text-[var(--text-ink)] sm:text-[13px]">
+                {lesson.goalVi}
+              </p>
+            </div>
 
-      {/* Unified 2-Column Hướng A Layout (Desktop: 1.32fr Left Stage / 1fr Right Narrative + Code + Live State) */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1.32fr_1fr] lg:overflow-hidden">
-        {/* Left Column: Full-height 2.5D Stage with compact floating playback HUD */}
+            {guide && (
+              <button
+                type="button"
+                data-testid="core-theory-toggle"
+                onClick={() => setIsTheoryOpen((v) => !v)}
+                aria-expanded={isTheoryOpen}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
+              >
+                <span>{isTheoryOpen ? 'Thu gọn' : 'Mở kiến thức'}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    isTheoryOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
+
+          {guide && isTheoryOpen && (
+            <div className="mt-2 grid grid-cols-1 gap-2.5 border-t border-[var(--border-subtle)] pt-2 lg:grid-cols-[1.25fr_1fr]">
+              {/* Left: Analogy + Key Points + Pitfall */}
+              <div className="space-y-1.5">
+                <p className="text-xs leading-snug text-[var(--text-ink)]">
+                  <strong className="mr-1 text-[var(--accent-blue)]">Hình dung:</strong>
+                  <RichInlineText text={guide.analogyVi} />
+                </p>
+
+                <ul className="space-y-1">
+                  {guide.keyPointsVi.map((point, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2 text-xs leading-snug text-[var(--text-ink)]"
+                    >
+                      <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] font-mono text-[10px] font-bold text-[var(--accent-blue)]">
+                        {idx + 1}
+                      </span>
+                      <span>
+                        <RichInlineText text={point} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex items-start gap-1.5 rounded-xl border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 px-2.5 py-1.5 text-[11.5px] leading-snug text-[var(--text-ink)]">
+                  <AlertTriangle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="mr-1">Lưu ý:</strong>
+                    <RichInlineText text={guide.pitfallVi} />
+                  </span>
+                </div>
+              </div>
+
+              {/* Right: Syntax Code + Predict Prompt */}
+              <div className="space-y-1.5">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--accent-emerald)]">
+                    <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Cú pháp: {guide.syntaxTitleVi}</span>
+                  </div>
+                  <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-[11.5px] leading-[1.45] text-[var(--text-ink)]">
+                    <code>{guide.syntaxCode}</code>
+                  </pre>
+                </div>
+
+                {guide.predictPrompt && (
+                  <div
+                    data-testid="lesson-predict-card"
+                    className="space-y-1.5 rounded-xl border border-[var(--accent-blue)]/30 bg-[var(--accent-blue-soft)]/35 p-2.5"
+                  >
+                    <p className="text-xs font-bold text-[var(--text-ink)]">
+                      <RichInlineText text={guide.predictPrompt.questionVi} />
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {guide.predictPrompt.optionsVi.map((opt, idx) => {
+                        const isPicked = selectedPredict === idx;
+                        const isCorrect =
+                          idx === guide.predictPrompt!.answerIndex;
+                        const showResult = selectedPredict !== null;
+                        const cls = !showResult
+                          ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] hover:border-[var(--accent-blue)]'
+                          : isCorrect
+                            ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] font-bold'
+                            : isPicked
+                              ? 'border-[var(--accent-rose)] bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] opacity-70';
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            data-testid={`predict-option-${idx}`}
+                            aria-pressed={isPicked}
+                            onClick={() => setSelectedPredict(idx)}
+                            className={`rounded-lg border px-2 py-1 text-xs transition cursor-pointer ${cls}`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {selectedPredict !== null && (
+                      <p
+                        data-testid="predict-feedback"
+                        className="text-xs leading-relaxed text-[var(--text-ink)]"
+                      >
+                        <strong
+                          className={`mr-1 ${
+                            selectedPredict === guide.predictPrompt.answerIndex
+                              ? 'text-[var(--accent-emerald)]'
+                              : 'text-[var(--accent-rose)]'
+                          }`}
+                        >
+                          {selectedPredict === guide.predictPrompt.answerIndex
+                            ? 'Chính xác!'
+                            : 'Chưa đúng — xem lại:'}
+                        </strong>
+                        {guide.predictPrompt.explanationVi}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Interactive 2-Column Lab: Left 2.5D Stage / Right Step Narrative + Code + Live State */}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.3fr_1fr]">
+        {/* Left Column: 2.5D Stage with compact floating playback HUD */}
         <section className="flex min-h-0 min-w-0 flex-col">
-          <div className="relative flex min-h-[300px] flex-1 flex-col lg:min-h-0">
+          <div className="relative flex min-h-[340px] flex-1 flex-col lg:min-h-[430px]">
             <IsoLabStage
               sceneType={lesson.sceneType}
               visualMode={lesson.visualMode}
@@ -634,28 +810,6 @@ export function LearnWorkspace({
                   {eventMeta.label}
                 </span>
               </div>
-
-              {guide && (
-                <button
-                  type="button"
-                  onClick={() => setIsGuideOpen((v) => !v)}
-                  aria-expanded={isGuideOpen}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    isGuideOpen
-                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]'
-                  }`}
-                >
-                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Cú pháp · Ý chính · Dự đoán</span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      isGuideOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-              )}
             </div>
 
             {/* Body */}
@@ -773,122 +927,23 @@ export function LearnWorkspace({
                   </motion.div>
                 </MotionConfig>
               )}
-            </div>
 
-            {/* Absolute Floating Guide Overlay (anchored under Card ①; never crushes CodeEditor) */}
-            {guide && isGuideOpen && (
-              <div
-                data-testid="lesson-guide-overlay"
-                className="absolute top-full inset-x-0 z-30 mt-1.5 max-h-[55dvh] space-y-3.5 overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-4 shadow-xl"
-              >
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-[var(--accent-blue)]">
-                    {lesson.subtitleVi}
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-[var(--text-ink)]">
-                    {lesson.goalVi}
-                  </p>
-                </div>
-
-                {/* Syntax Card */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent-emerald)]">
-                    <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Cú pháp: {guide.syntaxTitleVi}</span>
-                  </div>
-                  <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 font-mono text-xs leading-5 text-[var(--text-ink)]">
-                    <code>{guide.syntaxCode}</code>
-                  </pre>
-                </div>
-
-                {/* Key Points */}
-                <ul className="space-y-1.5">
-                  {guide.keyPointsVi.map((point, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-ink)] sm:text-[13px]"
-                    >
-                      <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] font-mono text-[10px] font-bold text-[var(--accent-blue)]">
-                        {idx + 1}
-                      </span>
-                      <span>
-                        <RichInlineText text={point} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Pitfall */}
-                <div className="flex items-start gap-2 rounded-xl border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 px-3 py-2 text-xs leading-relaxed text-[var(--text-ink)]">
-                  <AlertTriangle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong className="mr-1">Lưu ý:</strong>
-                    <RichInlineText text={guide.pitfallVi} />
-                  </span>
-                </div>
-
-                {/* Predict Prompt */}
-                {guide.predictPrompt && (
-                  <div
-                    data-testid="lesson-predict-card"
-                    className="space-y-2 rounded-xl border border-[var(--accent-blue)]/30 bg-[var(--accent-blue-soft)]/35 p-3"
+              {guide?.predictPrompt &&
+                selectedPredict === null &&
+                isAtLastStep &&
+                !isTheoryOpen &&
+                !execution.error && (
+                  <button
+                    type="button"
+                    data-testid="lesson-quick-quiz-cta"
+                    onClick={() => setIsTheoryOpen(true)}
+                    className="mt-1 inline-flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--accent-blue)]/40 bg-[var(--accent-blue-soft)]/70 px-3 py-1.5 text-xs font-bold text-[var(--accent-blue)] transition hover:bg-[var(--accent-blue-soft)] cursor-pointer"
                   >
-                    <p className="text-xs font-bold text-[var(--text-ink)]">
-                      <RichInlineText text={guide.predictPrompt.questionVi} />
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {guide.predictPrompt.optionsVi.map((opt, idx) => {
-                        const isPicked = selectedPredict === idx;
-                        const isCorrect =
-                          idx === guide.predictPrompt!.answerIndex;
-                        const showResult = selectedPredict !== null;
-                        const cls = !showResult
-                          ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] hover:border-[var(--accent-blue)]'
-                          : isCorrect
-                            ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] font-bold'
-                            : isPicked
-                              ? 'border-[var(--accent-rose)] bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]'
-                              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] opacity-70';
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            data-testid={`predict-option-${idx}`}
-                            aria-pressed={isPicked}
-                            onClick={() => setSelectedPredict(idx)}
-                            className={`rounded-lg border px-2.5 py-1 text-xs transition cursor-pointer ${cls}`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {selectedPredict !== null && (
-                      <p
-                        data-testid="predict-feedback"
-                        className="text-xs leading-relaxed text-[var(--text-ink)]"
-                      >
-                        <strong
-                          className={`mr-1 ${
-                            selectedPredict === guide.predictPrompt.answerIndex
-                              ? 'text-[var(--accent-emerald)]'
-                              : 'text-[var(--accent-rose)]'
-                          }`}
-                        >
-                          {selectedPredict === guide.predictPrompt.answerIndex
-                            ? 'Chính xác!'
-                            : 'Chưa đúng — xem lại:'}
-                        </strong>
-                        {guide.predictPrompt.explanationVi}
-                      </p>
-                    )}
-                  </div>
+                    <span>Kiểm tra nhanh hiểu bài</span>
+                    <span aria-hidden="true">Mở câu hỏi →</span>
+                  </button>
                 )}
-              </div>
-            )}
+            </div>
           </div>
 
           {/* Card ②: Code Editor */}
@@ -933,6 +988,50 @@ export function LearnWorkspace({
               </div>
             </div>
 
+            {guide?.scenarios && guide.scenarios.length > 0 && (
+              <div
+                data-testid="lesson-scenarios"
+                role="group"
+                aria-label="Kịch bản code thử nhanh"
+                className="flex flex-wrap items-center gap-1.5 px-0.5"
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  Thử nhanh:
+                </span>
+                <button
+                  type="button"
+                  aria-pressed={activeScenarioIdx === null && !isCodeDirty}
+                  onClick={handleRestoreStarter}
+                  className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                    activeScenarioIdx === null && !isCodeDirty
+                      ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                      : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-ink)]'
+                  }`}
+                >
+                  Mẫu gốc
+                </button>
+                {guide.scenarios.map((scenario, idx) => {
+                  const isActive = activeScenarioIdx === idx;
+                  return (
+                    <button
+                      key={scenario.labelVi}
+                      type="button"
+                      data-testid={`lesson-scenario-${idx}`}
+                      aria-pressed={isActive}
+                      onClick={() => handleSelectScenario(idx)}
+                      className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                        isActive
+                          ? 'bg-[var(--accent-blue)] text-white [[data-theme=dark]_&]:text-slate-950'
+                          : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-ink)]'
+                      }`}
+                    >
+                      {scenario.labelVi}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="flex min-h-0 flex-1 flex-col">
               <CodeEditor
                 value={code}
@@ -951,8 +1050,9 @@ export function LearnWorkspace({
             <LiveStateCard step={currentStep} />
           </div>
         </section>
+        </div>
       </div>
-      {/* Full-Width OS Visualized-style Floating Bottom Dock */}
+      {/* Full-Width Floating Bottom Dock */}
       <div className="shrink-0 px-3 pb-3 pt-0">
         <LessonStepTimeline
           steps={steps}
@@ -961,7 +1061,7 @@ export function LearnWorkspace({
           lessonIndex={lessonNumber}
           totalLessons={LESSON_CATALOG.length}
           lessonTitle={lesson.title}
-          onOpenNav={() => setIsNavOpen(true)}
+          onOpenNav={handleToggleSidebar}
           activeStepLabel={
             stepTitle || (currentStep ? `Dòng ${currentStep.line}` : undefined)
           }
@@ -972,6 +1072,7 @@ export function LearnWorkspace({
           nextLessonHref={nextLessonHref}
           nextLevelHref={nextLevelHref}
         />
+      </div>
       </div>
     </main>
   );

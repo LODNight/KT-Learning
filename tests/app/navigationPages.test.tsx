@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { CHAPTERS, LESSONS, LEVELS } from '@/content';
+import { CodeEditor } from '@/components/editor/CodeEditor';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useThemeStore } from '@/store/useThemeStore';
+
+vi.mock('next/dynamic', () => ({
+  default: (loader: () => Promise<unknown>) => {
+    const src = loader.toString();
+    if (src.includes('CodeEditor')) return CodeEditor;
+    return () => null;
+  },
+}));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
@@ -13,6 +22,12 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+vi.mock('@/lib/firebase/challenges', () => ({
+  fetchPublishedChallenges: vi.fn(async () => []),
+  fetchChallengeLeaderboard: vi.fn(async () => []),
+  fetchMyChallengeProgress: vi.fn(async () => ({})),
+}));
+
 import HomePage from '@/app/page';
 import LearnMapPage from '@/app/learn/page';
 import PlayMapPage from '@/app/play/page';
@@ -21,6 +36,7 @@ import { AuthModal } from '@/components/auth/AuthModal';
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.history.replaceState(null, '', '/');
   document.documentElement.setAttribute('data-theme', 'light');
   useThemeStore.setState({ theme: 'light' });
   useProgressStore.setState({
@@ -73,40 +89,37 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-describe('LearnMapPage', () => {
-  it('renders all 10 chapters in sidebar, shows active chapter lessons, and switches chapters on click', () => {
+describe('LearnPage (Unified Hub)', () => {
+  it('renders grouped 10-chapter sidebar, shows core theory upfront, and switches lessons in-memory on click', () => {
     render(<LearnMapPage />);
 
-    const cards = screen.getAllByTestId('chapter-card');
-    expect(cards).toHaveLength(CHAPTERS.length);
+    const sidebar = screen.getByTestId('learn-sidebar-desktop');
+    expect(within(sidebar).getByText(/Chặng 1/i)).toBeInTheDocument();
+    expect(within(sidebar).getByText(/Chặng 2/i)).toBeInTheDocument();
+    expect(within(sidebar).getByText(/Chặng 3/i)).toBeInTheDocument();
 
     for (const chapter of CHAPTERS) {
-      expect(screen.getAllByText(chapter.title).length).toBeGreaterThan(0);
+      expect(screen.getByTestId(`sidebar-chapter-${chapter.id}`)).toBeInTheDocument();
     }
 
-    // Default active chapter is ch1 when no lessons are completed
-    const ch1Lessons = LESSONS.filter((l) => l.chapterId === 'ch1');
-    for (const lesson of ch1Lessons) {
-      expect(screen.getByText(lesson.title)).toBeInTheDocument();
-    }
-    expect(screen.getByTestId('chapter-challenge-cta')).toHaveAttribute(
+    // Core theory panel is visible immediately on load for ch1-l1
+    const panel = screen.getByTestId('core-theory-panel');
+    expect(panel).toBeInTheDocument();
+    expect(within(panel).getByText(LESSONS[0].goalVi)).toBeInTheDocument();
+    expect(within(sidebar).getByTestId('chapter-challenge-cta')).toHaveAttribute(
       'href',
       '/play/ch1/ch1-lv1'
     );
 
-    // Clicking Chapter 6 switches the detail panel to ch6 lessons
-    fireEvent.click(cards[5]);
-    const ch6Lessons = LESSONS.filter((l) => l.chapterId === 'ch6');
-    for (const lesson of ch6Lessons) {
-      expect(screen.getByText(lesson.title)).toBeInTheDocument();
-    }
-    expect(screen.getByTestId('chapter-challenge-cta')).toHaveAttribute(
-      'href',
-      '/play/ch6/ch6-lv1'
-    );
+    // Expanding Chapter 6 and clicking its first lesson switches immediately in-memory
+    fireEvent.click(screen.getByTestId('sidebar-chapter-ch6'));
+    const ch6First = LESSONS.find((l) => l.chapterId === 'ch6')!;
+    fireEvent.click(within(sidebar).getByRole('button', { name: new RegExp(escapeRegex(ch6First.title)) }));
+    expect(screen.getByRole('heading', { name: ch6First.title })).toBeInTheDocument();
+    expect(within(screen.getByTestId('core-theory-panel')).getByText(ch6First.goalVi)).toBeInTheDocument();
   });
 
-  it('marks completed lessons and auto-selects the next unfinished chapter', () => {
+  it('marks completed lessons in sidebar and auto-loads the next unfinished lesson', () => {
     useProgressStore.setState({
       progress: {
         'ch1-l1': {
@@ -121,12 +134,22 @@ describe('LearnMapPage', () => {
 
     render(<LearnMapPage />);
 
-    const completedBadge = screen.getByTestId('lesson-completed-ch1-l1');
-    expect(completedBadge).toBeInTheDocument();
-    expect(screen.getByTestId('learn-resume-cta')).toHaveAttribute(
-      'href',
-      '/learn/ch1/ch1-l2'
-    );
+    expect(screen.getByTestId('lesson-completed-ch1-l1')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: LESSONS[1].title })).toBeInTheDocument();
+  });
+
+  it('supports accent-insensitive lesson search inside the grouped sidebar', () => {
+    render(<LearnMapPage />);
+
+    const searchInput = screen.getByLabelText(/Tìm kiếm bài lý thuyết/i);
+    fireEvent.change(searchInput, { target: { value: 'de quy' } });
+
+    const results = screen.getByTestId('learn-sidebar-search-results');
+    expect(results).toHaveTextContent(/Đệ quy/i);
+
+    fireEvent.click(within(results).getByRole('button', { name: /Xóa lọc/i }));
+    expect(screen.queryByTestId('learn-sidebar-search-results')).not.toBeInTheDocument();
+    expect(screen.getByTestId('sidebar-chapter-ch1')).toBeInTheDocument();
   });
 });
 
@@ -147,6 +170,19 @@ describe('PlayMapPage', () => {
     expect(screen.getAllByText('Điền khuyết').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Sửa lỗi').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Tự viết').length).toBeGreaterThan(0);
+  });
+
+  it('renders 2 main navigation tabs (chapters + Robot challenges) and switches cleanly', async () => {
+    render(<PlayMapPage />);
+
+    const chaptersTab = screen.getByRole('tab', { name: /Bài tập theo chương/i });
+    const challengesTab = screen.getByRole('tab', { name: /Thử thách & Bài thi Robot/i });
+    expect(chaptersTab).toHaveAttribute('aria-selected', 'true');
+    expect(challengesTab).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.click(challengesTab);
+    expect(challengesTab).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText(/Chinh phục đề thi Python cùng Robot/i)).toBeInTheDocument();
   });
 
   it('displays earned stars for completed levels', () => {
@@ -175,8 +211,9 @@ describe('Navbar', () => {
     render(<Navbar />);
 
     expect(screen.getByRole('link', { name: /KT-Learning/i })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: /Học trực quan/i })).toHaveAttribute('href', '/learn');
-    expect(screen.getByRole('link', { name: /Thử thách Game/i })).toHaveAttribute('href', '/play');
+    expect(screen.getByRole('link', { name: /Lý thuyết/i })).toHaveAttribute('href', '/learn');
+    expect(screen.getByRole('link', { name: /Thực hành & Bài thi/i })).toHaveAttribute('href', '/play');
+    expect(screen.queryByRole('link', { name: /Đấu trường Robot/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Bảng xếp hạng/i })).toHaveAttribute('href', '/leaderboard');
 
     const themeButton = screen.getByRole('button', { name: /Chuyển giao diện/i });
