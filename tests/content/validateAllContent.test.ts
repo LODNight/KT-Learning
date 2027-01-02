@@ -19,11 +19,11 @@ import { MAX_MVP_LEVELS } from '@/types/progress';
 const EXPECTED_CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8', 'ch9', 'ch10'] as const;
 
 const EXPECTED_LESSON_COUNTS: Record<string, number> = {
-  ch1: 2,
+  ch1: 3,
   ch2: 3,
   ch3: 4,
-  ch4: 2,
-  ch5: 2,
+  ch4: 4,
+  ch5: 3,
   ch6: 3,
   ch7: 4,
   ch8: 3,

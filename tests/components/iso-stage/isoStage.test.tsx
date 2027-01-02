@@ -730,21 +730,18 @@ describe('IsoLabStage', () => {
 
   it('renders isometric diamond grid pattern and radial vignette mask on IsoLabStage', () => {
     const { container } = render(<IsoLabStage sceneType="variables" step={null} />);
-    const pattern = container.querySelector('svg defs pattern');
-    expect(pattern).toBeTruthy();
-    expect(pattern?.getAttribute('width')).toBe('48');
-    expect(pattern?.getAttribute('height')).toBe('24');
-    const shape = pattern?.querySelector('path, polygon');
-    expect(shape).toBeTruthy();
-
-    const mask = container.querySelector('svg defs mask');
-    const radial = container.querySelector('svg defs radialGradient');
-    expect(mask).toBeTruthy();
-    expect(radial).toBeTruthy();
-
     const bgRect = container.querySelector('svg > rect');
-    expect(bgRect?.getAttribute('fill')).toContain(pattern?.getAttribute('id') ?? '');
-    expect(bgRect?.getAttribute('mask')).toContain(mask?.getAttribute('id') ?? '');
+    const fillId = (bgRect?.getAttribute('fill') ?? '').replace(/^url\(#|\)$/g, '');
+    const maskId = (bgRect?.getAttribute('mask') ?? '').replace(/^url\(#|\)$/g, '');
+    const pattern = container.querySelector(`svg defs pattern[id="${fillId}"]`);
+    expect(pattern).toBeTruthy();
+    expect(pattern?.getAttribute('width')).toBe('28');
+    expect(pattern?.getAttribute('height')).toBe('14');
+    expect(pattern?.querySelector('path, polygon')).toBeTruthy();
+
+    const mask = container.querySelector(`svg defs mask[id="${maskId}"]`);
+    expect(mask).toBeTruthy();
+    expect(container.querySelector('svg defs radialGradient')).toBeTruthy();
   });
 
   it('renders 3-frame recursive FunctionScene with stacked 3D tower, callouts, and return packet', () => {
@@ -995,5 +992,61 @@ describe('IsoPuzzleStage', () => {
     const tooltip = screen.getByTestId('iso-tooltip');
     expect(tooltip).toHaveTextContent('term-1');
     expect(tooltip).toHaveTextContent('123');
+  });
+});
+
+describe('Stage 1 upgraded 2.5D scenes (ch1-l3, ch4-l4, ch5-l3)', () => {
+  it('renders ch1-l3 floor division, modulo, and int casting variables cleanly', () => {
+    const exec = runPython(
+      [
+        'hat_giong = 17',
+        'moi_luong = 5',
+        'so_luong = hat_giong // moi_luong',
+        'con_du = hat_giong % moi_luong',
+        'bo_sung = int("3")',
+        'tong_du = con_du + bo_sung',
+      ].join('\n')
+    );
+    expect(exec.error).toBeUndefined();
+    const last = exec.steps[exec.steps.length - 1];
+    render(<IsoLabStage sceneType="variables" step={last} allSteps={exec.steps} />);
+    expect(screen.getByTestId('lab-var-so_luong')).toHaveTextContent('3');
+    expect(screen.getByTestId('lab-var-tong_du')).toHaveTextContent('5');
+  });
+
+  it('renders ListScene 2D garden grid for ch4-l4 nested list', () => {
+    const exec = runPython('vuon = [[2, 1, 3], [1, 4, 2]]\no_trung_tam = vuon[1][1]');
+    expect(exec.error).toBeUndefined();
+    const last = exec.steps[exec.steps.length - 1];
+    expect(last.variables.global.o_trung_tam).toBe(4);
+    render(<IsoLabStage sceneType="list" step={last} allSteps={exec.steps} />);
+    expect(screen.getByTestId('lab-list-tray-0')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-list-tray-1')).toBeInTheDocument();
+    expect(screen.getByTestId('iso-lab-stage')).toHaveTextContent('Lưới 2 chiều');
+  });
+
+  it('renders FunctionScene 2-level call stack for ch5-l3 helper function and tuple return', () => {
+    const exec = runPython(
+      [
+        'def tinh_tong(ds):',
+        '    return sum(ds)',
+        'def thong_ke_vuon(ds):',
+        '    tong = tinh_tong(ds)',
+        '    trung_binh = tong // len(ds)',
+        '    return (tong, trung_binh)',
+        'tong_nuoc, muc_tb = thong_ke_vuon([10, 20, 30])',
+      ].join('\n')
+    );
+    expect(exec.error).toBeUndefined();
+    const nestedStep = exec.steps.find((s) => s.callStack.length === 2);
+    expect(nestedStep).toBeDefined();
+    render(<IsoLabStage sceneType="function" step={nestedStep!} allSteps={exec.steps} />);
+    const tower = screen.getByTestId('recursion-stack-tower');
+    expect(tower).toHaveTextContent('thong_ke_vuon');
+    expect(tower).toHaveTextContent('tinh_tong');
+
+    const last = exec.steps[exec.steps.length - 1];
+    expect(last.variables.global.tong_nuoc).toBe(60);
+    expect(last.variables.global.muc_tb).toBe(20);
   });
 });

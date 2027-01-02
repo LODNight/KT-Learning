@@ -37,6 +37,27 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
     tryItVi:
       'Thử đổi `da_san_sang = False` hoặc bỏ hàm `str(...)` ở dòng 5 để xem thông báo lỗi tiếng Việt hướng dẫn cách sửa.',
   },
+  'ch1-l3': {
+    analogyVi:
+      'Khi chia **17 hạt giống** vào các luống **5 hạt**, phép chia nguyên `//` đếm được **3 luống trồng đủ**, còn phép chia dư `%` cho biết **2 hạt còn lẻ** để Robot đem bổ sung.',
+    keyPointsVi: [
+      'Phép `/` luôn trả về số thực (`17 / 5 = 3.4`), còn `//` chỉ lấy **phần nguyên** (`3`).',
+      'Phép `%` trả về **phần dư** (`17 % 5 = 2`) — cực kỳ hữu ích để kiểm tra số chẵn/lẻ (`n % 2 == 0`).',
+      'Các hàm ép kiểu `int()`, `float()`, `str()` giúp chuyển đổi qua lại giữa chữ và số trước khi tính toán.',
+    ],
+    syntaxTitleVi: 'Chia nguyên //, chia dư % & ép kiểu',
+    syntaxCode: 'so_luong = 17 // 5    # 3 luống đủ\ncon_du = 17 % 5       # 2 hạt dư\nbo_sung = int("3")    # đổi chuỗi -> số 3',
+    pitfallVi:
+      'Không thể ép chuỗi không phải số như `int("abc")` — Python sẽ báo `ValueError`. Ngoài ra chia cho `0` với `/`, `//`, hoặc `%` đều gây lỗi `ZeroDivisionError`.',
+    tryItVi:
+      'Thử đổi `hat_giong = 17` thành `20` rồi xem `con_du` trên sân khấu 2.5D chuyển về `0` thế nào!',
+    predictPrompt: {
+      questionVi: 'Đoán trước: kết quả của `17 // 5` và `17 % 5` lần lượt là gì?',
+      optionsVi: ['3.4 và 0', '3 và 2', '2 và 3'],
+      answerIndex: 1,
+      explanationVi: '5 nhân 3 bằng 15 nên được 3 luống nguyên (17 // 5 = 3), và dư lại 17 - 15 = 2 hạt (17 % 5 = 2).',
+    },
+  },
 
   // ── Chương 2: Điều kiện if / elif / else ──
   'ch2-l1': {
@@ -202,6 +223,48 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
     tryItVi:
       'Thử gọi thêm một lần `.pop()` nữa và quan sát khay 2.5D co ngắn lại sau mỗi bước!',
   },
+  'ch4-l3': {
+    analogyVi:
+      'Thay vì tự dò từng luống bằng mắt, bạn có bộ công cụ siêu nhanh cho danh sách: **kéo cắt lát** `[:3]`, **máy dò** `in`, và bộ ba thống kê `sum() / min() / max()`.',
+    keyPointsVi: [
+      'Cắt lát `ds[a:b]` lấy phần tử từ chỉ số `a` tới sát trước `b` và **không làm hỏng danh sách gốc**.',
+      'Toán tử `gia_tri in ds` trả về `True` nếu tìm thấy, `False` nếu không.',
+      'Ba hàm dựng sẵn `sum(ds)`, `min(ds)`, `max(ds)` tính tổng, nhỏ nhất và lớn nhất chỉ trong 1 dòng.',
+    ],
+    syntaxTitleVi: 'Slicing, toán tử in & sum/min/max',
+    syntaxCode: 'nuoc = [12, 8, 25, 15, 20]\ndau = nuoc[:3]      # [12, 8, 25]\nco_25 = 25 in nuoc  # True\ntong = sum(nuoc)    # 80',
+    pitfallVi:
+      'Đừng nhầm `nuoc[:3]` có cả phần tử thứ 4 (chỉ số 3): Python luôn dừng **trước** chỉ số kết thúc nên chỉ lấy các vị trí `0, 1, 2`.',
+    tryItVi:
+      'Thử đổi `luong_nuoc[:3]` thành `luong_nuoc[2:]` để xem dãy khay mới lấy từ luống 3 tới hết!',
+    predictPrompt: {
+      questionVi: 'Đoán trước: `nuoc[:3]` trên `[12, 8, 25, 15, 20]` trả về danh sách nào?',
+      optionsVi: ['[12, 8, 25]', '[12, 8, 25, 15]', '[15, 20]'],
+      answerIndex: 0,
+      explanationVi: 'Cắt lát [:3] bắt đầu từ chỉ số 0 và dừng trước chỉ số 3, nên gồm 3 phần tử đầu: [12, 8, 25].',
+    },
+  },
+  'ch4-l4': {
+    analogyVi:
+      'Khu vườn thật có nhiều **hàng** và nhiều **cột** giống một bảng ô cờ. Danh sách 2 chiều chính là một danh sách lớn chứa nhiều danh sách hàng bên trong.',
+    keyPointsVi: [
+      'Mỗi cặp ngoặc vuông chọn một tầng: `vuon[hang]` lấy nguyên cả hàng, `vuon[hang][cot]` lấy đúng 1 ô.',
+      'Chỉ số hàng và chỉ số cột đều bắt đầu từ `0`.',
+      'Kết hợp `for hang in vuon:` với `sum(hang)` để duyệt toàn bộ bảng 2 chiều cực gọn.',
+    ],
+    syntaxTitleVi: 'Danh sách 2 chiều (hàng × cột)',
+    syntaxCode: 'vuon = [\n    [2, 1, 3],  # hàng 0\n    [1, 4, 2],  # hàng 1\n]\nprint(vuon[1][1])  # 4 (hàng 1, cột 1)',
+    pitfallVi:
+      'Rất hay viết ngược `[cot][hang]`! Luôn nhớ quy tắc: **hàng trước, cột sau** (`vuon[hang][cot]`).',
+    tryItVi:
+      'Thử đổi `vuon[1][1]` thành `vuon[0][2]` để xem ô cây xanh ở góc phải hàng đầu có giá trị bao nhiêu.',
+    predictPrompt: {
+      questionVi: 'Đoán trước: trong `vuon = [[2, 1, 3], [1, 4, 2]]`, biểu thức `vuon[1][1]` bằng mấy?',
+      optionsVi: ['1', '3', '4'],
+      answerIndex: 2,
+      explanationVi: 'vuon[1] là hàng thứ 2 [1, 4, 2], sau đó phần tử ở chỉ số [1] của hàng này là 4.',
+    },
+  },
 
   // ── Chương 5: Hàm def & return ──
   'ch5-l1': {
@@ -233,6 +296,27 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
       'Lỗi kinh điển: viết `print(a + b)` bên trong hàm thay vì `return a + b`, khiến biến nhận được giá trị `None`!',
     tryItVi:
       'Thử thay `return` bằng `print(...)` rồi chạy để thấy bệ đầu ra `return` 2.5D và biến nhận về `None`.',
+  },
+  'ch5-l3': {
+    analogyVi:
+      'Giống một dây chuyền xưởng Robot: hàm lớn `thong_ke_vuon()` giao việc tính tổng cho hàm phụ `tinh_tong()`, nhận lại kết quả rồi đóng gói cả **tổng** lẫn **trung bình** trả về cùng lúc.',
+    keyPointsVi: [
+      'Khi hàm A gọi hàm B, khung A **tạm dừng ở dưới** trên Call Stack và chờ khung B chạy xong phía trên.',
+      'Dùng `return (a, b)` để trả về nhiều kết quả trong một bộ giá trị (`tuple`).',
+      'Bên ngoài có thể tách ngay thành hai biến: `tong_nuoc, muc_tb = thong_ke_vuon(...)`.',
+    ],
+    syntaxTitleVi: 'Hàm gọi hàm & trả về tuple',
+    syntaxCode: 'def tinh_tong(ds):\n    return sum(ds)\n\ndef thong_ke_vuon(ds):\n    tong = tinh_tong(ds)\n    return (tong, tong // len(ds))\n\na, b = thong_ke_vuon([10, 20, 30])',
+    pitfallVi:
+      'Khi tách biến `a, b = ham()`, số biến ở vế trái phải khớp đúng số phần tử hàm trả về — nếu lệch sẽ báo lỗi khi unpack.',
+    tryItVi:
+      'Thử thêm phần tử `40` vào danh sách `[10, 20, 30, 40]` và theo dõi tháp Call Stack 2 tầng bên 2.5D!',
+    predictPrompt: {
+      questionVi: 'Đoán trước: khi `tinh_tong(ds)` đang chạy bên trong `thong_ke_vuon(ds)`, tháp Call Stack có mấy tầng?',
+      optionsVi: ['1 tầng', '2 tầng (thong_ke_vuon ở dưới, tinh_tong ở trên)', '3 tầng'],
+      answerIndex: 1,
+      explanationVi: 'Khung thong_ke_vuon được đẩy vào trước và nằm chờ ở dưới; khi gọi tinh_tong, khung mới chồng lên trên nên có 2 tầng.',
+    },
   },
 
   // ── Chương 6: Chuỗi nâng cao & Slicing ──

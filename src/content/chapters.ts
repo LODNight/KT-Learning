@@ -9,7 +9,7 @@ export const CHAPTERS: ChapterMeta[] = [
     descriptionVi:
       'Làm quen với biến như những chiếc hộp có nhãn, phân biệt số, chuỗi, đúng/sai và dùng phép tính đơn giản để dẫn Robot tới đích.',
     accentColor: '#3b82f6',
-    concepts: ['Biến (=)', 'int / float / str / bool', 'print()', 'Phép tính cơ bản'],
+    concepts: ['Biến (=)', 'int / float / str / bool', 'print()', '//, %, ép kiểu'],
   },
   {
     id: 'ch2',
@@ -39,7 +39,7 @@ export const CHAPTERS: ChapterMeta[] = [
     descriptionVi:
       'Gom nhiều giá trị vào một danh sách gọn gàng, truy cập bằng chỉ số bắt đầu từ 0, thêm/bớt phần tử với append() / pop() và duyệt bằng vòng lặp.',
     accentColor: '#10b981',
-    concepts: ['Chỉ số [0], [-1]', 'append() & pop()', 'len() / max()', 'Duyệt list'],
+    concepts: ['Chỉ số [0], [-1]', 'append() & pop()', 'sum() / min() / max()', 'Slicing & List 2D'],
   },
   {
     id: 'ch5',
@@ -49,7 +49,7 @@ export const CHAPTERS: ChapterMeta[] = [
     descriptionVi:
       'Chia bài toán lớn thành các hàm nhỏ rõ ràng, truyền tham số đầu vào và trả kết quả về bằng return để giải những thử thách tổng hợp.',
     accentColor: '#ec4899',
-    concepts: ['def & tham số', 'return giá trị', 'Phạm vi biến cục bộ', 'Phân biệt print và return'],
+    concepts: ['def & tham số', 'return giá trị', 'Phạm vi biến cục bộ', 'Hàm gọi hàm & nhiều return'],
   },
   {
     id: 'ch6',

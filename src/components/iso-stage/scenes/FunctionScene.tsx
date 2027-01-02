@@ -1,10 +1,21 @@
 import React from 'react';
 import { formatPyValue } from '@/engine/python/builtins';
 import type { TraceStep } from '@/types/trace';
+import { isoDiamondPoints } from '../isoMath';
 import {
+  HardShadowPill,
+  ISO_INK,
+  ISO_MUTED,
+  PlantGrowth,
+  RobotEmblem,
+  RoundedIsoBlock,
+} from './isoPrimitives';
+import {
+  IsoCallout,
+  IsoMotionSlab,
+  IsoPacket,
   type IsoTooltipInfo,
   type LabSceneHelpers,
-  ShadedCube,
   truncateText,
 } from './labShared';
 
@@ -13,16 +24,42 @@ export interface FunctionSceneArgs {
   helpers: LabSceneHelpers;
 }
 
+function formatFrameLabel(functionName: string, args: Record<string, unknown>): string {
+  const firstArg = Object.values(args)[0];
+  if (firstArg !== undefined) {
+    return `${functionName}(${formatPyValue(firstArg as Parameters<typeof formatPyValue>[0])})`;
+  }
+  return `${functionName}()`;
+}
+
 export function renderFunctionScene({
   step,
   helpers,
 }: FunctionSceneArgs): React.ReactNode {
-  const { glowId, softGlowId, interactiveProps } = helpers;
+  const { defsPrefix, interactiveProps } = helpers;
   const stack = step?.callStack ?? [];
   const activeFrame = stack.length > 0 ? stack[stack.length - 1] : null;
+  const isCalling = step?.event === 'call';
   const isReturning = step?.event === 'return';
   const fnLabel = activeFrame ? `${activeFrame.functionName}()` : 'Chờ gọi hàm';
   const argsEntries = activeFrame ? Object.entries(activeFrame.args).slice(0, 4) : [];
+
+  const visibleFrames = stack.slice(-4);
+  const hiddenCount = Math.max(0, stack.length - visibleFrames.length);
+
+  // Stage geometry (viewBox 0 0 640 360)
+  const inputCx = 94;
+  const padCy = 228;
+  const stackCx = 264;
+  const stackBaseCy = 258;
+  const slabBaseY = 232;
+  const slabStepY = 38;
+  const returnCx = 548;
+
+  const topSlabY =
+    visibleFrames.length > 0
+      ? slabBaseY - (visibleFrames.length - 1) * slabStepY
+      : slabBaseY;
 
   const inputTip: IsoTooltipInfo = {
     id: 'fn-input',
@@ -40,9 +77,9 @@ export function renderFunctionScene({
 
   const coreTip: IsoTooltipInfo = {
     id: 'fn-core',
-    title: 'Trạm xử lý hàm',
+    title: 'Ngăn xếp gọi (Call Stack)',
     badge: activeFrame ? `Độ sâu ${stack.length}` : 'Nghỉ',
-    badgeTone: 'violet',
+    badgeTone: isReturning ? 'emerald' : activeFrame ? 'blue' : 'slate',
     valueText: fnLabel,
     detail: activeFrame
       ? `Đang thực thi khung gọi '${activeFrame.functionName}' (gọi tại dòng ${activeFrame.callLine}).`
@@ -56,267 +93,328 @@ export function renderFunctionScene({
     badgeTone: isReturning ? 'emerald' : 'slate',
     detail: isReturning
       ? step?.explanationVi ?? 'Hàm đang trả kết quả về nơi đã gọi.'
-      : 'Bệ return sẽ sáng màu ngọc lục bảo khi hàm trả kết quả.',
+      : 'Bệ return sẽ nảy mầm và sáng xanh lá khi hàm trả kết quả.',
   };
+
+  const stepPacketKey = `${step?.stepIndex ?? 0}-${step?.event ?? 'idle'}`;
+  const inPathD = `M ${inputCx + 42} ${padCy - 2} Q ${(inputCx + stackCx) / 2} ${padCy - 34} ${stackCx - 64} ${stackBaseCy - 6}`;
+  const outPathD = `M ${stackCx + 64} ${topSlabY + 4} Q ${(stackCx + returnCx) / 2} ${Math.min(topSlabY, padCy) - 34} ${returnCx - 44} ${padCy - 2}`;
 
   return (
     <g>
-      {/* Conduit beams connecting pads */}
-      <line
-        x1={164}
-        y1={192}
-        x2={278}
-        y2={192}
-        stroke="var(--accent-blue)"
-        strokeWidth={4}
-        strokeDasharray="6 4"
-        opacity={activeFrame ? 0.9 : 0.3}
-      />
-      <line
-        x1={362}
-        y1={192}
-        x2={474}
-        y2={192}
-        stroke="var(--accent-emerald)"
-        strokeWidth={4}
-        strokeDasharray="6 4"
-        opacity={isReturning ? 1 : 0.3}
-      />
-
-      {/* Input Pad */}
-      <g {...interactiveProps(inputTip)}>
-        <ellipse cx={128} cy={216} rx={58} ry={16} fill="rgba(15,23,42,0.08)" />
-        <ShadedCube
-          cx={128}
-          cy={192}
-          w={92}
-          h={46}
-          depth={14}
-          fill="var(--iso-top)"
-          stroke={argsEntries.length > 0 ? 'var(--accent-blue)' : 'var(--border-subtle)'}
+      {/* Layer 3: Smooth isometric curved connector paths */}
+      <g className="layer-links" pointerEvents="none">
+        <path
+          d={inPathD}
+          fill="none"
+          stroke={activeFrame ? '#2563EB' : ISO_MUTED}
+          strokeWidth={activeFrame ? 2.2 : 1.5}
+          strokeDasharray={activeFrame ? undefined : '5 4'}
+          strokeLinecap="round"
+          markerEnd={`url(#${defsPrefix}-${activeFrame ? 'arrow-ink' : 'arrow-muted'})`}
+          opacity={activeFrame ? 0.9 : 0.55}
         />
-        <text
-          x={128}
-          y={242}
-          textAnchor="middle"
-          fill="var(--text-muted)"
-          fontSize="11"
-          fontWeight="700"
-        >
-          Đầu vào (args)
-        </text>
+        <path
+          d={outPathD}
+          fill="none"
+          stroke={isReturning ? '#10B981' : ISO_MUTED}
+          strokeWidth={isReturning ? 2.4 : 1.5}
+          strokeDasharray={isReturning ? undefined : '5 4'}
+          strokeLinecap="round"
+          markerEnd={`url(#${defsPrefix}-${isReturning ? 'arrow-ink' : 'arrow-muted'})`}
+          opacity={isReturning ? 0.95 : 0.5}
+        />
+      </g>
+
+      {/* Input Pad (Left) */}
+      <g {...interactiveProps(inputTip)} style={{ cursor: 'pointer' }}>
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={inputCx}
+          cy={padCy - 2}
+          rx={44}
+          h={12}
+          tone={argsEntries.length > 0 ? 'blue' : 'soil'}
+          activeRing={isCalling}
+          ringColor="#2563EB"
+        />
+        <HardShadowPill
+          cx={inputCx}
+          cy={padCy + 42}
+          text="Đầu vào (args)"
+          bg={argsEntries.length > 0 ? '#EAF4FE' : '#FBF7F0'}
+          color={argsEntries.length > 0 ? '#1D4ED8' : ISO_INK}
+          width={98}
+        />
         {argsEntries.length === 0 ? (
           <text
-            x={128}
-            y={196}
+            x={inputCx}
+            y={padCy + 2}
             textAnchor="middle"
-            fill="var(--text-subtle)"
-            fontSize="10.5"
+            fill={ISO_MUTED}
+            fontSize="11"
+            fontWeight="700"
             className="font-mono"
           >
             ( )
           </text>
         ) : (
           argsEntries.slice(0, 3).map(([k, v], i) => {
-            const offset = (i - (Math.min(argsEntries.length, 3) - 1) / 2) * 32;
+            const offset = (i - (Math.min(argsEntries.length, 3) - 1) / 2) * 30;
             const val = truncateText(`${k}=${formatPyValue(v)}`, 8);
             return (
-              <g key={k} transform={`translate(${128 + offset}, ${170 - i * 12})`}>
-                <ShadedCube
+              <g key={k} transform={`translate(${inputCx + offset}, ${padCy - 22 - i * 18})`}>
+                <RoundedIsoBlock
+                  prefix={defsPrefix}
                   cx={0}
                   cy={0}
-                  w={28}
-                  h={14}
-                  depth={14}
-                  fill="var(--accent-blue)"
+                  rx={14}
+                  h={9}
+                  tone="cyan"
                 />
-                <rect
-                  x={-26}
-                  y={-22}
-                  width={52}
-                  height={16}
-                  rx={6}
-                  fill="var(--bg-elevated)"
-                  stroke="var(--accent-blue)"
-                  strokeWidth={1}
+                <HardShadowPill
+                  cx={0}
+                  cy={-16}
+                  text={val}
+                  bg="#FBF7F0"
+                  color={ISO_INK}
+                  width={Math.max(46, val.length * 6.2 + 14)}
                 />
-                <text
-                  x={0}
-                  y={-11}
-                  textAnchor="middle"
-                  fill="var(--text-ink)"
-                  fontSize="9.5"
-                  fontWeight="700"
-                  className="font-mono"
-                >
-                  {val}
-                </text>
               </g>
             );
           })
         )}
       </g>
 
-      {/* Central Function Station Core */}
-      <g {...interactiveProps(coreTip)}>
-        <ellipse cx={320} cy={228} rx={72} ry={20} fill="rgba(15,23,42,0.1)" />
-        {/* Call stack shadow plates beneath station */}
-        {Array.from({ length: Math.min(stack.length, 4) }).map((_, i) => (
-          <ShadedCube
-            key={`stack-${i}`}
-            cx={320}
-            cy={208 - i * 9}
-            w={116 - i * 6}
-            h={58 - i * 3}
-            depth={7}
-            fill={i === Math.min(stack.length, 4) - 1 ? '#8B5CF6' : 'var(--iso-wall-top)'}
-            stroke="rgba(255,255,255,0.35)"
-          />
-        ))}
-        <ShadedCube
-          cx={320}
-          cy={168}
-          w={92}
-          h={46}
-          depth={40}
-          fill={activeFrame ? '#8B5CF6' : 'var(--iso-wall-top)'}
-          stroke="rgba(255,255,255,0.48)"
-          glowFilter={activeFrame ? `url(#${softGlowId})` : undefined}
+      {/* Center Stage: Eco-Lab CALL STACK Base Platform + Dashed Capacity Wireframe */}
+      <g {...interactiveProps(coreTip)} style={{ cursor: 'pointer' }}>
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={stackCx}
+          cy={stackBaseCy - 2}
+          rx={68}
+          h={14}
+          tone="soil"
+          activeRing={Boolean(activeFrame)}
+          ringColor={isReturning ? '#10B981' : '#2563EB'}
         />
-        {/* Floating crown crystal */}
-        <polygon
-          points="320,104 334,122 320,136 306,122"
-          fill={isReturning ? 'var(--accent-emerald)' : '#A78BFA'}
-          stroke="var(--bg-elevated)"
-          strokeWidth={1.5}
-          filter={`url(#${glowId})`}
-        />
-        {/* Function name badge */}
-        <g transform="translate(320, 82)">
-          <rect
-            x={-Math.max(58, fnLabel.length * 4.5 + 16)}
-            y={-13}
-            width={Math.max(116, fnLabel.length * 9 + 32)}
-            height={26}
-            rx={13}
-            fill="var(--bg-elevated)"
-            stroke={activeFrame ? '#8B5CF6' : 'var(--border-subtle)'}
-            strokeWidth={1.6}
+
+        {/* Subtle dashed capacity wireframe rising around the stack slot */}
+        <g pointerEvents="none" opacity={0.38}>
+          <polygon
+            points={isoDiamondPoints(stackCx, 96, 114, 57)}
+            fill="none"
+            stroke={ISO_INK}
+            strokeWidth={1}
+            strokeDasharray="4 4"
           />
-          <text
-            x={0}
-            y={4}
-            textAnchor="middle"
-            fill="var(--text-ink)"
-            fontSize="12"
-            fontWeight="800"
-            className="font-mono"
-          >
-            {truncateText(fnLabel, 20)}
-          </text>
+          <line
+            x1={stackCx - 57}
+            y1={stackBaseCy}
+            x2={stackCx - 57}
+            y2={96}
+            stroke={ISO_INK}
+            strokeWidth={1}
+            strokeDasharray="4 4"
+          />
+          <line
+            x1={stackCx + 57}
+            y1={stackBaseCy}
+            x2={stackCx + 57}
+            y2={96}
+            stroke={ISO_INK}
+            strokeWidth={1}
+            strokeDasharray="4 4"
+          />
         </g>
+
+        {/* Idle central station slab when stack is empty */}
+        {stack.length === 0 && (
+          <g>
+            <RoundedIsoBlock
+              prefix={defsPrefix}
+              cx={stackCx}
+              cy={slabBaseY - 2}
+              rx={48}
+              h={14}
+              tone="soil"
+            />
+            <RobotEmblem cx={stackCx} cy={slabBaseY - 20} scale={0.78} />
+            <HardShadowPill
+              cx={stackCx}
+              cy={slabBaseY + 2}
+              text="Chờ gọi hàm"
+              bg="#FBF7F0"
+              color={ISO_INK}
+              width={92}
+            />
+          </g>
+        )}
+
+        {/* Platform label */}
         <text
-          x={320}
-          y={246}
+          x={stackCx}
+          y={stackBaseCy + 56}
           textAnchor="middle"
           fill="var(--text-muted)"
           fontSize="11"
           fontWeight="700"
+          className="font-mono"
         >
-          {activeFrame ? `Call Stack: ${stack.length} tầng` : 'Trạm Hàm'}
+          {activeFrame ? `CALL STACK (${stack.length} tầng)` : 'CALL STACK'}
         </text>
+        {hiddenCount > 0 && (
+          <text
+            x={stackCx}
+            y={stackBaseCy + 71}
+            textAnchor="middle"
+            fill="var(--text-subtle)"
+            fontSize="9.5"
+            fontWeight="600"
+            className="font-mono"
+          >
+            +{hiddenCount} khung phía dưới
+          </text>
+        )}
       </g>
 
-      {/* Recursion Call Stack Breadcrumb Bar (visible when depth > 1) */}
-      {stack.length > 1 && (
+      {/* Stacked 2.5D Call Stack Tower (up to last 4 frames, bottom-to-top) */}
+      {stack.length > 0 && (
         <g data-testid="recursion-stack-tower">
-          {stack.slice(-5).map((frame, idx, visible) => {
-            const count = visible.length;
-            const spacing = count > 4 ? 116 : 128;
-            const cx = 320 - ((count - 1) * spacing) / 2 + idx * spacing;
-            const isTop = idx === count - 1;
-            const firstArg = Object.values(frame.args)[0];
-            const label =
-              firstArg !== undefined
-                ? `${frame.functionName}(${formatPyValue(firstArg)})`
-                : `${frame.functionName}()`;
+          {visibleFrames.map((frame, idx) => {
+            const isTop = idx === visibleFrames.length - 1;
+            const slabY = slabBaseY - idx * slabStepY;
+            const label = formatFrameLabel(frame.functionName, frame.args);
+            const displayLabel = truncateText(label, 14);
+            const nextFrame = !isTop ? visibleFrames[idx + 1] : null;
+            const nextFrameLabel = nextFrame
+              ? truncateText(formatFrameLabel(nextFrame.functionName, nextFrame.args), 10)
+              : '';
+
+            const slabTone = isTop ? (isReturning ? 'green' : 'blue') : 'soil';
+
+            const frameTip: IsoTooltipInfo = {
+              id: `fn-frame-${frame.functionName}-${frame.callLine}-${idx}`,
+              title: `Khung gọi ${label}`,
+              badge: isTop ? (isReturning ? 'return' : 'đang chạy') : 'đang chờ',
+              badgeTone: isTop ? (isReturning ? 'emerald' : 'blue') : 'slate',
+              valueText:
+                Object.keys(frame.args).length > 0
+                  ? Object.entries(frame.args)
+                      .map(([k, v]) => `${k}=${formatPyValue(v)}`)
+                      .join(', ')
+                  : 'Không có tham số',
+              detail: isTop
+                ? `Khung trên cùng của Call Stack (gọi tại dòng ${frame.callLine}).`
+                : `Đang tạm dừng ở dòng ${frame.callLine}, chờ ${nextFrameLabel} trả kết quả.`,
+            };
+
+            const pillW = Math.max(70, displayLabel.length * 6.8 + 18);
+
             return (
-              <g key={`${frame.functionName}-${frame.callLine}-${idx}`}>
-                {idx > 0 && (
-                  <line
-                    x1={cx - spacing + 52}
-                    y1={300}
-                    x2={cx - 52}
-                    y2={300}
-                    stroke="#F43F5E"
-                    strokeWidth={1.6}
-                    strokeDasharray="3 2"
-                  />
-                )}
-                <rect
-                  x={cx - 52}
-                  y={288}
-                  width={104}
-                  height={24}
-                  rx={12}
-                  fill={isTop ? '#F43F5E' : 'var(--bg-elevated)'}
-                  stroke="#F43F5E"
-                  strokeWidth={isTop ? 0 : 1.3}
-                />
-                <text
-                  x={cx}
-                  y={304}
-                  textAnchor="middle"
-                  fontSize="10.5"
-                  fontWeight="700"
-                  className="font-mono"
-                  fill={isTop ? '#ffffff' : 'var(--text-ink)'}
+              <g
+                key={`${frame.functionName}-${frame.callLine}-${idx}`}
+                {...interactiveProps(frameTip)}
+                style={{ cursor: 'pointer' }}
+              >
+                <IsoMotionSlab
+                  x={stackCx}
+                  y={slabY}
+                  liftY={isTop ? -4 : 0}
+                  spawnOffsetY={-44}
+                  originY={28}
+                  delay={idx * 0.07}
+                  pulseKey={isTop ? `${step?.stepIndex ?? 0}-${isReturning}` : undefined}
                 >
-                  {truncateText(label, 14)}
-                </text>
+                  <RoundedIsoBlock
+                    prefix={defsPrefix}
+                    cx={0}
+                    cy={-2}
+                    rx={52}
+                    h={16}
+                    tone={slabTone}
+                  />
+                  {isTop && <RobotEmblem cx={-38} cy={-12} scale={0.62} />}
+                  <HardShadowPill
+                    cx={0}
+                    cy={-3}
+                    text={displayLabel}
+                    bg={isTop ? (isReturning ? '#E6F7ED' : '#EAF4FE') : '#FBF7F0'}
+                    color={isTop ? (isReturning ? '#047857' : '#1D4ED8') : ISO_INK}
+                    width={pillW}
+                  />
+                </IsoMotionSlab>
+
+                <IsoCallout
+                  anchorX={stackCx + 52}
+                  anchorY={slabY + (isTop ? -4 : 0)}
+                  labelX={stackCx + 76}
+                  labelY={slabY + (isTop ? -4 : 0)}
+                  delay={0.16 + idx * 0.06}
+                  text={
+                    isTop
+                      ? isReturning
+                        ? 'trả về kết quả'
+                        : 'đang chạy'
+                      : `chờ ${nextFrameLabel}`
+                  }
+                  tone={isTop ? (isReturning ? 'emerald' : 'active') : 'muted'}
+                  align="right"
+                />
               </g>
             );
           })}
         </g>
       )}
 
-      {/* Return Output Pad */}
+      {/* Animated Packet Travel: Input -> Stack on call, Stack -> Return on return */}
+      {isCalling && (
+        <IsoPacket
+          fromX={inputCx + 36}
+          fromY={padCy - 6}
+          toX={stackCx - 42}
+          toY={topSlabY}
+          color="#2563EB"
+          stepKey={stepPacketKey}
+        />
+      )}
+      {isReturning && (
+        <IsoPacket
+          fromX={stackCx + 42}
+          fromY={topSlabY}
+          toX={returnCx - 36}
+          toY={padCy - 10}
+          color="#10B981"
+          stepKey={stepPacketKey}
+        />
+      )}
+
+      {/* Return Output Pad (Right) with Eco-Plant reward */}
       <g
         data-testid="lab-return-pad"
         data-active={String(isReturning)}
         {...interactiveProps(returnTip)}
+        style={{ cursor: 'pointer' }}
       >
-        <ellipse cx={512} cy={216} rx={58} ry={16} fill="rgba(15,23,42,0.08)" />
-        <ShadedCube
-          cx={512}
-          cy={192}
-          w={92}
-          h={46}
-          depth={14}
-          fill={isReturning ? 'var(--accent-emerald)' : 'var(--iso-top)'}
-          stroke={isReturning ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
-          glowFilter={isReturning ? `url(#${glowId})` : undefined}
+        <RoundedIsoBlock
+          prefix={defsPrefix}
+          cx={returnCx}
+          cy={padCy - 2}
+          rx={44}
+          h={12}
+          tone={isReturning ? 'green' : 'soil'}
+          activeRing={isReturning}
+          ringColor="#10B981"
         />
-        {isReturning && (
-          <g filter={`url(#${glowId})`}>
-            <polygon
-              points="512,134 528,154 512,172 496,154"
-              fill="var(--accent-emerald)"
-              stroke="var(--bg-elevated)"
-              strokeWidth={1.5}
-            />
-          </g>
-        )}
-        <text
-          x={512}
-          y={242}
-          textAnchor="middle"
-          fill={isReturning ? 'var(--accent-emerald)' : 'var(--text-muted)'}
-          fontSize="11"
-          fontWeight="700"
-        >
-          Đầu ra (return)
-        </text>
+        <PlantGrowth cx={returnCx} cy={padCy - 6} stage={isReturning ? 3 : 0} scale={0.95} />
+        <HardShadowPill
+          cx={returnCx}
+          cy={padCy + 42}
+          text="Đầu ra (return)"
+          bg={isReturning ? '#E6F7ED' : '#FBF7F0'}
+          color={isReturning ? '#047857' : ISO_INK}
+          width={106}
+        />
       </g>
     </g>
   );

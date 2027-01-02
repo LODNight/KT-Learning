@@ -428,12 +428,20 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
           width={viewBox.width}
           height={viewBox.height}
           fill={
-            sceneType === 'loop' || sceneType === 'branching'
+            sceneType === 'variables' ||
+            sceneType === 'branching' ||
+            sceneType === 'loop' ||
+            sceneType === 'list' ||
+            sceneType === 'function'
               ? `url(#${reactId}-iso-grid)`
               : `url(#${gridId})`
           }
           mask={
-            sceneType === 'loop' || sceneType === 'branching'
+            sceneType === 'variables' ||
+            sceneType === 'branching' ||
+            sceneType === 'loop' ||
+            sceneType === 'list' ||
+            sceneType === 'function'
               ? `url(#${reactId}-grid-mask)`
               : `url(#${vignetteMaskId})`
           }

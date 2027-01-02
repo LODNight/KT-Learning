@@ -505,4 +505,21 @@ describe('Robot World API & world helpers', () => {
     expect(res.world.robot.x).toBe(1);
     expect(world.robot.x).toBe(0);
   });
+
+  it('supports sum() on lists, tuples, custom start values, and rejects non-numbers', () => {
+    const ok = runPython([
+      'a = sum([10, 20, 30])',
+      'b = sum([], 5)',
+      'c = sum((1, 2, 3))',
+    ].join('\n'));
+    expect(ok.error).toBeUndefined();
+    const last = ok.steps[ok.steps.length - 1];
+    expect(last.variables.global.a).toBe(60);
+    expect(last.variables.global.b).toBe(5);
+    expect(last.variables.global.c).toBe(6);
+
+    const bad = runPython('x = sum(["a"])');
+    expect(bad.error).toBeDefined();
+    expect(bad.error?.messageVi).toMatch(/sum\(\)/i);
+  });
 });

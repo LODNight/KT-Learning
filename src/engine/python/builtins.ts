@@ -23,6 +23,7 @@ export const BUILTIN_NAMES = new Set<string>([
   'abs',
   'min',
   'max',
+  'sum',
   'set',
   'tuple',
   'list',
@@ -585,6 +586,48 @@ export function callBuiltin(
 
     case 'max':
       return selectExtreme('max', args, line);
+
+    case 'sum': {
+      if (args.length < 1 || args.length > 2) {
+        throw createFriendlyError(
+          'ARITY_ERROR',
+          line,
+          `Hàm 'sum()' nhận 1 hoặc 2 đối số nhưng nhận được ${args.length} (dòng ${line}).`,
+          'Ví dụ đúng: sum([1, 2, 3]) hoặc sum([1, 2, 3], 10).'
+        );
+      }
+      const items = extractIterable(args[0], 'sum', line);
+      let total = 0;
+      if (args.length === 2) {
+        const start = args[1];
+        if (typeof start === 'number') {
+          total = start;
+        } else if (typeof start === 'boolean') {
+          total = start ? 1 : 0;
+        } else {
+          throw createFriendlyError(
+            'TYPE_ERROR',
+            line,
+            `Giá trị bắt đầu của 'sum()' phải là số, nhưng nhận được ${pyTypeName(start)} (dòng ${line}).`
+          );
+        }
+      }
+      for (const item of items) {
+        if (typeof item === 'number') {
+          total += item;
+        } else if (typeof item === 'boolean') {
+          total += item ? 1 : 0;
+        } else {
+          throw createFriendlyError(
+            'TYPE_ERROR',
+            line,
+            `Hàm 'sum()' chỉ cộng được các số, nhưng gặp kiểu ${pyTypeName(item)} (dòng ${line}).`,
+            'Hãy dùng danh sách/tuple chỉ chứa số (int, float hoặc bool).'
+          );
+        }
+      }
+      return total;
+    }
 
     default:
       throw createFriendlyError(
