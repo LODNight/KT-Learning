@@ -337,19 +337,33 @@ export function renderBranchingScene({
     matchedGateIdx >= 0 ? matchedGateIdx : activeGateIdx >= 0 ? activeGateIdx : 0;
   const focusGate = evaluated[focusOrigIdx];
   const travellingVar = pickTravellingVar(vars, focusGate?.spec.label ?? '');
-  const shelfVars = vars.filter((v) => v.name !== travellingVar?.name).slice(0, 4);
 
   const totalRows = condCount + (elseEntry ? 1 : 0);
-  const rowGap = totalRows >= 4 ? 88 : 108;
-  const startY = totalRows === 1 ? 166 : totalRows === 2 ? 116 : totalRows === 3 ? 78 : 62;
+  const rowGap = totalRows >= 4 ? 86 : 104;
+  const startY = totalRows === 1 ? 166 : totalRows === 2 ? 118 : totalRows === 3 ? 76 : 58;
   const robotX = 96;
-  const robotY = startY + ((totalRows - 1) * rowGap) / 2;
-  const gateX = 296;
-  const outX = 516;
+  const robotY = startY + ((totalRows - 1) * rowGap) / 2 - 12;
+  const gateX = 342;
+  const outX = 532;
+
+  // Group all condition-input vars under Robot on the left so secondary inputs don't float under `else`
+  const allCondLabels = conditionalEntries.map((c) => c.item.spec.label).join(' ');
+  const robotInputVars = vars.filter((v) => {
+    if (v.name === travellingVar?.name) return true;
+    const pat = new RegExp(`\\b${v.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+    return pat.test(allCondLabels);
+  });
+  const outcomeShelfVars = vars
+    .filter((v) => !robotInputVars.some((rv) => rv.name === v.name))
+    .slice(0, 3);
 
   const lastRowY = startY + (totalRows - 1) * rowGap;
-  const shelfY = lastRowY + 72;
-  const viewH = Math.max(360, shelfVars.length > 0 ? shelfY + 34 : lastRowY + 74);
+  const robotStackBottom = robotY + 42 + Math.max(0, robotInputVars.length - 1) * 26;
+  const shelfY = Math.max(lastRowY + 66, robotStackBottom + 24);
+  const viewH = Math.max(
+    360,
+    outcomeShelfVars.length > 0 ? shelfY + 28 : Math.max(lastRowY + 72, robotStackBottom + 28)
+  );
   const viewBox: LabViewBox = {
     minX: 0,
     minY: 0,
@@ -377,7 +391,7 @@ export function renderBranchingScene({
     <path
       key={robToGate0Id}
       id={robToGate0Id}
-      d={`M ${robotX + 42} ${robotY - 4} L ${gateX - 96} ${startY} L ${gateX - 50} ${startY}`}
+      d={`M ${robotX + 42} ${robotY - 4} L ${gateX - 110} ${startY} L ${gateX - 50} ${startY}`}
       fill="none"
       stroke="#2563EB"
       strokeWidth={2.2}
@@ -424,7 +438,7 @@ export function renderBranchingScene({
         <path
           key={falseLinkId}
           id={falseLinkId}
-          d={`M ${gateX} ${gy + 34} L ${gateX} ${nextY - 26}`}
+          d={`M ${gateX} ${gy + 36} L ${gateX} ${nextY - 26}`}
           fill="none"
           stroke={isFalse ? '#E11D48' : ISO_MUTED}
           strokeWidth={isFalse ? 2.3 : 1.5}
@@ -460,26 +474,8 @@ export function renderBranchingScene({
     }
   }
 
-  const varPillText = travellingVar
-    ? truncateText(`${travellingVar.name} = ${formatPyValue(travellingVar.value)}`, 22)
-    : 'Robot cảm biến';
-
   const content = (
     <g data-testid="branch-waterfall-chain">
-      {/* Layer 2: Floor Label */}
-      <g>
-        <text
-          transform={`matrix(1 0.5 -1 0.5 ${robotX} ${robotY + 80})`}
-          textAnchor="middle"
-          fontSize="9.5"
-          fontWeight="800"
-          fill="#8C8375"
-          letterSpacing="1"
-        >
-          TRẠM CẢM BIẾN
-        </text>
-      </g>
-
       {/* Layer 3: Connector Pipes */}
       <g>{linkElements}</g>
 
@@ -547,7 +543,11 @@ export function renderBranchingScene({
                   : `Chờ kiểm tra điều kiện dòng ${spec.line}.`,
           };
 
-          const condPillText = `${spec.keyword} ${truncateText(spec.label, 26)}`;
+          const condPillText = `${spec.keyword} ${truncateText(spec.label, 38)}`;
+          const condPillW = Math.max(112, Math.min(220, condPillText.length * 5.9 + 20));
+          // First gate pill sits cleanly above gate; subsequent elif pills sit cleanly to the LEFT so vertical arrow never crosses text!
+          const condPillX = condIdx === 0 ? gateX : gateX - 56 - condPillW / 2;
+          const condPillY = condIdx === 0 ? gy - 32 : gy + 2;
 
           return (
             <g
@@ -599,9 +599,20 @@ export function renderBranchingScene({
                 <PlantGrowth cx={outX} cy={gy + 3} stage={isTrue ? 3 : 0} scale={0.78} />
               </RoundedIsoBlock>
 
+              {condIdx > 0 && (
+                <line
+                  x1={condPillX + condPillW / 2}
+                  y1={condPillY}
+                  x2={gateX - 44}
+                  y2={gy + 2}
+                  stroke={isTrue ? '#10B981' : isFalse ? '#E11D48' : ISO_MUTED}
+                  strokeWidth={1.3}
+                  strokeDasharray="3 2"
+                />
+              )}
               <HardShadowPill
-                cx={gateX}
-                cy={gy - 30}
+                cx={condPillX}
+                cy={condPillY}
                 text={condPillText}
                 bg={
                   isTrue
@@ -613,7 +624,7 @@ export function renderBranchingScene({
                         : '#FBF7F0'
                 }
                 color={isTrue ? '#047857' : isFalse ? '#BE123C' : ISO_INK}
-                width={Math.max(112, condPillText.length * 6.3 + 20)}
+                width={condPillW}
               />
               <HardShadowPill
                 cx={outX}
@@ -693,25 +704,42 @@ export function renderBranchingScene({
         })()}
       </g>
 
-      {/* Layer 6: Robot Variable Pill */}
-      <HardShadowPill
-        cx={robotX}
-        cy={robotY + 46}
-        text={varPillText}
-        bg="#DBEAFE"
-        color="#1D4ED8"
-        width={Math.max(92, varPillText.length * 6.4 + 22)}
-      />
+      {/* Layer 6: All condition input variable pills stacked cleanly under Robot */}
+      {robotInputVars.length > 0 ? (
+        <g>
+          {robotInputVars.map((v, idx) => {
+            const label = truncateText(`${v.name} = ${formatPyValue(v.value)}`, 22);
+            const isPrimaryVar = v.name === travellingVar?.name;
+            return (
+              <g
+                key={v.name}
+                data-testid={isPrimaryVar ? undefined : `branch-var-cube-${v.name}`}
+              >
+                <HardShadowPill
+                  cx={robotX}
+                  cy={robotY + 46 + idx * 26}
+                  text={label}
+                  bg={isPrimaryVar ? '#DBEAFE' : '#FBF7F0'}
+                  color={isPrimaryVar ? '#1D4ED8' : ISO_INK}
+                  width={Math.max(96, label.length * 6.2 + 20)}
+                />
+              </g>
+            );
+          })}
+        </g>
+      ) : (
+        <HardShadowPill cx={robotX} cy={robotY + 46} text="Robot cảm biến" bg="#DBEAFE" color="#1D4ED8" width={114} />
+      )}
 
-      {/* Secondary variables shelf */}
-      {shelfVars.length > 0 && (
+      {/* Outcome variables created inside the matched branch */}
+      {outcomeShelfVars.length > 0 && (
         <g data-testid="branch-var-shelf">
-          {shelfVars.map((v, idx) => {
+          {outcomeShelfVars.map((v, idx) => {
             const style = getTypeStyle(v.value);
             const valText = formatPyValue(v.value);
             const isChanged = changedSet.has(v.name);
             const spacing = 148;
-            const sx = 320 - ((shelfVars.length - 1) * spacing) / 2 + idx * spacing;
+            const sx = 320 - ((outcomeShelfVars.length - 1) * spacing) / 2 + idx * spacing;
             const label = truncateText(`${v.name} = ${valText}`, 20);
             return (
               <g
