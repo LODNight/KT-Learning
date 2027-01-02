@@ -187,20 +187,22 @@ export function roundedIsoBodyPath(
 ): string {
   const dx = r * 0.894;
   const dy = r * 0.447;
+  // Exact quadratic Bezier tangent extrema at West/East corners of roundedIsoDiamondPath
+  const edgeX = rx - 0.5 * dx;
   return [
-    `M ${cx - rx} ${cy}`,
-    `L ${cx - rx} ${cy + h}`,
-    `Q ${cx - rx} ${cy + h + dy} ${cx - rx + dx} ${cy + h + dy * 1.4}`,
+    `M ${cx - edgeX} ${cy}`,
+    `L ${cx - edgeX} ${cy + h}`,
+    `Q ${cx - edgeX} ${cy + h + dy * 0.6} ${cx - rx + dx} ${cy + h + dy}`,
     `L ${cx - dx} ${cy + ry + h - dy}`,
     `Q ${cx} ${cy + ry + h} ${cx + dx} ${cy + ry + h - dy}`,
-    `L ${cx + rx - dx} ${cy + h + dy * 1.4}`,
-    `Q ${cx + rx} ${cy + h + dy} ${cx + rx} ${cy + h}`,
-    `L ${cx + rx} ${cy}`,
-    `Q ${cx + rx} ${cy + dy} ${cx + rx - dx} ${cy + dy * 1.4}`,
+    `L ${cx + rx - dx} ${cy + h + dy}`,
+    `Q ${cx + edgeX} ${cy + h + dy * 0.6} ${cx + edgeX} ${cy + h}`,
+    `L ${cx + edgeX} ${cy}`,
+    `Q ${cx + edgeX} ${cy + dy * 0.6} ${cx + rx - dx} ${cy + dy}`,
     `L ${cx + dx} ${cy + ry - dy}`,
     `Q ${cx} ${cy + ry} ${cx - dx} ${cy + ry - dy}`,
-    `L ${cx - rx + dx} ${cy + dy * 1.4}`,
-    `Q ${cx - rx} ${cy + dy} ${cx - rx} ${cy}`,
+    `L ${cx - rx + dx} ${cy + dy}`,
+    `Q ${cx - edgeX} ${cy + dy * 0.6} ${cx - edgeX} ${cy}`,
     'Z',
   ].join(' ');
 }
@@ -237,9 +239,10 @@ export function RoundedIsoBlock({
 }: RoundedIsoBlockProps) {
   const ry = rx / 2;
   const r = Math.min(10, rx * 0.2);
+  const edgeX = rx - 0.5 * r * 0.894;
   const topD = roundedIsoDiamondPath(cx, cy, rx, ry, r);
   const bodyD = roundedIsoBodyPath(cx, cy, rx, ry, h, r);
-  const rightOverlay = `M ${cx} ${cy + ry} L ${cx + rx - r * 0.89} ${cy + r * 0.45} Q ${cx + rx} ${cy} ${cx + rx} ${cy + 2} L ${cx + rx} ${cy + h} L ${cx} ${cy + ry + h} Z`;
+  const rightOverlay = `M ${cx} ${cy + ry} L ${cx + rx - r * 0.894} ${cy + r * 0.447} Q ${cx + edgeX} ${cy + r * 0.25} ${cx + edgeX} ${cy + 2} L ${cx + edgeX} ${cy + h} L ${cx} ${cy + ry + h} Z`;
 
   return (
     <g opacity={opacity} style={{ transition: 'opacity 280ms ease' }}>
