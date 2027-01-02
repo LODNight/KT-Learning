@@ -8,7 +8,7 @@ import {
   onAuthStateChanged,
   type User,
 } from 'firebase/auth';
-import { getFirebaseAuth } from './config';
+import { getFirebaseAuth } from './app';
 import type { UserProfile } from '@/types/progress';
 
 let isSigningUp = false;

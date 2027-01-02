@@ -126,6 +126,7 @@ export default function PlayMapPage() {
                       <Link
                         key={level.id}
                         href={`/play/${chapter.id}/${level.id}`}
+                        prefetch={false}
                         className="group flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/70"
                       >
                         <div>

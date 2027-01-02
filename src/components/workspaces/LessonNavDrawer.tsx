@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   CHAPTERS,
+  LESSON_CATALOG,
   LEVEL_CATALOG,
   getLessonCatalogByChapter,
   getLevelCatalogByChapter,
@@ -59,6 +60,10 @@ export function LessonNavDrawer({
 
   if (!isOpen) return null;
 
+  const allItems = mode === 'learn' ? LESSON_CATALOG : LEVEL_CATALOG;
+  const totalDoneCount = allItems.filter((item) => progress[item.id]?.completed).length;
+  const progressPct = allItems.length > 0 ? Math.round((totalDoneCount / allItems.length) * 100) : 0;
+
   return (
     <div
       data-testid="lesson-nav-drawer"
@@ -74,29 +79,35 @@ export function LessonNavDrawer({
         aria-hidden="true"
       />
 
-      {/* Slide-over Panel */}
-      <aside className="relative z-10 flex h-full w-[min(86vw,340px)] flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl">
+      {/* Slide-over Panel (OS Visualized clean tree style, kept as non-fixed drawer) */}
+      <aside className="relative z-10 flex h-full w-[min(86vw,320px)] flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl">
         {/* Drawer Header */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
-          <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--text-ink)]">
-            {mode === 'learn'
-              ? `Mục lục Bài học (${CHAPTERS.length} chương)`
-              : `Mục lục Thử thách (${LEVEL_CATALOG.length} màn)`}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng menu"
-            className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+        <div className="flex h-13 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-[var(--accent-blue)]" aria-hidden="true" />
+            <span className="text-sm font-bold text-[var(--text-ink)]">
+              {mode === 'learn' ? 'Khóa học' : 'Thử thách'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs text-[var(--text-subtle)] tabular-nums">
+              {allItems.length} {mode === 'learn' ? 'bài' : 'màn'}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng menu"
+              className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-ink)] cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Quick Site Navigation */}
         <nav
           aria-label="Chuyển trang nhanh"
-          className="grid shrink-0 grid-cols-5 gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-2"
+          className="grid shrink-0 grid-cols-5 gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/55 px-2.5 py-2"
         >
           {[
             { href: '/', label: 'Trang chủ', icon: Home },
@@ -117,8 +128,8 @@ export function LessonNavDrawer({
           ))}
         </nav>
 
-        {/* Collapsible 10-Chapter Curriculum List */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-1.5">
+        {/* Flat, airy collapsible curriculum tree (OS Visualized style) */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3 space-y-0.5">
           {CHAPTERS.map((chapter) => {
             const items =
               mode === 'learn'
@@ -127,50 +138,39 @@ export function LessonNavDrawer({
             const doneCount = items.filter((item) => progress[item.id]?.completed).length;
             const isExpanded = expandedChapterId === chapter.id;
             const isCurrentChapter = chapter.id === currentChapterId;
+            const chapterNum = String(chapter.order).padStart(2, '0');
 
             return (
-              <div
-                key={chapter.id}
-                className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/60"
-              >
+              <section key={chapter.id} className="py-0.5">
                 <button
                   type="button"
                   onClick={() =>
                     setExpandedChapterId((curr) => (curr === chapter.id ? '' : chapter.id))
                   }
                   aria-expanded={isExpanded}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition hover:bg-[var(--bg-subtle)]/70 cursor-pointer"
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-[var(--bg-subtle)]/70 cursor-pointer ${
+                    isCurrentChapter
+                      ? 'text-[var(--accent-blue)]'
+                      : 'text-[var(--text-ink)]'
+                  }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-extrabold ${
-                        isCurrentChapter
-                          ? 'bg-[var(--accent-blue)] text-white'
-                          : doneCount === items.length && items.length > 0
-                            ? 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)]'
-                            : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      {chapter.order}
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {isExpanded ? (
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                    )}
+                    <span className="truncate text-xs font-bold">
+                      {chapterNum}. {chapter.title}
                     </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-[var(--text-ink)]">
-                        {chapter.title}
-                      </div>
-                      <div className="text-[10px] text-[var(--text-subtle)]">
-                        {doneCount}/{items.length} {mode === 'learn' ? 'bài' : 'màn'}
-                      </div>
-                    </div>
                   </div>
-                  {isExpanded ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
-                  )}
+                  <span className="shrink-0 font-mono text-[11px] font-medium text-[var(--text-subtle)] tabular-nums">
+                    {doneCount}/{items.length}
+                  </span>
                 </button>
 
                 {isExpanded && (
-                  <ul className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 space-y-0.5">
+                  <ul className="mt-1 ml-3.5 space-y-0.5 border-l border-[var(--border-subtle)] pl-2.5">
                     {items.map((item) => {
                       const isActive = item.id === currentItemId;
                       const itemProgress = progress[item.id];
@@ -184,32 +184,41 @@ export function LessonNavDrawer({
                         <li key={item.id}>
                           <Link
                             href={href}
+                            prefetch={false}
                             onClick={onClose}
                             aria-current={isActive ? 'page' : undefined}
                             className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition ${
                               isActive
                                 ? 'bg-[var(--accent-blue-soft)] font-bold text-[var(--accent-blue)]'
-                                : 'font-medium text-[var(--text-ink)] hover:bg-[var(--bg-surface)]'
+                                : 'font-medium text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--text-ink)]'
                             }`}
                           >
-                            <span className="min-w-0 truncate">
-                              {mode === 'learn'
-                                ? `B.${item.order}`
-                                : item.order === 0
-                                  ? 'Đệm'
-                                  : `M.${item.order}`}
-                              : {item.title}
+                            <span className="flex min-w-0 items-center gap-2">
+                              {isDone ? (
+                                <CheckCircle2
+                                  className="h-3.5 w-3.5 shrink-0 text-[var(--accent-emerald)]"
+                                  aria-hidden="true"
+                                />
+                              ) : isActive ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-2 border-[var(--accent-blue)]"
+                                >
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />
+                                </span>
+                              ) : (
+                                <span
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[var(--border-strong)]/65"
+                                />
+                              )}
+                              <span className="min-w-0 truncate">{item.title}</span>
                             </span>
                             {mode === 'play' && itemProgress?.stars ? (
                               <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] font-bold text-[var(--accent-amber)]">
                                 <Star className="h-3 w-3 fill-current" aria-hidden="true" />
                                 {itemProgress.stars}
                               </span>
-                            ) : isDone ? (
-                              <CheckCircle2
-                                className="h-3.5 w-3.5 shrink-0 text-[var(--accent-emerald)]"
-                                aria-hidden="true"
-                              />
                             ) : null}
                           </Link>
                         </li>
@@ -217,9 +226,27 @@ export function LessonNavDrawer({
                     })}
                   </ul>
                 )}
-              </div>
+              </section>
             );
           })}
+        </div>
+
+        {/* Single-row Progress Footer (OS Visualized style) */}
+        <div
+          role="status"
+          data-testid="nav-drawer-progress"
+          className="flex shrink-0 items-center gap-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/65 px-4 py-3 text-xs"
+        >
+          <span className="shrink-0 font-bold text-[var(--text-ink)]">Tiến độ</span>
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+            <div
+              className="h-full rounded-full bg-[var(--accent-blue)] transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <span className="shrink-0 font-mono text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+            {totalDoneCount} / {allItems.length}
+          </span>
         </div>
       </aside>
     </div>

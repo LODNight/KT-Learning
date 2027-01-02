@@ -76,6 +76,17 @@ vi.mock('@/lib/firebase/env', async (importOriginal) => {
   };
 });
 
+vi.mock('@/lib/firebase/app', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/firebase/app')>();
+  return {
+    ...actual,
+    get isFirebaseConfigured() {
+      return Boolean(mockDbRef.current) || actual.isFirebaseConfigured;
+    },
+    getFirebaseAuth: () => mockAuthRef.current ?? actual.getFirebaseAuth(),
+  };
+});
+
 vi.mock('@/lib/firebase/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/firebase/config')>();
   return {
