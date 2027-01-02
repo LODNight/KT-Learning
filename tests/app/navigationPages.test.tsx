@@ -115,7 +115,7 @@ describe('LearnPage (Unified Hub)', () => {
     fireEvent.click(screen.getByTestId('sidebar-chapter-ch6'));
     const ch6First = LESSONS.find((l) => l.chapterId === 'ch6')!;
     fireEvent.click(within(sidebar).getByRole('button', { name: new RegExp(escapeRegex(ch6First.title)) }));
-    expect(screen.getByRole('heading', { name: ch6First.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: ch6First.title })).toBeInTheDocument();
     expect(within(screen.getByTestId('core-theory-panel')).getByText(ch6First.goalVi)).toBeInTheDocument();
   });
 
@@ -135,7 +135,7 @@ describe('LearnPage (Unified Hub)', () => {
     render(<LearnMapPage />);
 
     expect(screen.getByTestId('lesson-completed-ch1-l1')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: LESSONS[1].title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: LESSONS[1].title })).toBeInTheDocument();
   });
 
   it('supports accent-insensitive lesson search inside the grouped sidebar', () => {

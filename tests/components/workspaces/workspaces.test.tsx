@@ -88,7 +88,7 @@ describe('LearnWorkspace', () => {
       <LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />
     );
 
-    expect(screen.getByRole('heading', { name: lesson.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: lesson.title })).toBeInTheDocument();
     expect(screen.getByTestId('iso-lab-stage')).toHaveAttribute(
       'data-scene-type',
       lesson.sceneType
@@ -110,11 +110,15 @@ describe('LearnWorkspace', () => {
     expect(useProgressStore.getState().progress[lesson.id]?.completed).toBeFalsy();
   });
 
-  it('steps with ArrowRight / ArrowLeft globally, and ignores arrows while focused inside .cm-content', () => {
+  it('steps with ArrowRight / ArrowLeft globally after closing theory dialog, and ignores arrows while focused inside .cm-content', () => {
     const lesson = LESSONS[0];
     const { container } = render(
       <LearnWorkspace lesson={lesson} guide={getLessonGuide(lesson.id)} />
     );
+
+    // Dismiss the upfront theory dialog first
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('core-theory-panel')).not.toBeInTheDocument();
 
     expect(screen.getByTestId('step-narrative-card')).toHaveTextContent(
       /BƯỚC\s+1\s*\//i
@@ -139,30 +143,33 @@ describe('LearnWorkspace', () => {
     );
   });
 
-  it('displays core theory panel (Kiến thức trọng tâm) and predict card upfront by default and collapses cleanly', () => {
+  it('displays core theory as a centered modal dialog on mount, closes via CTA or Escape, and reopens from header', () => {
     const lesson = LESSONS.find((l) => l.id === 'ch3-l1')!;
     const guide = getLessonGuide(lesson.id)!;
     render(<LearnWorkspace lesson={lesson} guide={guide} />);
 
-    // Core theory and predict prompt are visible immediately on mount (no click needed)
-    const panel = screen.getByTestId('core-theory-panel');
-    expect(panel).toBeInTheDocument();
-    expect(within(panel).getByText(lesson.goalVi)).toBeInTheDocument();
-    expect(within(panel).getByTestId('lesson-predict-card')).toBeInTheDocument();
+    // Core theory modal and predict prompt appear immediately on mount
+    const dialog = screen.getByTestId('core-theory-panel');
+    expect(dialog).toHaveAttribute('role', 'dialog');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(within(dialog).getByText(lesson.goalVi)).toBeInTheDocument();
+    expect(within(dialog).getByTestId('lesson-predict-card')).toBeInTheDocument();
 
-    // Predict interaction works directly inside the panel
+    // Predict interaction works directly inside the dialog
     fireEvent.click(
       screen.getByTestId(`predict-option-${guide.predictPrompt!.answerIndex}`)
     );
     expect(screen.getByTestId('predict-feedback')).toHaveTextContent(/Chính xác/i);
 
-    // Collapsing hides the body; expanding brings it back
-    const toggleBtn = screen.getByTestId('core-theory-toggle');
-    fireEvent.click(toggleBtn);
-    expect(screen.queryByTestId('lesson-predict-card')).not.toBeInTheDocument();
+    // Primary CTA closes the dialog cleanly
+    fireEvent.click(screen.getByTestId('core-theory-start-btn'));
+    expect(screen.queryByTestId('core-theory-panel')).not.toBeInTheDocument();
 
-    fireEvent.click(toggleBtn);
-    expect(screen.getByTestId('lesson-predict-card')).toBeInTheDocument();
+    // Header button reopens it; Escape closes it
+    fireEvent.click(screen.getByTestId('core-theory-toggle'));
+    expect(screen.getByTestId('core-theory-panel')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('core-theory-panel')).not.toBeInTheDocument();
   });
 
   it('marks code dirty on edit (data-spotlight="false"), completes on reaching last step after valid Chạy, and shows role="alert" on broken code', () => {
@@ -226,10 +233,11 @@ describe('LearnWorkspace', () => {
       '/play/ch1/ch1-lv1'
     );
 
-    // Collapse core theory so the end-of-lesson quick-quiz CTA appears on the final step
-    fireEvent.click(screen.getByTestId('core-theory-toggle'));
+    // Close the upfront core theory dialog so the end-of-lesson quick-quiz CTA appears on the final step
+    fireEvent.click(screen.getByTestId('core-theory-start-btn'));
     const quizCta = screen.getByTestId('lesson-quick-quiz-cta');
     fireEvent.click(quizCta);
+    expect(screen.getByTestId('core-theory-panel')).toBeInTheDocument();
     expect(screen.getByTestId('lesson-predict-card')).toBeInTheDocument();
   });
 
@@ -486,7 +494,7 @@ describe('Dynamic route pages', () => {
       params: Promise.resolve({ chapter: LESSONS[0].chapterId, lessonId: LESSONS[0].id }),
     });
     render(valid);
-    expect(screen.getByRole('heading', { name: LESSONS[0].title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: LESSONS[0].title })).toBeInTheDocument();
 
     await expect(
       LearnLessonPage({

@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
-  ChevronDown,
   Code2,
   Lightbulb,
   Menu,
@@ -17,6 +16,7 @@ import {
   RotateCcw,
   Sparkles,
   Sun,
+  X,
 } from 'lucide-react';
 import type { PlaybackSpeed } from '@/components/editor/PlaybackBar';
 import { IsoLabStage } from '@/components/iso-stage/IsoLabStage';
@@ -244,6 +244,7 @@ export function LearnWorkspace({
   useEffect(() => {
     setSelectedPredict(null);
     setActiveScenarioIdx(null);
+    setIsTheoryOpen(true);
   }, [lesson.id]);
 
   useEffect(() => {
@@ -389,17 +390,19 @@ export function LearnWorkspace({
     }
   };
 
-  // Global keyboard shortcuts: ArrowLeft / ArrowRight to step, Escape to close mobile drawer
+  // Global keyboard shortcuts: Escape closes modal/drawer, ArrowLeft/ArrowRight step through trace
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isMobileDrawerOpen) {
+        if (isTheoryOpen) {
+          setIsTheoryOpen(false);
+        } else if (isMobileDrawerOpen) {
           setIsMobileDrawerOpen(false);
         }
         return;
       }
 
-      if (isMobileDrawerOpen || e.metaKey || e.ctrlKey || e.altKey) {
+      if (isTheoryOpen || isMobileDrawerOpen || e.metaKey || e.ctrlKey || e.altKey) {
         return;
       }
 
@@ -430,7 +433,7 @@ export function LearnWorkspace({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMobileDrawerOpen, handleStepBack, handleStepForward]);
+  }, [isTheoryOpen, isMobileDrawerOpen, handleStepBack, handleStepForward]);
 
   const eventMeta = currentStep
     ? EVENT_TAG_MAP[currentStep.event] ?? EVENT_TAG_MAP.world_action
@@ -562,6 +565,25 @@ export function LearnWorkspace({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {guide && (
+            <button
+              type="button"
+              data-testid="core-theory-toggle"
+              onClick={() => setIsTheoryOpen((v) => !v)}
+              aria-expanded={isTheoryOpen}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition cursor-pointer ${
+                isTheoryOpen
+                  ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-ink)] hover:border-[var(--accent-blue)] hover:text-[var(--accent-blue)]'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">
+                Kiến thức trọng tâm
+                {guide.predictPrompt && selectedPredict !== null ? ' ✓' : ''}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleTheme}
@@ -577,163 +599,176 @@ export function LearnWorkspace({
         </div>
       </header>
 
-      {/* Scrollable Workspace: Upfront Kiến thức trọng tâm + 2.5D Lab & Code */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3">
-        {/* Upfront Core Theory Panel (OPEN BY DEFAULT) */}
-        <section
-          data-testid="core-theory-panel"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 shadow-2xs"
+      {/* Centered Core Theory Modal Dialog (zero layout footprint) */}
+      {guide && isTheoryOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsTheoryOpen(false);
+          }}
         >
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-blue)]">
-                  <BookOpen className="h-3 w-3" aria-hidden="true" />
-                  <span>Kiến thức trọng tâm</span>
-                </span>
-                <span className="text-xs font-medium text-[var(--text-muted)]">
-                  {lesson.subtitleVi}
-                </span>
+          <div
+            data-testid="core-theory-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Kiến thức trọng tâm"
+            className="relative flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl"
+          >
+            {/* Dialog Header */}
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-blue)]">
+                    <BookOpen className="h-3 w-3" aria-hidden="true" />
+                    <span>Kiến thức trọng tâm</span>
+                  </span>
+                  {chapter && (
+                    <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                      Ch.{chapter.order} • B.{lesson.order}
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-base font-extrabold text-[var(--text-ink)] sm:text-lg">
+                  {lesson.title}
+                </h2>
               </div>
-              <p className="text-xs font-semibold text-[var(--text-ink)] sm:text-[13px]">
-                {lesson.goalVi}
-              </p>
-            </div>
-
-            {guide && (
               <button
                 type="button"
-                data-testid="core-theory-toggle"
-                onClick={() => setIsTheoryOpen((v) => !v)}
-                aria-expanded={isTheoryOpen}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
+                onClick={() => setIsTheoryOpen(false)}
+                aria-label="Đóng kiến thức trọng tâm"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-ink)] cursor-pointer"
               >
-                <span>{isTheoryOpen ? 'Thu gọn' : 'Mở kiến thức'}</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${
-                    isTheoryOpen ? 'rotate-180' : ''
-                  }`}
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Dialog Body */}
+            <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
+              <p className="text-sm font-semibold text-[var(--text-ink)]">
+                {lesson.goalVi}
+              </p>
+
+              <p className="rounded-xl bg-[var(--accent-blue-soft)]/35 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-ink)] sm:text-[13px]">
+                <strong className="mr-1 text-[var(--accent-blue)]">Hình dung:</strong>
+                <RichInlineText text={guide.analogyVi} />
+              </p>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent-emerald)]">
+                  <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cú pháp: {guide.syntaxTitleVi}</span>
+                </div>
+                <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 font-mono text-xs leading-5 text-[var(--text-ink)]">
+                  <code>{guide.syntaxCode}</code>
+                </pre>
+              </div>
+
+              <ul className="space-y-1.5">
+                {guide.keyPointsVi.map((point, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-ink)] sm:text-[13px]"
+                  >
+                    <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] font-mono text-[10px] font-bold text-[var(--accent-blue)]">
+                      {idx + 1}
+                    </span>
+                    <span>
+                      <RichInlineText text={point} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="flex items-start gap-2 rounded-xl border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 px-3 py-2 text-xs leading-relaxed text-[var(--text-ink)]">
+                <AlertTriangle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]"
                   aria-hidden="true"
                 />
-              </button>
-            )}
-          </div>
-
-          {guide && isTheoryOpen && (
-            <div className="mt-2 grid grid-cols-1 gap-2.5 border-t border-[var(--border-subtle)] pt-2 lg:grid-cols-[1.25fr_1fr]">
-              {/* Left: Analogy + Key Points + Pitfall */}
-              <div className="space-y-1.5">
-                <p className="text-xs leading-snug text-[var(--text-ink)]">
-                  <strong className="mr-1 text-[var(--accent-blue)]">Hình dung:</strong>
-                  <RichInlineText text={guide.analogyVi} />
-                </p>
-
-                <ul className="space-y-1">
-                  {guide.keyPointsVi.map((point, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2 text-xs leading-snug text-[var(--text-ink)]"
-                    >
-                      <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-blue-soft)] font-mono text-[10px] font-bold text-[var(--accent-blue)]">
-                        {idx + 1}
-                      </span>
-                      <span>
-                        <RichInlineText text={point} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="flex items-start gap-1.5 rounded-xl border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 px-2.5 py-1.5 text-[11.5px] leading-snug text-[var(--text-ink)]">
-                  <AlertTriangle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong className="mr-1">Lưu ý:</strong>
-                    <RichInlineText text={guide.pitfallVi} />
-                  </span>
-                </div>
+                <span>
+                  <strong className="mr-1">Lưu ý:</strong>
+                  <RichInlineText text={guide.pitfallVi} />
+                </span>
               </div>
 
-              {/* Right: Syntax Code + Predict Prompt */}
-              <div className="space-y-1.5">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide text-[var(--accent-emerald)]">
-                    <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Cú pháp: {guide.syntaxTitleVi}</span>
-                  </div>
-                  <pre className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-[11.5px] leading-[1.45] text-[var(--text-ink)]">
-                    <code>{guide.syntaxCode}</code>
-                  </pre>
-                </div>
-
-                {guide.predictPrompt && (
-                  <div
-                    data-testid="lesson-predict-card"
-                    className="space-y-1.5 rounded-xl border border-[var(--accent-blue)]/30 bg-[var(--accent-blue-soft)]/35 p-2.5"
-                  >
-                    <p className="text-xs font-bold text-[var(--text-ink)]">
-                      <RichInlineText text={guide.predictPrompt.questionVi} />
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {guide.predictPrompt.optionsVi.map((opt, idx) => {
-                        const isPicked = selectedPredict === idx;
-                        const isCorrect =
-                          idx === guide.predictPrompt!.answerIndex;
-                        const showResult = selectedPredict !== null;
-                        const cls = !showResult
-                          ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] hover:border-[var(--accent-blue)]'
-                          : isCorrect
-                            ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] font-bold'
-                            : isPicked
-                              ? 'border-[var(--accent-rose)] bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]'
-                              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] opacity-70';
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            data-testid={`predict-option-${idx}`}
-                            aria-pressed={isPicked}
-                            onClick={() => setSelectedPredict(idx)}
-                            className={`rounded-lg border px-2 py-1 text-xs transition cursor-pointer ${cls}`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {selectedPredict !== null && (
-                      <p
-                        data-testid="predict-feedback"
-                        className="text-xs leading-relaxed text-[var(--text-ink)]"
-                      >
-                        <strong
-                          className={`mr-1 ${
-                            selectedPredict === guide.predictPrompt.answerIndex
-                              ? 'text-[var(--accent-emerald)]'
-                              : 'text-[var(--accent-rose)]'
-                          }`}
+              {guide.predictPrompt && (
+                <div
+                  data-testid="lesson-predict-card"
+                  className="space-y-2 rounded-xl border border-[var(--accent-blue)]/30 bg-[var(--accent-blue-soft)]/35 p-3"
+                >
+                  <p className="text-xs font-bold text-[var(--text-ink)]">
+                    <RichInlineText text={guide.predictPrompt.questionVi} />
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {guide.predictPrompt.optionsVi.map((opt, idx) => {
+                      const isPicked = selectedPredict === idx;
+                      const isCorrect =
+                        idx === guide.predictPrompt!.answerIndex;
+                      const showResult = selectedPredict !== null;
+                      const cls = !showResult
+                        ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-ink)] hover:border-[var(--accent-blue)]'
+                        : isCorrect
+                          ? 'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] font-bold'
+                          : isPicked
+                            ? 'border-[var(--accent-rose)] bg-[var(--accent-rose-soft)] text-[var(--accent-rose)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] opacity-70';
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          data-testid={`predict-option-${idx}`}
+                          aria-pressed={isPicked}
+                          onClick={() => setSelectedPredict(idx)}
+                          className={`rounded-lg border px-2.5 py-1 text-xs transition cursor-pointer ${cls}`}
                         >
-                          {selectedPredict === guide.predictPrompt.answerIndex
-                            ? 'Chính xác!'
-                            : 'Chưa đúng — xem lại:'}
-                        </strong>
-                        {guide.predictPrompt.explanationVi}
-                      </p>
-                    )}
+                          {opt}
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
+                  {selectedPredict !== null && (
+                    <p
+                      data-testid="predict-feedback"
+                      className="text-xs leading-relaxed text-[var(--text-ink)]"
+                    >
+                      <strong
+                        className={`mr-1 ${
+                          selectedPredict === guide.predictPrompt.answerIndex
+                            ? 'text-[var(--accent-emerald)]'
+                            : 'text-[var(--accent-rose)]'
+                        }`}
+                      >
+                        {selectedPredict === guide.predictPrompt.answerIndex
+                          ? 'Chính xác!'
+                          : 'Chưa đúng — xem lại:'}
+                      </strong>
+                      {guide.predictPrompt.explanationVi}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
-          )}
-        </section>
 
-        {/* Interactive 2-Column Lab: Left 2.5D Stage / Right Step Narrative + Code + Live State */}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.3fr_1fr]">
+            {/* Dialog Footer */}
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/65 px-5 py-3">
+              <button
+                type="button"
+                data-testid="core-theory-start-btn"
+                onClick={() => setIsTheoryOpen(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-blue)] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:brightness-110 cursor-pointer"
+              >
+                <span>Bắt đầu thực hành 2.5D</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Height 2-Column Lab: Left 2.5D Stage / Right Step Narrative + Code + Live State */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1.32fr_1fr] lg:overflow-hidden">
         {/* Left Column: 2.5D Stage with compact floating playback HUD */}
         <section className="flex min-h-0 min-w-0 flex-col">
-          <div className="relative flex min-h-[340px] flex-1 flex-col lg:min-h-[430px]">
+          <div className="relative flex min-h-[300px] flex-1 flex-col lg:min-h-0">
             <IsoLabStage
               sceneType={lesson.sceneType}
               visualMode={lesson.visualMode}
@@ -1050,7 +1085,6 @@ export function LearnWorkspace({
             <LiveStateCard step={currentStep} />
           </div>
         </section>
-        </div>
       </div>
       {/* Full-Width Floating Bottom Dock */}
       <div className="shrink-0 px-3 pb-3 pt-0">
