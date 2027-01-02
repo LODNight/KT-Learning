@@ -1,10 +1,14 @@
 'use client';
 
 import React from 'react';
-import { isoCubeFaces } from '../isoMath';
+import {
+  HardShadowPill,
+  ISO_INK,
+  RobotEmblem,
+  RoundedIsoBlock,
+} from './isoPrimitives';
 import {
   DEFAULT_LAB_VIEWBOX,
-  ShadedCube,
   truncateText,
   type IsoTooltipInfo,
   type LabSceneHelpers,
@@ -19,15 +23,15 @@ export interface StringSceneParams {
 }
 
 /**
- * Renders the 2.5D character tape for Chapter 6 (Strings & Slicing):
- * displays the most recently updated (or first) string variable as indexed
- * isometric character tiles [0, 1, 2, ...] plus secondary string/list chips.
+ * Eco-lab 2.5D character signal tape for Chapter 6 (Strings, Slicing & Sensor Parsing):
+ * renders the active string variable as rounded isometric tiles with crisp index badges.
  */
 export function renderStringScene({
   vars,
   changedSet,
   helpers,
 }: StringSceneParams): { content: React.ReactNode; viewBox: LabViewBox } {
+  const { defsPrefix, interactiveProps } = helpers;
   const stringVars = vars.filter(
     (v): v is { name: string; value: string; scope: 'global' | 'local' } =>
       typeof v.value === 'string'
@@ -35,23 +39,20 @@ export function renderStringScene({
 
   if (stringVars.length === 0) {
     const cx = 320;
-    const cy = 182;
-    const slab = isoCubeFaces(cx, cy, 112, 56, 14);
+    const cy = 176;
     return {
       viewBox: DEFAULT_LAB_VIEWBOX,
       content: (
         <g>
-          <ellipse cx={cx} cy={cy + 26} rx={72} ry={18} fill="rgba(15,23,42,0.08)" />
-          <polygon points={slab.top} fill="var(--iso-top)" stroke="var(--border-subtle)" />
-          <polygon points={slab.left} fill="var(--iso-left)" stroke="var(--border-subtle)" />
-          <polygon points={slab.right} fill="var(--iso-right)" stroke="var(--border-subtle)" />
+          <RoundedIsoBlock prefix={defsPrefix} cx={cx} cy={cy} rx={58} h={14} tone="soil" />
+          <RobotEmblem cx={cx} cy={cy - 18} scale={0.92} />
           <text
             x={cx}
-            y={cy + 64}
+            y={cy + 62}
             textAnchor="middle"
             fill="var(--text-muted)"
             fontSize="12"
-            fontWeight="500"
+            fontWeight="600"
           >
             Chưa có biến chuỗi (str) nào ở bước này
           </text>
@@ -67,58 +68,44 @@ export function renderStringScene({
   const overflow = chars.length - visibleChars.length;
   const isChanged = changedSet.has(activeVar.name);
 
-  const stepX = 56;
+  const stepX = 58;
   const totalWidth = Math.max(1, visibleChars.length) * stepX;
   const startX = -((visibleChars.length - 1) * stepX) / 2;
-  const viewW = Math.max(540, totalWidth + 140);
+  const viewW = Math.max(540, totalWidth + 148);
   const viewH = Math.round(viewW * (360 / 640));
   const viewBox: LabViewBox = {
     minX: Math.round(-viewW / 2),
-    minY: Math.round(-viewH / 2 - 12),
+    minY: Math.round(-viewH / 2 - 10),
     width: Math.round(viewW),
     height: Math.round(viewH),
   };
+
+  const headerText = `${truncateText(activeVar.name, 14)} (${chars.length} ký tự)`;
 
   return {
     viewBox,
     content: (
       <g data-testid={`lab-string-${activeVar.name}`}>
-        {/* Active string name + length banner */}
-        <g transform="translate(0, -82)">
-          <rect
-            x={-118}
-            y={-15}
-            width={236}
-            height={30}
-            rx={12}
-            fill="var(--bg-elevated)"
-            stroke={isChanged ? '#06b6d4' : 'var(--border-subtle)'}
-            strokeWidth={isChanged ? 1.5 : 1}
-          />
-          <text
-            x={0}
-            y={4}
-            textAnchor="middle"
-            fill="var(--text-ink)"
-            fontSize="12"
-            fontWeight="700"
-            className="font-mono"
-          >
-            {truncateText(activeVar.name, 14)} ({chars.length} ký tự)
-          </text>
-        </g>
+        <HardShadowPill
+          cx={0}
+          cy={-84}
+          text={headerText}
+          bg={isChanged ? '#E6F6F9' : '#FBF7F0'}
+          color={isChanged ? '#0E7490' : ISO_INK}
+          width={Math.max(180, headerText.length * 6.8 + 26)}
+        />
 
-        {/* Connecting tape rail */}
+        {/* Connecting eco-tape rail */}
         {visibleChars.length > 1 && (
           <line
             x1={startX}
             y1={4}
             x2={startX + (visibleChars.length - 1) * stepX}
             y2={4}
-            stroke="#06b6d4"
+            stroke="#0E7490"
+            strokeOpacity={0.45}
             strokeWidth={2}
             strokeDasharray="5 5"
-            opacity={0.55}
           />
         )}
 
@@ -140,61 +127,46 @@ export function renderStringScene({
             <g
               key={`${activeVar.name}-${idx}`}
               data-testid={`lab-str-char-${idx}`}
-              {...helpers.interactiveProps(tip)}
+              {...interactiveProps(tip)}
               style={{
                 cursor: 'pointer',
                 transform: `translate(${cx}px, 0px)`,
                 transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
-              <ellipse cx={0} cy={18} rx={22} ry={7} fill="rgba(15,23,42,0.09)" />
-              <ShadedCube
+              <RoundedIsoBlock
+                prefix={defsPrefix}
                 cx={0}
                 cy={-16}
-                w={42}
-                h={21}
-                depth={22}
-                fill={isSpace ? 'var(--iso-wall-top)' : '#06b6d4'}
-                stroke="rgba(255,255,255,0.45)"
-                strokeWidth={1}
-                glowFilter={isChanged && idx === 0 ? `url(#${helpers.softGlowId})` : undefined}
+                rx={24}
+                h={18}
+                tone={isSpace ? 'soil' : 'cyan'}
+                activeRing={isChanged && idx === 0}
+                ringColor="#0E7490"
               />
-              {/* Character value pill */}
-              <g transform="translate(0, -18)">
-                <rect
-                  x={-13}
-                  y={-10}
-                  width={26}
-                  height={19}
-                  rx={8}
-                  fill="var(--bg-elevated)"
-                  stroke={isChanged ? '#06b6d4' : 'var(--border-subtle)'}
-                  strokeWidth={1.2}
-                />
+              <HardShadowPill
+                cx={0}
+                cy={-19}
+                text={displayChar}
+                bg="#FBF7F0"
+                color={isSpace ? '#78716C' : ISO_INK}
+                width={28}
+              />
+              {/* Crisp ink index badge */}
+              <g transform="translate(0, 34)">
+                <rect x={-13} y={-9} width={26} height={17} rx={5} fill={ISO_INK} />
                 <text
                   x={0}
                   y={3.5}
                   textAnchor="middle"
-                  fill="var(--text-ink)"
-                  fontSize="12"
-                  fontWeight="700"
+                  fill="#FFFFFF"
+                  fontSize="9.5"
+                  fontWeight="800"
                   className="font-mono"
                 >
-                  {displayChar}
+                  [{idx}]
                 </text>
               </g>
-              {/* Index plaque */}
-              <text
-                x={0}
-                y={34}
-                textAnchor="middle"
-                fill="var(--text-muted)"
-                fontSize="10.5"
-                fontWeight="700"
-                className="font-mono"
-              >
-                {idx}
-              </text>
             </g>
           );
         })}

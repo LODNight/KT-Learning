@@ -365,6 +365,27 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
     tryItVi:
       'Thử đổi dấu phân tách trong `.join(...)` thành `" | "` và chạy lại xem kết quả in ra.',
   },
+  'ch6-l4': {
+    analogyVi:
+      'Cảm biến độ ẩm trong vườn gửi về một dòng chữ lộn xộn như `" luong_3 | do_am:85% | tot "`. Bạn giống một bộ lọc tín hiệu: cắt sạch nhiễu, tách đúng mảnh cần dùng rồi đổi thành số thật để Robot xử lý.',
+    keyPointsVi: [
+      'Nối lệnh `.strip().split("|")` giúp cắt khoảng trắng hai đầu và chặt chuỗi thành danh sách trong 1 dòng.',
+      'Dùng `.replace(cu, "")` để xóa bỏ nhãn `"do_am:"` và ký hiệu `"%"` không cần thiết.',
+      'Luôn bọc `int(...)` sau khi làm sạch để chuyển chuỗi `"85"` thành con số có thể so sánh `>` / `<`.',
+    ],
+    syntaxTitleVi: 'Quy trình giải mã bản tin cảm biến',
+    syntaxCode: 'phan = ban_tin.strip().split("|")\nchu = phan[1].strip().replace("do_am:", "").replace("%", "")\ndo_am = int(chu)   # 85',
+    pitfallVi:
+      'Nếu quên `.replace("%", "")` mà gọi thẳng `int("85%")`, Python sẽ báo `ValueError` vì ký tự `%` không phải chữ số!',
+    tryItVi:
+      'Thử đổi `85%` thành `42%` trong bản tin mẫu và xem băng ký tự 2.5D biến đổi từng bước.',
+    predictPrompt: {
+      questionVi: 'Đoán trước: `phan[1]` sau lệnh `" luong_3 | do_am:85% | tot ".strip().split("|")` có giá trị gì?',
+      optionsVi: ['"luong_3 "', '" do_am:85% "', '"85"'],
+      answerIndex: 1,
+      explanationVi: 'Chỉ số [0] là "luong_3 ", chỉ số [1] là phần giữa " do_am:85% " (vẫn còn dấu cách sát dấu |).',
+    },
+  },
 
   // ── Chương 7: Từ điển dict, Tuple & Set ──
   'ch7-l1': {
@@ -426,6 +447,27 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
       'Tập hợp rỗng phải tạo bằng `set()` chứ không phải `{}` (vì `{}` là từ điển `dict` rỗng!).',
     tryItVi:
       'Thử gọi `.add()` với một mã đã có sẵn và một mã mới để quan sát kệ `set` trên sân khấu 2.5D.',
+  },
+  'ch7-l5': {
+    analogyVi:
+      'Thay vì mở từng ngăn tủ hạt giống riêng lẻ, `kho.items()` mở luôn cả danh sách cặp `(tên_hạt, số_lượng)` để bạn vừa tính tổng vừa tìm loại nhiều nhất trong một lần đi.',
+    keyPointsVi: [
+      '`kho.items()` trả về các cặp tuple `(khóa, giá_trị)` — duyệt bằng `for cap in kho.items():` rồi tách `ten, so = cap`.',
+      'Giữ hai biến kỷ lục song song (`muc_cao`, `nhieu_nhat`) để vừa biết số lớn nhất vừa biết tên khóa đó.',
+      'Kỹ thuật quét dict + cập nhật kỷ lục dùng cực nhiều trong báo cáo thống kê và bảng xếp hạng.',
+    ],
+    syntaxTitleVi: 'Duyệt dict.items() & tìm khóa lớn nhất',
+    syntaxCode: 'for cap in kho.items():\n    ten, so = cap\n    tong += so\n    if so > muc_cao:\n        muc_cao = so\n        nhieu_nhat = ten',
+    pitfallVi:
+      'Đừng quên cập nhật cả hai biến `muc_cao` **và** `nhieu_nhat` bên trong khối `if` — thiếu một trong hai sẽ cho tên loại hạt sai!',
+    tryItVi:
+      'Thử thêm `"lan": 25` vào `kho` và theo dõi tủ khóa 2.5D đổi quán quân `nhieu_nhat`!',
+    predictPrompt: {
+      questionVi: 'Đoán trước: trong `kho = {"sen": 12, "cuc": 5, "hong": 18}`, `tong_hat` và `nhieu_nhat` bằng gì?',
+      optionsVi: ['35 và "hong"', '30 và "sen"', '18 và "cuc"'],
+      answerIndex: 0,
+      explanationVi: 'Tổng 12 + 5 + 18 = 35, và khóa có số lượng lớn nhất (18 > 12 > 5) là "hong".',
+    },
   },
 
   // ── Chương 8: Hàm nâng cao & Đệ quy ──
@@ -536,6 +578,27 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
     tryItVi:
       'Thử đổi hệ số nhân trong `RobotVip.tinh_thuong` thành `* 3` và so sánh hai kết quả in ra.',
   },
+  'ch9-l5': {
+    analogyVi:
+      'Trong khu vườn thật, **Robot** và **Cây xanh** là hai đối tượng độc lập nhưng tương tác với nhau: khi Robot tưới 20 đơn vị nước, bình của Robot giảm 20 và độ ẩm của đúng chậu cây đó tăng thêm 20.',
+    keyPointsVi: [
+      'Phương thức của lớp này có thể nhận một đối tượng thuộc lớp khác làm tham số (`def tuoi(self, cay, luong):`).',
+      'Bên trong phương thức, `self` trỏ tới Robot đang tưới, còn `cay` trỏ tới đúng đối tượng `CayXanh` được truyền vào.',
+      'Thay đổi `cay.do_am += luong` cập nhật trực tiếp trạng thái thật của `cay_sen` bên ngoài!',
+    ],
+    syntaxTitleVi: 'Hai đối tượng tương tác với nhau',
+    syntaxCode: 'class RobotTuoi:\n    def tuoi(self, cay, luong):\n        self.nuoc -= luong\n        cay.do_am += luong\n\nrobot.tuoi(cay_sen, 20)',
+    pitfallVi:
+      'Không được viết `self.do_am += luong` vì `do_am` thuộc về `cay`, không phải của `RobotTuoi`!',
+    tryItVi:
+      'Thử gọi thêm `robot.tuoi(cay_sen, 15)` lần thứ hai và xem cả hai thực thể 2.5D cập nhật cùng lúc.',
+    predictPrompt: {
+      questionVi: 'Đoán trước: sau `robot.tuoi(cay_sen, 20)` (ban đầu nước 50, độ ẩm 30), hai giá trị mới là gì?',
+      optionsVi: ['nước 30, độ ẩm 50', 'nước 50, độ ẩm 50', 'nước 30, độ ẩm 30'],
+      answerIndex: 0,
+      explanationVi: 'self.nuoc giảm 50 - 20 = 30, còn cay.do_am tăng 30 + 20 = 50.',
+    },
+  },
 
   // ── Chương 10: try/except & Thuật toán ──
   'ch10-l1': {
@@ -582,6 +645,27 @@ export const LESSON_GUIDES: Record<string, LessonGuide> = {
       'Nếu không dùng biến `tam` mà viết thẳng `mang[j] = mang[j + 1]`, giá trị cũ của `mang[j]` sẽ bị ghi đè mất ngay lập tức!',
     tryItVi:
       'Thử đổi dấu `>` thành `<` ở dòng 5 để xem các cột năng lượng 2.5D tự sắp xếp giảm dần!',
+  },
+  'ch10-l4': {
+    analogyVi:
+      'Trước khi tưới vườn, Robot làm 2 việc thực tế: quét toàn bộ dãy cảm biến để **tìm luống khô nhất**, và dùng **cầu chì `try/except`** bảo vệ phép chia trung bình phòng trường hợp cảm biến trả về danh sách rỗng.',
+    keyPointsVi: [
+      'Để tìm vị trí nhỏ nhất, luôn giữ biến chỉ số `vi_tri_min = 0` rồi so sánh từ `i = 1` đến hết mảng.',
+      'Khi `do_am[i] < do_am[vi_tri_min]`, cập nhật `vi_tri_min = i`.',
+      'Khối `try / except ZeroDivisionError:` đảm bảo `sum(do_am) // len(do_am)` không bao giờ sập nếu mảng rỗng.',
+    ],
+    syntaxTitleVi: 'Quét tìm cực tiểu & chia an toàn',
+    syntaxCode: 'vi_tri_min = 0\nfor i in range(1, len(do_am)):\n    if do_am[i] < do_am[vi_tri_min]:\n        vi_tri_min = i\ntry:\n    tb = sum(do_am) // len(do_am)\nexcept ZeroDivisionError:\n    tb = 0',
+    pitfallVi:
+      'Đừng khởi tạo `vi_tri_min = 100` (sẽ gây lỗi `IndexError` khi tra `do_am[100]`) — luôn bắt đầu bằng chỉ số hợp lệ đầu tiên là `0`!',
+    tryItVi:
+      'Thử đổi `do_am = []` (hoặc thêm số `5` vào cuối mảng) để kiểm tra cả cầu chì lẫn con trỏ `vi_tri_min`.',
+    predictPrompt: {
+      questionVi: 'Đoán trước: trong `do_am = [65, 20, 80, 15, 70]`, `vi_tri_min` cuối cùng bằng mấy?',
+      optionsVi: ['1 (giá trị 20)', '3 (giá trị 15)', '15 (giá trị nhỏ nhất)'],
+      answerIndex: 1,
+      explanationVi: 'vi_tri_min lưu CHỈ SỐ (không phải giá trị): số nhỏ nhất là 15 nằm ở vị trí thứ 4 nên chỉ số là 3.',
+    },
   },
 };
 

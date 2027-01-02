@@ -2,20 +2,43 @@ import React from 'react';
 import { formatPyValue } from '@/engine/python/builtins';
 import { isPyInstance, type PyInstance, type TraceStep } from '@/types/trace';
 import {
-  ShadedCube,
+  HardShadowPill,
+  ISO_INK,
+  type IsoTone,
+  PlantGrowth,
+  RobotEmblem,
+  RoundedIsoBlock,
+} from './isoPrimitives';
+import {
   mergeVariables,
   truncateText,
   type LabSceneHelpers,
 } from './labShared';
 
+function classToneAndVisual(className: string): {
+  tone: IsoTone;
+  kind: 'plant' | 'power' | 'robot';
+  pillBg: string;
+  pillColor: string;
+} {
+  const lower = className.toLowerCase();
+  if (lower.includes('cay') || lower.includes('vuon') || lower.includes('plant')) {
+    return { tone: 'green', kind: 'plant', pillBg: '#E6F7ED', pillColor: '#047857' };
+  }
+  if (lower.includes('pin') || lower.includes('tram') || lower.includes('bo')) {
+    return { tone: 'amber', kind: 'power', pillBg: '#FEF4DB', pillColor: '#92400E' };
+  }
+  return { tone: 'blue', kind: 'robot', pillBg: '#EAF4FE', pillColor: '#1D4ED8' };
+}
+
 /**
- * 2.5D Blueprint & Object Factory scene for Chapter 9 (OOP class / self / inheritance).
- * Displays live PyInstance objects as 2.5D Robot platforms with class tags and attribute lists.
+ * Eco-lab 2.5D Robot & Plant Object Factory for Chapter 9 (OOP class / self / inheritance).
  */
 export function renderOopScene(
   step: TraceStep | null,
   helpers: LabSceneHelpers
 ): React.ReactNode {
+  const { defsPrefix, interactiveProps } = helpers;
   const { all, changedSet } = mergeVariables(step);
 
   const instanceEntries: Array<{ name: string; value: PyInstance }> = [];
@@ -39,56 +62,50 @@ export function renderOopScene(
   const activeCall = step?.callStack[step.callStack.length - 1];
 
   if (visibleInstances.length === 0 && !activeCall && otherEntries.length === 0) {
-    return null;
+    return (
+      <g data-testid="scene-oop">
+        <RoundedIsoBlock prefix={defsPrefix} cx={320} cy={176} rx={58} h={14} tone="soil" />
+        <RobotEmblem cx={320} cy={156} scale={0.92} />
+        <text
+          x={320}
+          y={242}
+          textAnchor="middle"
+          fill="var(--text-muted)"
+          fontSize="12"
+          fontWeight="600"
+        >
+          Bản thiết kế class đã sẵn sàng — hãy tạo đối tượng!
+        </text>
+      </g>
+    );
   }
 
-  const spacing = visibleInstances.length === 3 ? 186 : 220;
+  const spacing = visibleInstances.length === 3 ? 190 : 230;
   const startX = 320 - ((Math.max(visibleInstances.length, 1) - 1) * spacing) / 2;
+  const headerText = activeCall
+    ? `Đang chạy: ${truncateText(activeCall.functionName, 22)}()`
+    : `Xưởng đối tượng • ${instanceEntries.length} thực thể`;
 
   return (
     <g data-testid="scene-oop">
-      {/* Blueprint header strip */}
-      <rect
-        x={195}
-        y={52}
-        width={250}
-        height={24}
-        rx={12}
-        fill="var(--bg-elevated)"
-        stroke="#8B5CF6"
-        strokeWidth={1.4}
+      <HardShadowPill
+        cx={320}
+        cy={44}
+        text={headerText}
+        bg="#EAF4FE"
+        color="#1D4ED8"
+        width={Math.max(210, headerText.length * 6.8 + 26)}
       />
-      <text
-        x={320}
-        y={68}
-        textAnchor="middle"
-        fontSize={11}
-        fontWeight={700}
-        fontFamily="var(--font-mono)"
-        fill="var(--text-ink)"
-      >
-        {activeCall
-          ? `Đang chạy: ${truncateText(activeCall.functionName, 22)}()`
-          : `Xưởng đối tượng • ${instanceEntries.length} thực thể`}
-      </text>
 
       {visibleInstances.length === 0 ? (
         <g>
-          <ShadedCube
-            cx={320}
-            cy={172}
-            w={120}
-            h={54}
-            depth={18}
-            fill="#8B5CF6"
-            stroke="var(--bg-elevated)"
-            strokeWidth={1.4}
-          />
+          <RoundedIsoBlock prefix={defsPrefix} cx={320} cy={172} rx={56} h={14} tone="soil" />
+          <RobotEmblem cx={320} cy={152} scale={0.92} />
           <text
             x={320}
-            y={224}
+            y={236}
             textAnchor="middle"
-            fontSize={11.5}
+            fontSize={12}
             fontWeight={600}
             fill="var(--text-muted)"
           >
@@ -104,12 +121,14 @@ export function renderOopScene(
           const fieldsSummary = fields
             .map(([k, v]) => `${k}=${formatPyValue(v)}`)
             .join(', ');
+          const visual = classToneAndVisual(value.className);
+          const cardH = 26 + fields.length * 16;
 
           return (
             <g
               key={`${name}-${idx}`}
               data-testid={`oop-instance-${idx}`}
-              {...helpers.interactiveProps({
+              {...interactiveProps({
                 id: `oop-${name}-${idx}`,
                 title: `${name} (${value.className})`,
                 badge: `class ${value.className}`,
@@ -117,62 +136,66 @@ export function renderOopScene(
                 valueText: fieldsSummary || 'Chưa có thuộc tính',
                 detail: `Đối tượng '${name}' được tạo từ bản thiết kế class ${value.className}.`,
               })}
+              style={{ cursor: 'pointer' }}
             >
-              {/* 2.5D Object Pedestal + Core */}
-              <ShadedCube
+              <RoundedIsoBlock
+                prefix={defsPrefix}
                 cx={cx}
-                cy={cy + 18}
-                w={110}
-                h={46}
-                depth={10}
-                fill="var(--iso-floor-top)"
-                stroke={isChanged ? '#8B5CF6' : 'var(--border-subtle)'}
-                strokeWidth={isChanged ? 1.6 : 1}
-                highlightTop={false}
+                cy={cy + 8}
+                rx={52}
+                h={11}
+                tone="soil"
+                activeRing={isChanged}
+                ringColor="#2563EB"
               />
-              <ShadedCube
+              <RoundedIsoBlock
+                prefix={defsPrefix}
                 cx={cx}
-                cy={cy - 10}
-                w={64}
-                h={28}
-                depth={32}
-                fill="#8B5CF6"
-                stroke="var(--bg-elevated)"
-                strokeWidth={1.3}
-                glowFilter={isChanged ? `url(#${helpers.softGlowId})` : undefined}
+                cy={cy - 16}
+                rx={32}
+                h={20}
+                tone={visual.tone}
               />
 
-              {/* Class badge above */}
+              {visual.kind === 'plant' ? (
+                <PlantGrowth
+                  cx={cx}
+                  cy={cy - 18}
+                  stage={typeof value.fields.do_am === 'number' ? Math.min(3, Math.floor(value.fields.do_am / 20)) : 2}
+                  scale={0.76}
+                />
+              ) : visual.kind === 'robot' ? (
+                <RobotEmblem cx={cx} cy={cy - 22} scale={0.78} />
+              ) : null}
+
+              {/* Class pill above */}
+              <HardShadowPill
+                cx={cx}
+                cy={cy - 68}
+                text={truncateText(value.className, 12)}
+                bg={visual.pillBg}
+                color={visual.pillColor}
+                width={Math.max(82, truncateText(value.className, 12).length * 6.8 + 22)}
+              />
+
+              {/* Instance name & fields card below */}
               <rect
-                x={cx - 48}
-                y={cy - 54}
-                width={96}
-                height={20}
+                x={cx - 72}
+                y={cy + 36}
+                width={144}
+                height={cardH}
                 rx={10}
-                fill="#8B5CF6"
+                fill={ISO_INK}
               />
-              <text
-                x={cx}
-                y={cy - 40}
-                textAnchor="middle"
-                fontSize={10.5}
-                fontWeight={700}
-                fontFamily="var(--font-mono)"
-                fill="#ffffff"
-              >
-                {truncateText(value.className, 12)}
-              </text>
-
-              {/* Variable name & fields card below */}
               <rect
                 x={cx - 72}
                 y={cy + 34}
                 width={144}
-                height={26 + fields.length * 16}
+                height={cardH}
                 rx={10}
-                fill="var(--bg-elevated)"
-                stroke={isChanged ? '#8B5CF6' : 'var(--border-subtle)'}
-                strokeWidth={isChanged ? 1.5 : 1}
+                fill="#FBF7F0"
+                stroke={ISO_INK}
+                strokeWidth={1.5}
               />
               <text
                 x={cx}
@@ -180,8 +203,8 @@ export function renderOopScene(
                 textAnchor="middle"
                 fontSize={11}
                 fontWeight={800}
-                fontFamily="var(--font-mono)"
-                fill="var(--text-ink)"
+                className="font-mono"
+                fill={ISO_INK}
               >
                 {truncateText(name, 14)}
               </text>
@@ -192,9 +215,9 @@ export function renderOopScene(
                   y={cy + 67 + fIdx * 15}
                   textAnchor="middle"
                   fontSize={10}
-                  fontWeight={600}
-                  fontFamily="var(--font-mono)"
-                  fill="var(--text-muted)"
+                  fontWeight={700}
+                  className="font-mono"
+                  fill="#57534E"
                 >
                   {truncateText(`.${k} = ${formatPyValue(v)}`, 18)}
                 </text>
@@ -207,33 +230,20 @@ export function renderOopScene(
       {/* Scalar variables at bottom */}
       {otherEntries.length > 0 && (
         <g>
-          {otherEntries.slice(0, 3).map((entry, idx) => {
-            const count = Math.min(otherEntries.length, 3);
+          {otherEntries.slice(0, 3).map((entry, idx, visible) => {
             const sp = 176;
-            const cx = 320 - ((count - 1) * sp) / 2 + idx * sp;
+            const cx = 320 - ((visible.length - 1) * sp) / 2 + idx * sp;
+            const label = truncateText(`${entry.name} = ${formatPyValue(entry.value)}`, 20);
             return (
-              <g key={entry.name}>
-                <rect
-                  x={cx - 78}
-                  y={316}
-                  width={156}
-                  height={22}
-                  rx={11}
-                  fill="var(--bg-elevated)"
-                  stroke="var(--border-subtle)"
-                />
-                <text
-                  x={cx}
-                  y={331}
-                  textAnchor="middle"
-                  fontSize={10.5}
-                  fontWeight={700}
-                  fontFamily="var(--font-mono)"
-                  fill="var(--text-ink)"
-                >
-                  {truncateText(`${entry.name} = ${formatPyValue(entry.value)}`, 20)}
-                </text>
-              </g>
+              <HardShadowPill
+                key={entry.name}
+                cx={cx}
+                cy={328}
+                text={label}
+                bg="#FBF7F0"
+                color={ISO_INK}
+                width={Math.max(120, label.length * 6.2 + 20)}
+              />
             );
           })}
         </g>

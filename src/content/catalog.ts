@@ -45,10 +45,12 @@ export const LESSON_CATALOG: LessonCatalogItem[] = [
   { id: 'ch6-l1', chapterId: 'ch6', order: 1, title: 'Truy cập ký tự & Cắt lát Slicing', subtitleVi: 'Cắt lấy đoạn văn bản và đảo ngược chuỗi chỉ với 1 biểu thức', sceneType: 'string' },
   { id: 'ch6-l2', chapterId: 'ch6', order: 2, title: 'Làm sạch & biến đổi văn bản', subtitleVi: 'Chuẩn hóa tín hiệu nhiễu bằng strip(), upper() và replace()', sceneType: 'string' },
   { id: 'ch6-l3', chapterId: 'ch6', order: 3, title: 'Tách chuỗi split() và ghép chuỗi join()', subtitleVi: 'Chuyển qua lại linh hoạt giữa chuỗi (str) và danh sách (list)', sceneType: 'string' },
+  { id: 'ch6-l4', chapterId: 'ch6', order: 4, title: 'Phân tích bản tin cảm biến khu vườn', subtitleVi: 'Tách, làm sạch và đổi chuỗi sang số', sceneType: 'string' },
   { id: 'ch7-l1', chapterId: 'ch7', order: 1, title: 'Từ điển dict: Khóa và Giá trị', subtitleVi: 'Lưu dữ liệu theo cặp key: value giống tủ khóa có nhãn', sceneType: 'dict' },
   { id: 'ch7-l2', chapterId: 'ch7', order: 2, title: 'Tra cứu an toàn .get() và duyệt dict', subtitleVi: 'Tránh lỗi KeyError và đếm tần suất phần tử', sceneType: 'dict' },
   { id: 'ch7-l3', chapterId: 'ch7', order: 3, title: 'Tuple bất biến và Unpacking tọa độ', subtitleVi: 'Đóng gói dữ liệu cố định (x, y) và tách biến siêu gọn', sceneType: 'dict' },
   { id: 'ch7-l4', chapterId: 'ch7', order: 4, title: 'Tập hợp set — Lọc trùng siêu tốc', subtitleVi: 'Mỗi phần tử chỉ xuất hiện đúng một lần', sceneType: 'dict' },
+  { id: 'ch7-l5', chapterId: 'ch7', order: 5, title: 'Thống kê kho hạt giống với dict.items()', subtitleVi: 'Duyệt cặp khóa–giá trị và tìm loại nhiều nhất', sceneType: 'dict' },
   { id: 'ch8-l1', chapterId: 'ch8', order: 1, title: 'Tham số mặc định và Phạm vi biến', subtitleVi: 'Thiết kế hàm linh hoạt với param=default và phân biệt biến cục bộ', sceneType: 'function' },
   { id: 'ch8-l2', chapterId: 'ch8', order: 2, title: 'Đệ quy là gì? Điểm dừng (Base Case)', subtitleVi: 'Hàm tự gọi chính nó trên bài toán nhỏ hơn cho đến khi chạm đáy', sceneType: 'function' },
   { id: 'ch8-l3', chapterId: 'ch8', order: 3, title: 'Đệ quy trên dãy số và Fibonacci', subtitleVi: 'Quan sát tháp Call Stack nở ra và thu gọn khi tách hai nhánh', sceneType: 'function' },
@@ -56,9 +58,11 @@ export const LESSON_CATALOG: LessonCatalogItem[] = [
   { id: 'ch9-l2', chapterId: 'ch9', order: 2, title: 'Phương thức (Method) và từ khóa self', subtitleVi: 'Gắn hành động cho đối tượng để tự cập nhật trạng thái bên trong', sceneType: 'oop' },
   { id: 'ch9-l3', chapterId: 'ch9', order: 3, title: 'Quản lý danh sách nhiều đối tượng', subtitleVi: 'Kết hợp list + class để điều phối cả đội Robot cùng lúc', sceneType: 'oop' },
   { id: 'ch9-l4', chapterId: 'ch9', order: 4, title: 'Kế thừa (class Con(Cha)) cơ bản', subtitleVi: 'Tái sử dụng bản thiết kế cũ và nâng cấp năng lực mới', sceneType: 'oop' },
+  { id: 'ch9-l5', chapterId: 'ch9', order: 5, title: 'Mô phỏng Robot chăm sóc Cây xanh (OOP)', subtitleVi: 'Hai đối tượng tương tác và đổi trạng thái', sceneType: 'oop' },
   { id: 'ch10-l1', chapterId: 'ch10', order: 1, title: 'Bắt lỗi an toàn với try / except', subtitleVi: 'Lắp cầu chì bảo vệ chương trình khỏi dữ liệu hỏng hoặc chia cho 0', sceneType: 'algo' },
   { id: 'ch10-l2', chapterId: 'ch10', order: 2, title: 'Thuật toán Tìm kiếm Nhị phân (Binary Search)', subtitleVi: 'Chia đôi mảng đã sắp xếp để tìm mục tiêu chỉ trong vài bước', sceneType: 'algo' },
   { id: 'ch10-l3', chapterId: 'ch10', order: 3, title: 'Thuật toán Sắp xếp nổi bọt (Bubble Sort)', subtitleVi: 'Quan sát các cột năng lượng 2.5D so sánh và đổi chỗ tăng dần', sceneType: 'algo' },
+  { id: 'ch10-l4', chapterId: 'ch10', order: 4, title: 'Cầu chì chia 0 & tìm luống khô nhất', subtitleVi: 'Kết hợp try/except với quét mảng tìm cực tiểu', sceneType: 'algo' },
 ];
 
 export const LEVEL_CATALOG: LevelCatalogItem[] = [

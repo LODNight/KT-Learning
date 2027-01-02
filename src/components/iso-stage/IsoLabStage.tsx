@@ -37,9 +37,6 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
   const reactId = useId().replace(/:/g, '');
   const glowId = `lab-glow-${reactId}`;
   const softGlowId = `lab-soft-${reactId}`;
-  const gridId = `lab-grid-${reactId}`;
-  const vignetteGradId = `lab-vignette-grad-${reactId}`;
-  const vignetteMaskId = `lab-vignette-mask-${reactId}`;
   const beamPathId = `lab-beam-path-${reactId}`;
 
   const [hoveredTipId, setHoveredTipId] = useState<string | null>(null);
@@ -377,34 +374,6 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
               [data-testid="iso-lab-stage"] * { animation: none !important; transition: none !important; }
             }
           `}</style>
-          <pattern
-            id={gridId}
-            width="48"
-            height="24"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M24 0 L48 12 L24 24 L0 12 Z"
-              fill="none"
-              stroke="var(--border-strong)"
-              strokeWidth="0.7"
-              strokeOpacity="0.28"
-            />
-          </pattern>
-          <radialGradient id={vignetteGradId} cx="50%" cy="50%" r="55%">
-            <stop offset="0%" stopColor="white" stopOpacity="1" />
-            <stop offset="65%" stopColor="white" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="white" stopOpacity="0" />
-          </radialGradient>
-          <mask id={vignetteMaskId}>
-            <rect
-              x={viewBox.minX}
-              y={viewBox.minY}
-              width={viewBox.width}
-              height={viewBox.height}
-              fill={`url(#${vignetteGradId})`}
-            />
-          </mask>
           <filter id={glowId} x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation="4" result="blur" />
             <feMerge>
@@ -427,24 +396,8 @@ export function IsoLabStage({ sceneType, visualMode, step, allSteps, sourceCode 
           y={viewBox.minY}
           width={viewBox.width}
           height={viewBox.height}
-          fill={
-            sceneType === 'variables' ||
-            sceneType === 'branching' ||
-            sceneType === 'loop' ||
-            sceneType === 'list' ||
-            sceneType === 'function'
-              ? `url(#${reactId}-iso-grid)`
-              : `url(#${gridId})`
-          }
-          mask={
-            sceneType === 'variables' ||
-            sceneType === 'branching' ||
-            sceneType === 'loop' ||
-            sceneType === 'list' ||
-            sceneType === 'function'
-              ? `url(#${reactId}-grid-mask)`
-              : `url(#${vignetteMaskId})`
-          }
+          fill={`url(#${reactId}-iso-grid)`}
+          mask={`url(#${reactId}-grid-mask)`}
         />
         {sceneContent}
       </svg>

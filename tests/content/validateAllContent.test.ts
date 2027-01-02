@@ -24,11 +24,11 @@ const EXPECTED_LESSON_COUNTS: Record<string, number> = {
   ch3: 4,
   ch4: 4,
   ch5: 3,
-  ch6: 3,
-  ch7: 4,
+  ch6: 4,
+  ch7: 5,
   ch8: 3,
-  ch9: 4,
-  ch10: 3,
+  ch9: 5,
+  ch10: 4,
 };
 
 const EXPECTED_SCENE_TYPES: Record<string, LabSceneType> = {

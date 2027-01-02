@@ -1050,3 +1050,98 @@ describe('Stage 1 upgraded 2.5D scenes (ch1-l3, ch4-l4, ch5-l3)', () => {
     expect(last.variables.global.muc_tb).toBe(20);
   });
 });
+
+describe('Stage 2-3 real-world lessons & upgraded 2.5D scenes (ch6-l4, ch7-l5, ch9-l5, ch10-l4)', () => {
+  it('renders ch6-l4 sensor string parsing on upgraded StringScene', () => {
+    const exec = runPython(
+      [
+        'ban_tin = " luong_3 | do_am:85% | tot "',
+        'phan = ban_tin.strip().split("|")',
+        'do_am_chu = phan[1].strip().replace("do_am:", "").replace("%", "")',
+        'do_am = int(do_am_chu)',
+      ].join('\n')
+    );
+    expect(exec.error).toBeUndefined();
+    const last = exec.steps[exec.steps.length - 1];
+    expect(last.variables.global.do_am).toBe(85);
+    render(<IsoLabStage sceneType="string" step={last} allSteps={exec.steps} />);
+    expect(screen.getByTestId('lab-string-do_am_chu')).toBeInTheDocument();
+    expect(screen.getByTestId('lab-str-char-0')).toHaveTextContent('8');
+    expect(screen.getByTestId('lab-str-char-1')).toHaveTextContent('5');
+  });
+
+  it('renders ch7-l5 dict.items() unpacking on upgraded DictScene', () => {
+    const exec = runPython(
+      [
+        'kho = {"sen": 12, "cuc": 5, "hong": 18}',
+        'tong_hat = 0',
+        'nhieu_nhat = ""',
+        'muc_cao = 0',
+        'for cap in kho.items():',
+        '    ten, so = cap',
+        '    tong_hat += so',
+        '    if so > muc_cao:',
+        '        muc_cao = so',
+        '        nhieu_nhat = ten',
+      ].join('\n')
+    );
+    expect(exec.error).toBeUndefined();
+    const last = exec.steps[exec.steps.length - 1];
+    expect(last.variables.global.tong_hat).toBe(35);
+    expect(last.variables.global.nhieu_nhat).toBe('hong');
+    render(<IsoLabStage sceneType="dict" step={last} allSteps={exec.steps} />);
+    expect(screen.getByTestId('scene-dict')).toBeInTheDocument();
+    expect(screen.getByTestId('dict-entry-0')).toBeInTheDocument();
+    expect(screen.getByTestId('dict-entry-2')).toHaveTextContent('hong');
+  });
+
+  it('renders ch9-l5 two-class CayXanh + RobotTuoi interaction on upgraded OopScene', () => {
+    const exec = runPython(
+      [
+        'class CayXanh:',
+        '    def __init__(self, ten, do_am):',
+        '        self.ten = ten',
+        '        self.do_am = do_am',
+        'class RobotTuoi:',
+        '    def __init__(self, nuoc):',
+        '        self.nuoc = nuoc',
+        '    def tuoi(self, cay, luong):',
+        '        self.nuoc -= luong',
+        '        cay.do_am += luong',
+        'cay_sen = CayXanh("Sen Đá", 30)',
+        'robot = RobotTuoi(50)',
+        'robot.tuoi(cay_sen, 20)',
+      ].join('\n')
+    );
+    expect(exec.error).toBeUndefined();
+    const last = exec.steps[exec.steps.length - 1];
+    render(<IsoLabStage sceneType="oop" step={last} allSteps={exec.steps} />);
+    expect(screen.getByTestId('oop-instance-0')).toHaveTextContent('CayXanh');
+    expect(screen.getByTestId('oop-instance-0')).toHaveTextContent('50');
+    expect(screen.getByTestId('oop-instance-1')).toHaveTextContent('RobotTuoi');
+    expect(screen.getByTestId('oop-instance-1')).toHaveTextContent('30');
+  });
+
+  it('renders ch10-l4 min scan & safe average on upgraded AlgoScene', () => {
+    const exec = runPython(
+      [
+        'do_am = [65, 20, 80, 15, 70]',
+        'vi_tri_min = 0',
+        'for i in range(1, len(do_am)):',
+        '    if do_am[i] < do_am[vi_tri_min]:',
+        '        vi_tri_min = i',
+        'try:',
+        '    tb = sum(do_am) // len(do_am)',
+        'except ZeroDivisionError:',
+        '    tb = 0',
+      ].join('\n')
+    );
+    expect(exec.error).toBeUndefined();
+    const last = exec.steps[exec.steps.length - 1];
+    expect(last.variables.global.vi_tri_min).toBe(3);
+    expect(last.variables.global.tb).toBe(50);
+    render(<IsoLabStage sceneType="algo" step={last} allSteps={exec.steps} />);
+    expect(screen.getByTestId('algo-bars')).toBeInTheDocument();
+    expect(screen.getByTestId('algo-bar-3')).toHaveTextContent('min');
+  });
+});

@@ -59,7 +59,7 @@ export const CHAPTERS: ChapterMeta[] = [
     descriptionVi:
       'Làm chủ kỹ thuật cắt lát chuỗi [a:b:c], đảo ngược [::-1], biến đổi với strip() / upper() / replace() và chuyển đổi giữa chuỗi với danh sách bằng split() / join().',
     accentColor: '#06b6d4',
-    concepts: ['Slicing [a:b], [::-1]', 'strip() / upper() / replace()', 'split() & join()', 'Chuỗi bất biến'],
+    concepts: ['Slicing [a:b], [::-1]', 'strip() / upper() / replace()', 'split() & join()', 'Phân tích bản tin'],
   },
   {
     id: 'ch7',
@@ -69,7 +69,7 @@ export const CHAPTERS: ChapterMeta[] = [
     descriptionVi:
       'Làm chủ 3 cấu trúc dữ liệu cốt lõi của Python: từ điển Key–Value (dict), bộ tọa độ bất biến (tuple) và tập hợp không trùng (set).',
     accentColor: '#6366f1',
-    concepts: ['dict {k: v}', '.get()', 'tuple (x, y)', 'unpacking', 'set()', '.add()'],
+    concepts: ['dict {k: v}', '.get() & .items()', 'tuple (x, y)', 'unpacking', 'set()', '.add()'],
   },
   {
     id: 'ch8',
@@ -89,7 +89,7 @@ export const CHAPTERS: ChapterMeta[] = [
     descriptionVi:
       'Đóng gói dữ liệu và hành động vào lớp class với __init__, từ khóa self, phương thức đối tượng và kế thừa class Con(Cha).',
     accentColor: '#8b5cf6',
-    concepts: ['class & object', '__init__(self)', 'Thuộc tính & Method', 'Kế thừa class Con(Cha)'],
+    concepts: ['class & object', '__init__(self)', 'Tương tác đối tượng', 'Kế thừa class Con(Cha)'],
   },
   {
     id: 'ch10',
@@ -99,6 +99,6 @@ export const CHAPTERS: ChapterMeta[] = [
     descriptionVi:
       'Hoàn thiện hành trình Python với cầu chì bắt lỗi try / except, thuật toán Tìm kiếm Nhị phân (Binary Search) và Sắp xếp nổi bọt (Bubble Sort).',
     accentColor: '#10b981',
-    concepts: ['try / except', 'ValueError', 'Binary Search', 'Bubble Sort'],
+    concepts: ['try / except', 'Quét tìm cực trị', 'Binary Search', 'Bubble Sort'],
   },
 ];

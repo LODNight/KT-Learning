@@ -1,23 +1,45 @@
 import React from 'react';
 import { formatPyValue } from '@/engine/python/builtins';
-import { isPyDict, isPySet, isPyTuple, type PyDict, type PySet, type PyTuple, type TraceStep } from '@/types/trace';
 import {
-  ShadedCube,
+  isPyDict,
+  isPySet,
+  isPyTuple,
+  type PyDict,
+  type PySet,
+  type PyTuple,
+  type PyValue,
+  type TraceStep,
+} from '@/types/trace';
+import {
+  HardShadowPill,
+  ISO_INK,
+  type IsoTone,
+  RobotEmblem,
+  RoundedIsoBlock,
+} from './isoPrimitives';
+import {
   getTypeStyle,
   mergeVariables,
   truncateText,
   type LabSceneHelpers,
 } from './labShared';
 
+function toneForValue(val: PyValue): IsoTone {
+  if (typeof val === 'number') return 'blue';
+  if (typeof val === 'string') return 'amber';
+  if (typeof val === 'boolean') return 'green';
+  if (val === null) return 'soil';
+  return 'cyan';
+}
+
 /**
- * 2.5D Key-Value Locker scene for Chapter 7 (dict, tuple, set).
- * Renders dict entries as glowing 2.5D key-value lockers, tuples as locked
- * coordinate capsules, and sets as unique crystal badges.
+ * Eco-lab 2.5D Key-Value Locker scene for Chapter 7 (dict, tuple, set).
  */
 export function renderDictScene(
   step: TraceStep | null,
   helpers: LabSceneHelpers
 ): React.ReactNode {
+  const { defsPrefix, interactiveProps } = helpers;
   const { all, changedSet } = mergeVariables(step);
 
   const dictEntries = all.filter((entry): entry is typeof entry & { value: PyDict } =>
@@ -33,7 +55,6 @@ export function renderDictScene(
     (entry) => !isPyDict(entry.value) && !isPyTuple(entry.value) && !isPySet(entry.value)
   );
 
-  // Pick the primary structured variable to highlight (prefer changed dict/set/tuple)
   const activeDict =
     dictEntries.find((e) => changedSet.has(e.name)) ?? dictEntries[dictEntries.length - 1];
   const activeSet =
@@ -43,67 +64,73 @@ export function renderDictScene(
 
   const hasStructured = Boolean(activeDict || activeSet || activeTuple);
   if (!hasStructured && otherEntries.length === 0) {
-    return null;
+    return (
+      <g data-testid="scene-dict">
+        <RoundedIsoBlock prefix={defsPrefix} cx={320} cy={176} rx={58} h={14} tone="soil" />
+        <RobotEmblem cx={320} cy={156} scale={0.92} />
+        <text
+          x={320}
+          y={242}
+          textAnchor="middle"
+          fill="var(--text-muted)"
+          fontSize="12"
+          fontWeight="600"
+        >
+          Chưa có từ điển, tuple hoặc set nào
+        </text>
+      </g>
+    );
   }
 
   return (
     <g data-testid="scene-dict">
-      {/* Primary Dict: 2.5D Key -> Value Lockers */}
+      {/* Primary Dict: Eco-Lab Key -> Value Lockers */}
       {activeDict && (() => {
         const isChanged = changedSet.has(activeDict.name);
         const visiblePairs = activeDict.value.entries.slice(0, 5);
         const count = Math.max(visiblePairs.length, 1);
-        const spacing = count > 4 ? 104 : 118;
+        const spacing = count > 4 ? 108 : 122;
         const startX = 320 - ((count - 1) * spacing) / 2;
+        const headerText = `${activeDict.name} (dict • ${activeDict.value.entries.length} khóa)`;
 
         return (
           <g key={activeDict.name}>
-            {/* Header badge */}
-            <rect
-              x={210}
-              y={54}
-              width={220}
-              height={24}
-              rx={12}
-              fill="var(--bg-elevated)"
-              stroke={isChanged ? '#6366F1' : 'var(--border-subtle)'}
-              strokeWidth={isChanged ? 1.8 : 1}
+            <HardShadowPill
+              cx={320}
+              cy={40}
+              text={headerText}
+              bg="#EAF4FE"
+              color="#1D4ED8"
+              width={Math.max(190, headerText.length * 6.8 + 26)}
             />
-            <text
-              x={320}
-              y={70}
-              textAnchor="middle"
-              fontSize={11}
-              fontWeight={700}
-              fontFamily="var(--font-mono)"
-              fill="var(--text-ink)"
-            >
-              {`${activeDict.name} (dict • ${activeDict.value.entries.length} khóa)`}
-            </text>
 
             {visiblePairs.length === 0 ? (
-              <text
-                x={320}
-                y={152}
-                textAnchor="middle"
-                fontSize={12}
-                fontWeight={600}
-                fill="var(--text-muted)"
-              >
-                {'Từ điển đang trống: {}'}
-              </text>
+              <g>
+                <RoundedIsoBlock prefix={defsPrefix} cx={320} cy={146} rx={50} h={12} tone="soil" />
+                <text
+                  x={320}
+                  y={192}
+                  textAnchor="middle"
+                  fontSize={12}
+                  fontWeight={600}
+                  fill="var(--text-muted)"
+                >
+                  {'Từ điển đang trống: {}'}
+                </text>
+              </g>
             ) : (
               visiblePairs.map(([key, val], idx) => {
                 const cx = startX + idx * spacing;
-                const cy = 152;
+                const cy = 128;
                 const keyStr = formatPyValue(key);
                 const valStr = formatPyValue(val);
                 const valStyle = getTypeStyle(val);
+                const valTone = toneForValue(val);
                 return (
                   <g
                     key={`${activeDict.name}-${idx}`}
                     data-testid={`dict-entry-${idx}`}
-                    {...helpers.interactiveProps({
+                    {...interactiveProps({
                       id: `dict-${activeDict.name}-${idx}`,
                       title: `${activeDict.name}[${keyStr}]`,
                       badge: valStyle.typeName,
@@ -111,72 +138,49 @@ export function renderDictScene(
                       valueText: valStr,
                       detail: `Khóa ${keyStr} ánh xạ tới giá trị ${valStr} (${valStyle.labelVi}).`,
                     })}
+                    style={{ cursor: 'pointer' }}
                   >
-                    {/* 2.5D Pedestal + Locker Cube */}
-                    <ShadedCube
+                    <RoundedIsoBlock
+                      prefix={defsPrefix}
                       cx={cx}
-                      cy={cy + 22}
-                      w={86}
-                      h={38}
-                      depth={10}
-                      fill="var(--iso-floor-top)"
-                      stroke={isChanged ? '#6366F1' : 'var(--border-subtle)'}
-                      strokeWidth={isChanged ? 1.5 : 1}
-                      highlightTop={false}
+                      cy={cy + 8}
+                      rx={42}
+                      h={10}
+                      tone="soil"
+                      activeRing={isChanged}
+                      ringColor="#2563EB"
                     />
-                    <ShadedCube
+                    <RoundedIsoBlock
+                      prefix={defsPrefix}
                       cx={cx}
-                      cy={cy - 4}
-                      w={56}
-                      h={26}
-                      depth={28}
-                      fill={valStyle.fill}
-                      stroke="#6366F1"
-                      strokeWidth={isChanged ? 1.6 : 1}
-                      glowFilter={isChanged ? `url(#${helpers.softGlowId})` : undefined}
+                      cy={cy - 18}
+                      rx={26}
+                      h={20}
+                      tone={valTone}
                     />
-                    {/* Value pill */}
-                    <rect
-                      x={cx - 34}
-                      y={cy - 44}
-                      width={68}
-                      height={21}
-                      rx={10.5}
-                      fill="var(--bg-elevated)"
-                      stroke={valStyle.fill}
-                      strokeWidth={1.3}
+                    <HardShadowPill
+                      cx={cx}
+                      cy={cy - 22}
+                      text={truncateText(valStr, 9)}
+                      bg="#FBF7F0"
+                      color={ISO_INK}
+                      width={Math.max(46, truncateText(valStr, 9).length * 6.8 + 18)}
                     />
-                    <text
-                      x={cx}
-                      y={cy - 30}
-                      textAnchor="middle"
-                      fontSize={11}
-                      fontWeight={700}
-                      fontFamily="var(--font-mono)"
-                      fill="var(--text-ink)"
-                    >
-                      {truncateText(valStr, 9)}
-                    </text>
-                    {/* Key tag below */}
-                    <rect
-                      x={cx - 40}
-                      y={cy + 36}
-                      width={80}
-                      height={21}
-                      rx={6}
-                      fill="#6366F1"
-                    />
-                    <text
-                      x={cx}
-                      y={cy + 50}
-                      textAnchor="middle"
-                      fontSize={10.5}
-                      fontWeight={700}
-                      fontFamily="var(--font-mono)"
-                      fill="#ffffff"
-                    >
-                      {truncateText(keyStr, 10)}
-                    </text>
+                    {/* Crisp ink key badge below */}
+                    <g transform={`translate(${cx}, ${cy + 44})`}>
+                      <rect x={-40} y={-10} width={80} height={20} rx={6} fill={ISO_INK} />
+                      <text
+                        x={0}
+                        y={3.5}
+                        textAnchor="middle"
+                        fontSize={10}
+                        fontWeight={800}
+                        className="font-mono"
+                        fill="#FFFFFF"
+                      >
+                        {truncateText(keyStr, 10)}
+                      </text>
+                    </g>
                   </g>
                 );
               })
@@ -190,44 +194,32 @@ export function renderDictScene(
         const target = activeDict ? (activeSet ?? activeTuple)! : (activeTuple ?? activeSet)!;
         const isTuple = isPyTuple(target.value);
         const items = target.value.items.slice(0, 6);
-        const yBase = activeDict ? 256 : 158;
-        const accent = isTuple ? '#06B6D4' : '#14B8A6';
+        const yBase = activeDict ? 256 : 162;
+        const shelfTone: IsoTone = isTuple ? 'cyan' : 'green';
         const kindLabel = isTuple ? 'tuple • bất biến' : 'set • không trùng';
-        const spacing = items.length > 4 ? 86 : 100;
+        const spacing = items.length > 4 ? 90 : 104;
         const startX = 320 - ((Math.max(items.length, 1) - 1) * spacing) / 2;
+        const shelfHeader = `${target.name} (${kindLabel})`;
 
         return (
           <g data-testid={isTuple ? 'scene-tuple-shelf' : 'scene-set-shelf'}>
-            <rect
-              x={215}
-              y={yBase - 62}
-              width={210}
-              height={22}
-              rx={11}
-              fill="var(--bg-elevated)"
-              stroke={accent}
-              strokeWidth={1.3}
+            <HardShadowPill
+              cx={320}
+              cy={yBase - 42}
+              text={shelfHeader}
+              bg={isTuple ? '#E6F6F9' : '#E6F7ED'}
+              color={isTuple ? '#0E7490' : '#047857'}
+              width={Math.max(185, shelfHeader.length * 6.5 + 24)}
             />
-            <text
-              x={320}
-              y={yBase - 47}
-              textAnchor="middle"
-              fontSize={10.5}
-              fontWeight={700}
-              fontFamily="var(--font-mono)"
-              fill="var(--text-ink)"
-            >
-              {`${target.name} (${kindLabel})`}
-            </text>
 
             {items.map((item, idx) => {
               const cx = startX + idx * spacing;
               const text = formatPyValue(item);
-              const style = getTypeStyle(item);
+              const shortText = truncateText(text, 8);
               return (
                 <g
                   key={`${target.name}-${idx}`}
-                  {...helpers.interactiveProps({
+                  {...interactiveProps({
                     id: `${target.name}-${idx}`,
                     title: isTuple ? `${target.name}[${idx}]` : `Phần tử trong ${target.name}`,
                     badge: isTuple ? 'tuple' : 'set',
@@ -237,51 +229,41 @@ export function renderDictScene(
                       ? `Vị trí ${idx} của tuple bất biến ${target.name}.`
                       : `Giá trị duy nhất trong tập hợp ${target.name}.`,
                   })}
+                  style={{ cursor: 'pointer' }}
                 >
-                  <ShadedCube
+                  <RoundedIsoBlock
+                    prefix={defsPrefix}
                     cx={cx}
                     cy={yBase}
-                    w={54}
-                    h={24}
-                    depth={22}
-                    fill={accent}
-                    stroke="var(--bg-elevated)"
-                    strokeWidth={1.2}
-                    glowFilter={changedSet.has(target.name) ? `url(#${helpers.softGlowId})` : undefined}
+                    rx={26}
+                    h={16}
+                    tone={shelfTone}
+                    activeRing={changedSet.has(target.name)}
+                    ringColor={isTuple ? '#0E7490' : '#10B981'}
                   />
-                  <rect
-                    x={cx - 32}
-                    y={yBase - 34}
-                    width={64}
-                    height={20}
-                    rx={10}
-                    fill="var(--bg-elevated)"
-                    stroke={style.fill}
-                    strokeWidth={1.2}
+                  <HardShadowPill
+                    cx={cx}
+                    cy={yBase - 4}
+                    text={shortText}
+                    bg="#FBF7F0"
+                    color={ISO_INK}
+                    width={Math.max(46, shortText.length * 6.6 + 16)}
                   />
-                  <text
-                    x={cx}
-                    y={yBase - 20}
-                    textAnchor="middle"
-                    fontSize={11}
-                    fontWeight={700}
-                    fontFamily="var(--font-mono)"
-                    fill="var(--text-ink)"
-                  >
-                    {truncateText(text, 8)}
-                  </text>
                   {isTuple && (
-                    <text
-                      x={cx}
-                      y={yBase + 34}
-                      textAnchor="middle"
-                      fontSize={10}
-                      fontWeight={700}
-                      fontFamily="var(--font-mono)"
-                      fill="var(--text-muted)"
-                    >
-                      [{idx}]
-                    </text>
+                    <g transform={`translate(${cx}, ${yBase + 34})`}>
+                      <rect x={-13} y={-8} width={26} height={16} rx={5} fill={ISO_INK} />
+                      <text
+                        x={0}
+                        y={3.5}
+                        textAnchor="middle"
+                        fontSize={9.5}
+                        fontWeight={800}
+                        className="font-mono"
+                        fill="#FFFFFF"
+                      >
+                        [{idx}]
+                      </text>
+                    </g>
                   )}
                 </g>
               );
@@ -293,36 +275,21 @@ export function renderDictScene(
       {/* Scalar variables chip bar at bottom */}
       {otherEntries.length > 0 && (
         <g>
-          {otherEntries.slice(0, 4).map((entry, idx) => {
-            const count = Math.min(otherEntries.length, 4);
+          {otherEntries.slice(0, 4).map((entry, idx, visible) => {
             const spacing = 148;
-            const cx = 320 - ((count - 1) * spacing) / 2 + idx * spacing;
+            const cx = 320 - ((visible.length - 1) * spacing) / 2 + idx * spacing;
             const isChanged = changedSet.has(entry.name);
-            const valText = formatPyValue(entry.value);
+            const label = truncateText(`${entry.name} = ${formatPyValue(entry.value)}`, 18);
             return (
-              <g key={entry.name}>
-                <rect
-                  x={cx - 66}
-                  y={312}
-                  width={132}
-                  height={24}
-                  rx={12}
-                  fill="var(--bg-elevated)"
-                  stroke={isChanged ? 'var(--accent-emerald)' : 'var(--border-subtle)'}
-                  strokeWidth={isChanged ? 1.6 : 1}
-                />
-                <text
-                  x={cx}
-                  y={328}
-                  textAnchor="middle"
-                  fontSize={10.5}
-                  fontWeight={700}
-                  fontFamily="var(--font-mono)"
-                  fill="var(--text-ink)"
-                >
-                  {truncateText(`${entry.name} = ${valText}`, 18)}
-                </text>
-              </g>
+              <HardShadowPill
+                key={entry.name}
+                cx={cx}
+                cy={332}
+                text={label}
+                bg={isChanged ? '#E6F7ED' : '#FBF7F0'}
+                color={isChanged ? '#047857' : ISO_INK}
+                width={Math.max(108, label.length * 6.2 + 20)}
+              />
             );
           })}
         </g>

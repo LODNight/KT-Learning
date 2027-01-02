@@ -77,4 +77,28 @@ export const CH6_LESSONS: LessonSpec[] = [
     },
     nextLevelId: 'ch6-lv1',
   },
+  {
+    id: 'ch6-l4',
+    chapterId: 'ch6',
+    order: 4,
+    title: 'Phân tích bản tin cảm biến khu vườn',
+    subtitleVi: 'Tách, làm sạch và đổi chuỗi sang số',
+    goalVi: 'Áp dụng chuỗi bước split(), strip(), replace() và int() để trích xuất chỉ số thật từ bản tin cảm biến.',
+    sceneType: 'string',
+    starterCode: [
+      'ban_tin = " luong_3 | do_am:85% | tot "',
+      'phan = ban_tin.strip().split("|")',
+      'do_am_chu = phan[1].strip().replace("do_am:", "").replace("%", "")',
+      'do_am = int(do_am_chu)',
+      'print("Độ ẩm đo được:", do_am)',
+    ].join('\n'),
+    lineExplanationsVi: {
+      1: 'Bản tin thật từ cảm biến khu vườn thường gộp nhiều trường dữ liệu và dính dấu cách thừa.',
+      2: 'Cắt khoảng trắng hai đầu bằng .strip() rồi tách theo dấu "|" thành danh sách 3 phần độc lập.',
+      3: 'Chọn phần giữa phan[1], xóa khoảng trắng, bỏ nhãn "do_am:" và ký tự "%" để chỉ còn chữ số "85".',
+      4: 'Ép chuỗi "85" sang số nguyên int(do_am_chu) để Robot có thể so sánh ngưỡng ẩm ở câu lệnh if.',
+      5: 'In con số độ ẩm sạch sau khi giải mã xong bản tin thực tế.',
+    },
+    nextLevelId: 'ch6-lv1',
+  },
 ];
